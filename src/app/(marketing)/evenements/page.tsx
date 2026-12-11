@@ -1,0 +1,130 @@
+import type { Metadata } from "next";
+import Image from "next/image";
+import Link from "next/link";
+import { EVENT_STATUS_LABELS, PACK_LABELS, formatEventDate, formatEventTime } from "@/lib/events/constants";
+import { getPublicEvents, type PublicEventRow } from "@/lib/events/data";
+import { ArrowRightIcon, CalenderIcon } from "@/icons";
+
+export const metadata: Metadata = {
+  title: "Événements TEKA-Talk | ELMES-TEKA",
+  description:
+    "TEKA-Talk : des conférences de 90 minutes, en petit comité, pour les commerçants de Kinshasa. Sur invitation, places limitées.",
+};
+
+const STATUS_STYLE: Record<PublicEventRow["status"], { bg: string; fg: string }> = {
+  DRAFT: { bg: "#F1F5F9", fg: "#475569" },
+  OPEN: { bg: "rgba(34,197,94,0.12)", fg: "#15803D" },
+  SCHEDULED: { bg: "rgba(57,136,255,0.12)", fg: "#124A99" },
+  DONE: { bg: "#F1F5F9", fg: "#475569" },
+  POSTPONED: { bg: "rgba(251,191,36,0.18)", fg: "#B45309" },
+  CANCELLED: { bg: "rgba(239,68,68,0.12)", fg: "#B91C1C" },
+};
+
+function EventCard({ event }: { event: PublicEventRow }) {
+  const style = STATUS_STYLE[event.status];
+  return (
+    <Link
+      href={`/evenements/${event.slug}`}
+      className="group flex flex-col overflow-hidden rounded-2xl bg-white transition-shadow hover:shadow-lg"
+      style={{ border: "1px solid #E2E8F0" }}
+    >
+      <div className="relative aspect-[16/9] w-full" style={{ background: "#102B50" }}>
+        {event.coverUrl ? (
+          <Image src={event.coverUrl} alt="" fill sizes="(min-width: 1024px) 380px, 100vw" className="object-cover" />
+        ) : (
+          <div className="flex h-full items-end p-5">
+            <span className="text-3xl font-bold tracking-tight text-white/90">{event.edition || "TEKA-Talk"}</span>
+          </div>
+        )}
+      </div>
+      <div className="flex flex-1 flex-col p-5">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="rounded-full px-2.5 py-1 font-medium" style={{ background: style.bg, color: style.fg }}>
+            {EVENT_STATUS_LABELS[event.status]}
+          </span>
+          <span className="rounded-full px-2.5 py-1 font-medium" style={{ background: "#F2F6FC", color: "#102B50" }}>
+            Pack {PACK_LABELS[event.pack]}
+          </span>
+        </div>
+        <h3 className="mt-3 text-lg font-semibold leading-snug" style={{ color: "#0F172A" }}>{event.title}</h3>
+        {event.tagline && <p className="mt-1.5 text-sm leading-6" style={{ color: "#64748B" }}>{event.tagline}</p>}
+        <p className="mt-4 flex items-center gap-2 text-sm" style={{ color: "#334155" }}>
+          <CalenderIcon className="h-4 w-4 flex-shrink-0" />
+          <span className="first-letter:uppercase">
+            {formatEventDate(event.startsAt)} · {formatEventTime(event.startsAt)} · {event.commune}
+          </span>
+        </p>
+        <span className="mt-auto flex items-center gap-1.5 pt-5 text-sm font-semibold" style={{ color: "#15803D" }}>
+          {event.status === "OPEN" ? "Demander mon invitation" : event.status === "DONE" ? "Voir les photos" : "Voir l'événement"}
+          <ArrowRightIcon className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+        </span>
+      </div>
+    </Link>
+  );
+}
+
+export default async function EventsPage() {
+  const { upcoming, past } = await getPublicEvents();
+
+  return (
+    <>
+      <section className="pb-16 pt-32 lg:pt-40" style={{ background: "#102B50" }}>
+        <div className="mx-auto max-w-6xl px-6 lg:px-8">
+          <p className="text-xs font-semibold uppercase tracking-[0.25em]" style={{ color: "#4ADE80" }}>TEKA-Talk</p>
+          <h1 className="mt-4 max-w-3xl text-4xl font-bold leading-tight text-white lg:text-5xl">
+            90 minutes pour voir clair dans votre commerce.
+          </h1>
+          <p className="mt-5 max-w-2xl text-lg leading-8" style={{ color: "rgba(255,255,255,0.72)" }}>
+            Des conférences courtes, en petit comité, pour les commerçants de Kinshasa : une histoire vraie, vos chiffres, des solutions
+            concrètes. Sur invitation, places limitées.
+          </p>
+        </div>
+      </section>
+
+      <section className="py-16" style={{ background: "#FFFFFF" }}>
+        <div className="mx-auto max-w-6xl px-6 lg:px-8">
+          <h2 className="text-2xl font-bold" style={{ color: "#0F172A" }}>Prochains TEKA-Talk</h2>
+          {upcoming.length === 0 ? (
+            <p className="mt-6 rounded-2xl px-6 py-10 text-center" style={{ background: "#F8FAFC", color: "#64748B" }}>
+              Aucun TEKA-Talk programmé pour le moment. Revenez bientôt.
+            </p>
+          ) : (
+            <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {upcoming.map((event) => <EventCard key={event.id} event={event} />)}
+            </div>
+          )}
+        </div>
+      </section>
+
+      <section className="py-16" style={{ background: "#F2F6FC" }}>
+        <div className="mx-auto max-w-6xl px-6 lg:px-8">
+          <h2 className="text-2xl font-bold" style={{ color: "#0F172A" }}>Comment ça marche</h2>
+          <ol className="mt-8 grid gap-6 md:grid-cols-3">
+            {[
+              ["Demandez votre invitation", "Deux minutes en ligne : votre nom, votre WhatsApp, votre commune et votre activité."],
+              ["Recevez-la sur WhatsApp", "Si votre profil correspond, vous recevez l'adresse exacte et votre QR code personnel."],
+              ["Venez avec votre QR code", "Il est scanné à l'entrée. Les participants profitent d'une offre réservée à l'édition."],
+            ].map(([title, text], index) => (
+              <li key={title} className="rounded-2xl bg-white p-6" style={{ border: "1px solid #E2E8F0" }}>
+                <span className="text-sm font-bold" style={{ color: "#22C55E" }}>0{index + 1}</span>
+                <h3 className="mt-2 font-semibold" style={{ color: "#0F172A" }}>{title}</h3>
+                <p className="mt-2 text-sm leading-6" style={{ color: "#64748B" }}>{text}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      {past.length > 0 && (
+        <section className="py-16" style={{ background: "#FFFFFF" }}>
+          <div className="mx-auto max-w-6xl px-6 lg:px-8">
+            <h2 className="text-2xl font-bold" style={{ color: "#0F172A" }}>Éditions passées</h2>
+            <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {past.map((event) => <EventCard key={event.id} event={event} />)}
+            </div>
+          </div>
+        </section>
+      )}
+    </>
+  );
+}

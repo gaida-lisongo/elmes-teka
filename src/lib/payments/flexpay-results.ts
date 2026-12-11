@@ -5,6 +5,7 @@ import PlatformPromo from "@/lib/models/PlatformPromo";
 import Promotion from "@/lib/models/Promotion";
 import { Tenant } from "@/lib/models/User";
 import { scheduleAdminNotification } from "@/lib/admin/notify";
+import { schedulePackPurchase } from "@/lib/events/conversion";
 import connectToDb from "@/lib/utils/db";
 import type { StatusResponse } from "@/lib/utils/payment.service";
 
@@ -46,7 +47,7 @@ export async function applyAnneePayment(
   if (!Types.ObjectId.isValid(anneeId)) return { state: "FAILED", message: "Exercice invalide." };
   const filter = { _id: anneeId, ...(tenantId ? { tenantId } : {}) };
 
-  const annee = await Annee.findOne(filter).select("tenantId status debut fin provider").lean();
+  const annee = await Annee.findOne(filter).select("tenantId status debut fin plan provider").lean();
   if (!annee) return { state: "FAILED", message: "Exercice introuvable." };
   const owner = annee.tenantId.toString();
   if (annee.status !== "PENDING") return { state: "PAID", message: "Exercice deja actif.", tenantId: owner };
@@ -68,6 +69,7 @@ export async function applyAnneePayment(
     );
     if (activated.modifiedCount) {
       await recordPromoUse(annee.provider?.promoCode);
+      schedulePackPurchase({ anneeId, tenantId: owner, amount: annee.provider?.amount, currency: annee.provider?.currency, plan: annee.plan });
       await notifyConfirmed(owner, "Abonnement annuel paye", [
         ["Exercice", `${annee.debut.getFullYear()} - ${annee.fin.getFullYear()}`],
         ["Montant", `${annee.provider?.amount} ${annee.provider?.currency}`],

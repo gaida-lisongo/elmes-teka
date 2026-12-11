@@ -69,7 +69,7 @@ function fixture(overrides = {}) {
   const { applyUpgradePayment } = load("../../src/lib/payments/flexpay-results.ts", {
     "next/cache": { revalidatePath() {} }, "@/lib/models/Annee": model,
     "@/lib/models/PlatformPromo": {}, "@/lib/models/Promotion": {}, "@/lib/models/User": {},
-    "@/lib/admin/notify": {}, "@/lib/utils/db": async () => {},
+    "@/lib/admin/notify": {}, "@/lib/events/conversion": {}, "@/lib/utils/db": async () => {},
   });
   const pay = (result = {}, tenantId = quote.tenantId) => applyUpgradePayment(id, "UPGRADE-test", { success: true, status: "SUCCES", orderNumber: "ORDER-1", reference: "UPGRADE-test", ...result }, tenantId);
   return { state, pay, writes: () => writes };

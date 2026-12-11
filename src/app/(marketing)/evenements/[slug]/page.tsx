@@ -1,0 +1,219 @@
+import type { Metadata } from "next";
+import Image from "next/image";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import InvitationRequestForm from "@/components/events/InvitationRequestForm";
+import { EVENT_STATUS_LABELS, PACK_LABELS, elmesWhatsapp, formatEventDate, formatEventTime } from "@/lib/events/constants";
+import { getPublicEvent } from "@/lib/events/data";
+import { CheckCircleIcon } from "@/icons";
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const event = await getPublicEvent((await params).slug);
+  if (!event) return {};
+  return {
+    title: `${event.title} | TEKA-Talk ELMES-TEKA`,
+    description: event.tagline || event.summary,
+    openGraph: { title: event.title, description: event.tagline || event.summary, images: event.coverUrl ? [event.coverUrl] : undefined },
+  };
+}
+
+const heading = "text-xl font-bold";
+const ink = { color: "#0F172A" };
+const muted = { color: "#475569" };
+
+export default async function EventPage({ params }: { params: Promise<{ slug: string }> }) {
+  const event = await getPublicEvent((await params).slug);
+  if (!event) notFound();
+
+  const paragraphs = event.story.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+  const ended = event.status === "DONE";
+  const disrupted = event.status === "POSTPONED" || event.status === "CANCELLED";
+  const hours = Math.floor(event.durationMinutes / 60);
+  const minutes = event.durationMinutes % 60;
+  const duration = `${hours ? `${hours} h` : ""}${minutes ? ` ${minutes} min` : ""}`.trim();
+  const hasThanks = event.thanks.text || event.thanks.speakers.length || event.thanks.partners.length;
+
+  return (
+    <>
+      <section className="pb-12 pt-32 lg:pt-36" style={{ background: "#102B50" }}>
+        <div className="mx-auto max-w-6xl px-6 lg:px-8">
+          <nav className="text-sm" style={{ color: "rgba(255,255,255,0.55)" }} aria-label="Fil d'Ariane">
+            <Link href="/evenements" className="hover:text-white">Événements</Link>
+            <span className="mx-2">›</span>
+            <span>{event.edition || "TEKA-Talk"}</span>
+          </nav>
+          <p className="mt-6 text-xs font-semibold uppercase tracking-[0.25em]" style={{ color: "#4ADE80" }}>
+            TEKA-Talk · Pack {PACK_LABELS[event.pack]} · {EVENT_STATUS_LABELS[event.status]}
+          </p>
+          <h1 className="mt-3 max-w-3xl text-3xl font-bold leading-tight text-white lg:text-5xl">{event.title}</h1>
+          {event.tagline && <p className="mt-4 max-w-2xl text-lg italic" style={{ color: "rgba(255,255,255,0.75)" }}>{event.tagline}</p>}
+          <dl className="mt-8 grid max-w-4xl gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              ["Date", formatEventDate(event.startsAt)],
+              ["Heure", `${formatEventTime(event.startsAt)} · ${duration}`],
+              ["Lieu", `${event.commune} · adresse envoyée aux invités`],
+              ["Places", `${event.seats} places, sur invitation`],
+            ].map(([label, value]) => (
+              <div key={label} className="rounded-xl px-4 py-3" style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)" }}>
+                <dt className="text-xs uppercase tracking-wider" style={{ color: "#4ADE80" }}>{label}</dt>
+                <dd className="mt-1 text-sm font-medium text-white first-letter:uppercase">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </section>
+
+      {disrupted && (
+        <div className="px-6 py-5" style={{ background: event.status === "CANCELLED" ? "#FEF2F2" : "#FFFBEB" }}>
+          <div className="mx-auto max-w-6xl lg:px-2">
+            <p className="font-semibold" style={{ color: event.status === "CANCELLED" ? "#B91C1C" : "#B45309" }}>
+              {event.status === "CANCELLED" ? "Cet événement est annulé." : "Cet événement est reporté."}
+            </p>
+            {event.statusMessage && <p className="mt-1 text-sm" style={muted}>{event.statusMessage}</p>}
+          </div>
+        </div>
+      )}
+
+      <div className="mx-auto grid max-w-6xl gap-12 px-6 py-14 lg:grid-cols-[1fr_380px] lg:px-8">
+        <article className="min-w-0 space-y-12">
+          {event.coverUrl && (
+            <div className="relative aspect-[16/9] overflow-hidden rounded-2xl">
+              <Image src={event.coverUrl} alt="" fill priority sizes="(min-width: 1024px) 700px, 100vw" className="object-cover" />
+            </div>
+          )}
+
+          {(event.summary || paragraphs.length > 0) && (
+            <section>
+              {event.summary && <p className="text-lg font-medium leading-8" style={ink}>{event.summary}</p>}
+              <div className="mt-5 space-y-4 text-base leading-7" style={muted}>
+                {paragraphs.map((p, i) => <p key={i}>{p}</p>)}
+              </div>
+            </section>
+          )}
+
+          {event.highlights.length > 0 && (
+            <section>
+              <h2 className={heading} style={ink}>Ce que vous allez vivre</h2>
+              <ul className="mt-5 space-y-3">
+                {event.highlights.map((item) => (
+                  <li key={item} className="flex gap-3 text-base leading-7" style={muted}>
+                    <span className="mt-1 h-5 w-5 flex-shrink-0" style={{ color: "#22C55E" }}><CheckCircleIcon /></span>
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {event.programme.length > 0 && (
+            <section>
+              <h2 className={heading} style={ink}>Programme</h2>
+              <ol className="mt-5 divide-y rounded-2xl" style={{ border: "1px solid #E2E8F0", borderColor: "#E2E8F0" }}>
+                {event.programme.map((item, i) => (
+                  <li key={i} className="flex gap-5 px-5 py-4 text-sm">
+                    <span className="w-20 flex-shrink-0 font-mono font-semibold" style={{ color: "#124A99" }}>{item.time}</span>
+                    <span style={muted}>{item.label}</span>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
+
+          {event.criteria.length > 0 && (
+            <section>
+              <h2 className={heading} style={ink}>Pour qui ?</h2>
+              <ul className="mt-5 list-disc space-y-2 pl-5 text-base leading-7" style={muted}>
+                {event.criteria.map((item) => <li key={item}>{item}</li>)}
+              </ul>
+            </section>
+          )}
+
+          {ended && event.gallery.length > 0 && (
+            <section>
+              <h2 className={heading} style={ink}>Galerie</h2>
+              <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-3">
+                {event.gallery.map((photo, i) => (
+                  <figure key={photo.url} className={i === 0 ? "col-span-2 md:row-span-2" : ""}>
+                    <a href={photo.url} target="_blank" rel="noopener noreferrer" className="relative block aspect-[4/3] overflow-hidden rounded-xl">
+                      <Image src={photo.url} alt={photo.caption || `Photo ${i + 1}`} fill sizes="(min-width: 768px) 33vw, 50vw" className="object-cover transition-transform hover:scale-[1.02]" />
+                    </a>
+                    {photo.caption && <figcaption className="mt-1.5 text-xs" style={{ color: "#64748B" }}>{photo.caption}</figcaption>}
+                  </figure>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {ended && hasThanks ? (
+            <section className="rounded-2xl p-8" style={{ background: "#F2F6FC" }}>
+              <h2 className={heading} style={ink}>Remerciements</h2>
+              {event.thanks.text && (
+                <div className="mt-4 space-y-3 text-base leading-7" style={muted}>
+                  {event.thanks.text.split(/\n\s*\n/).map((p, i) => <p key={i}>{p}</p>)}
+                </div>
+              )}
+              {event.thanks.speakers.length > 0 && (
+                <div className="mt-6">
+                  <h3 className="text-sm font-semibold uppercase tracking-wider" style={{ color: "#64748B" }}>Intervenants</h3>
+                  <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+                    {event.thanks.speakers.map((s) => (
+                      <li key={s.name} className="rounded-xl bg-white px-4 py-3" style={{ border: "1px solid #E2E8F0" }}>
+                        <p className="font-semibold" style={ink}>{s.name}</p>
+                        {s.role && <p className="text-sm" style={{ color: "#64748B" }}>{s.role}</p>}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {event.thanks.partners.length > 0 && (
+                <div className="mt-6">
+                  <h3 className="text-sm font-semibold uppercase tracking-wider" style={{ color: "#64748B" }}>Partenaires</h3>
+                  <ul className="mt-3 flex flex-wrap items-center gap-4">
+                    {event.thanks.partners.map((p) => {
+                      const content = p.logoUrl ? (
+                        <Image src={p.logoUrl} alt={p.name} width={120} height={48} className="h-12 w-auto object-contain" />
+                      ) : (
+                        <span className="font-semibold" style={ink}>{p.name}</span>
+                      );
+                      return (
+                        <li key={p.name} className="rounded-xl bg-white px-4 py-3" style={{ border: "1px solid #E2E8F0" }}>
+                          {p.url ? <a href={p.url} target="_blank" rel="noopener noreferrer">{content}</a> : content}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              )}
+            </section>
+          ) : null}
+        </article>
+
+        <aside>
+          <div className="sticky top-28 rounded-2xl bg-white p-6 shadow-sm" style={{ border: "1px solid #E2E8F0" }}>
+            {event.status === "OPEN" ? (
+              <>
+                <h2 className="text-lg font-semibold" style={ink}>Demander mon invitation</h2>
+                <p className="mb-5 mt-1 text-sm" style={{ color: "#64748B" }}>Gratuit · {event.seats} places · réponse sur WhatsApp</p>
+                <InvitationRequestForm slug={event.slug} title={event.title} whatsapp={elmesWhatsapp()} />
+              </>
+            ) : (
+              <>
+                <h2 className="text-lg font-semibold" style={ink}>
+                  {ended ? "Cette édition est terminée" : disrupted ? EVENT_STATUS_LABELS[event.status] : "Les demandes sont closes"}
+                </h2>
+                <p className="mt-2 text-sm leading-6" style={{ color: "#64748B" }}>
+                  {ended
+                    ? "Merci à toutes et à tous. Découvrez les prochains TEKA-Talk."
+                    : "Les invitations ont été envoyées. Consultez les prochains TEKA-Talk."}
+                </p>
+                <Link href="/evenements" className="mt-5 inline-flex rounded-lg px-5 py-3 text-sm font-semibold text-white" style={{ background: "#102B50" }}>
+                  Voir les événements
+                </Link>
+              </>
+            )}
+          </div>
+        </aside>
+      </div>
+    </>
+  );
+}

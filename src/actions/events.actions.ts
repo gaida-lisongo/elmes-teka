@@ -1,0 +1,430 @@
+"use server";
+
+import { randomUUID } from "node:crypto";
+import { revalidatePath } from "next/cache";
+import { cookies, headers } from "next/headers";
+import { after } from "next/server";
+import { Types } from "mongoose";
+
+import { getPlatformAdmin } from "@/lib/auth/platform-admin";
+import { KINSHASA_COMMUNES, SELLER_RANGES, STORE_RANGES, formatEventDate, formatEventTime, whatsappLink } from "@/lib/events/constants";
+import { generateInviteCode, invitationPath, normalizeInviteCode } from "@/lib/events/invitation";
+import { sendMetaEvent } from "@/lib/meta/capi";
+import Event, { EVENT_PACKS, EVENT_STATUSES, type EventPack, type EventStatus } from "@/lib/models/Event";
+import EventRequest, { REQUEST_STATUSES, type RequestStatus } from "@/lib/models/EventRequest";
+import PlatformPromo from "@/lib/models/PlatformPromo";
+import { normalizeCode } from "@/lib/payments/pricing";
+import { appOrigin } from "@/lib/utils/app-url";
+import type { ActionResult } from "@/lib/utils/action-result";
+import connectToDb from "@/lib/utils/db";
+import { smsNotifier } from "@/lib/utils/sms";
+
+const KINSHASA_OFFSET = "+01:00";
+const SESSION_EXPIRED = { success: false, message: "Session administrateur expiree." } as const;
+
+function revalidateEvents(slug?: string) {
+  revalidatePath("/evenements");
+  if (slug) revalidatePath(`/evenements/${slug}`);
+  revalidatePath("/platform/evenements");
+}
+
+const lines = (value: string | undefined, max = 20) =>
+  (value ?? "")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .slice(0, max);
+
+const isCloudinaryUrl = (value: string) => /^https:\/\/res\.cloudinary\.com\/[^\s"'<>]+$/.test(value);
+const isWebUrl = (value: string) => /^https?:\/\/[^\s"'<>]+$/.test(value);
+
+/* ───── Événements (administrateur) ───── */
+
+export interface EventInput {
+  slug: string;
+  title: string;
+  tagline: string;
+  edition: string;
+  pack: string;
+  summary: string;
+  story: string;
+  highlights: string;
+  programme: string;
+  criteria: string;
+  date: string;
+  time: string;
+  durationMinutes: number | string;
+  commune: string;
+  venueName: string;
+  venueAddress: string;
+  seats: number | string;
+  promoCode: string;
+  coverUrl: string;
+}
+
+async function parseEventInput(input: EventInput) {
+  const errors: Record<string, string> = {};
+  const slug = (input.slug ?? "").trim().toLowerCase();
+  const title = (input.title ?? "").trim();
+  const pack = input.pack as EventPack;
+  const startsAt = new Date(`${(input.date ?? "").trim()}T${(input.time ?? "").trim()}:00${KINSHASA_OFFSET}`);
+  const durationMinutes = Number(input.durationMinutes);
+  const seats = Number(input.seats);
+  const commune = (input.commune ?? "").trim();
+  const promoCode = input.promoCode?.trim() ? normalizeCode(input.promoCode) : null;
+  const coverUrl = (input.coverUrl ?? "").trim() || null;
+
+  if (!/^[a-z0-9-]{3,80}$/.test(slug)) errors.slug = "3 a 80 caracteres : lettres minuscules, chiffres et tirets.";
+  if (title.length < 3 || title.length > 120) errors.title = "Titre entre 3 et 120 caracteres.";
+  if (!EVENT_PACKS.includes(pack)) errors.pack = "Choisissez un pack.";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date ?? "") || !/^\d{2}:\d{2}$/.test(input.time ?? "") || Number.isNaN(startsAt.getTime())) {
+    errors.date = "Date et heure obligatoires.";
+  }
+  if (!Number.isInteger(durationMinutes) || durationMinutes < 15 || durationMinutes > 600) errors.durationMinutes = "Entre 15 et 600 minutes.";
+  if (!Number.isInteger(seats) || seats < 1 || seats > 1000) errors.seats = "Entre 1 et 1000 places.";
+  if (!(KINSHASA_COMMUNES as readonly string[]).includes(commune)) errors.commune = "Choisissez une commune de Kinshasa.";
+  if (coverUrl && !isCloudinaryUrl(coverUrl)) errors.coverUrl = "Image a televerser depuis ce formulaire.";
+  if (promoCode && !(await PlatformPromo.exists({ code: promoCode }))) errors.promoCode = "Ce code promo n'existe pas. Creez-le d'abord dans Codes promo.";
+
+  const programme = lines(input.programme, 30).map((line) => {
+    const [time, ...rest] = line.split("|");
+    return rest.length ? { time: time.trim(), label: rest.join("|").trim() } : { time: "", label: time.trim() };
+  });
+
+  return {
+    errors,
+    fields: {
+      slug,
+      title,
+      tagline: (input.tagline ?? "").trim().slice(0, 200),
+      edition: (input.edition ?? "").trim().toUpperCase().slice(0, 20),
+      pack,
+      summary: (input.summary ?? "").trim().slice(0, 400),
+      story: (input.story ?? "").trim().slice(0, 6000),
+      highlights: lines(input.highlights, 10),
+      programme,
+      criteria: lines(input.criteria, 10),
+      startsAt,
+      durationMinutes,
+      commune,
+      venueName: (input.venueName ?? "").trim().slice(0, 120),
+      venueAddress: (input.venueAddress ?? "").trim().slice(0, 300),
+      seats,
+      promoCode,
+      coverUrl,
+    },
+  };
+}
+
+export async function createEvent(input: EventInput): Promise<ActionResult<{ id: string }>> {
+  const admin = await getPlatformAdmin();
+  if (!admin) return SESSION_EXPIRED;
+  await connectToDb();
+  const { errors, fields } = await parseEventInput(input);
+  if (Object.keys(errors).length) return { success: false, message: "Verifiez les champs indiques.", errors };
+  if (await Event.exists({ slug: fields.slug })) {
+    return { success: false, message: "Cette adresse de page existe deja.", errors: { slug: "Deja utilisee par un autre evenement." } };
+  }
+  const event = await Event.create({ ...fields, status: "DRAFT", createdBy: admin.email });
+  revalidateEvents();
+  return { success: true, message: "Evenement cree en brouillon.", data: { id: event._id.toString() } };
+}
+
+export async function updateEvent(id: string, input: EventInput): Promise<ActionResult<{ id: string }>> {
+  if (!(await getPlatformAdmin())) return SESSION_EXPIRED;
+  if (!Types.ObjectId.isValid(id)) return { success: false, message: "Evenement introuvable." };
+  await connectToDb();
+  const { errors, fields } = await parseEventInput(input);
+  if (Object.keys(errors).length) return { success: false, message: "Verifiez les champs indiques.", errors };
+  if (await Event.exists({ slug: fields.slug, _id: { $ne: id } })) {
+    return { success: false, message: "Cette adresse de page existe deja.", errors: { slug: "Deja utilisee par un autre evenement." } };
+  }
+  const previous = await Event.findByIdAndUpdate(id, { $set: fields }).select("slug").lean();
+  if (!previous) return { success: false, message: "Evenement introuvable." };
+  revalidateEvents(previous.slug);
+  revalidateEvents(fields.slug);
+  return { success: true, message: "Evenement enregistre.", data: { id } };
+}
+
+export async function setEventStatus(id: string, status: EventStatus, statusMessage = ""): Promise<ActionResult<null>> {
+  if (!(await getPlatformAdmin())) return SESSION_EXPIRED;
+  if (!Types.ObjectId.isValid(id) || !EVENT_STATUSES.includes(status)) return { success: false, message: "Statut invalide." };
+  if ((status === "POSTPONED" || status === "CANCELLED") && statusMessage.trim().length < 5) {
+    return { success: false, message: "Expliquez la situation aux inscrits.", errors: { statusMessage: "Message obligatoire (5 caracteres minimum)." } };
+  }
+  await connectToDb();
+  const event = await Event.findByIdAndUpdate(id, { $set: { status, statusMessage: statusMessage.trim().slice(0, 500) } }).select("slug").lean();
+  if (!event) return { success: false, message: "Evenement introuvable." };
+  revalidateEvents(event.slug);
+  return { success: true, message: "Statut mis a jour.", data: null };
+}
+
+export async function deleteEvent(id: string): Promise<ActionResult<null>> {
+  if (!(await getPlatformAdmin())) return SESSION_EXPIRED;
+  if (!Types.ObjectId.isValid(id)) return { success: false, message: "Evenement introuvable." };
+  await connectToDb();
+  if (await EventRequest.exists({ eventId: id })) {
+    return { success: false, message: "Des demandes existent : annulez l'evenement au lieu de le supprimer." };
+  }
+  const deleted = await Event.findOneAndDelete({ _id: id, status: "DRAFT" }).select("slug").lean();
+  if (!deleted) return { success: false, message: "Seul un brouillon peut etre supprime." };
+  revalidateEvents(deleted.slug);
+  return { success: true, message: "Brouillon supprime.", data: null };
+}
+
+export interface EventMemoriesInput {
+  gallery: Array<{ url: string; caption: string }>;
+  thanksText: string;
+  /** Une ligne par partenaire : « Nom | lien | logo ». */
+  partners: string;
+  /** Une ligne par intervenant : « Nom | rôle ». */
+  speakers: string;
+}
+
+/** Galerie et remerciements, affichés une fois l'événement terminé. */
+export async function updateEventMemories(id: string, input: EventMemoriesInput): Promise<ActionResult<null>> {
+  if (!(await getPlatformAdmin())) return SESSION_EXPIRED;
+  if (!Types.ObjectId.isValid(id)) return { success: false, message: "Evenement introuvable." };
+  const gallery = (input.gallery ?? []).slice(0, 40).map((g) => ({ url: (g.url ?? "").trim(), caption: (g.caption ?? "").trim().slice(0, 160) }));
+  if (gallery.some((g) => !isCloudinaryUrl(g.url))) return { success: false, message: "Photo invalide : televersez-la depuis ce formulaire." };
+  const partners = lines(input.partners, 20).map((line) => {
+    const [name, url = "", logoUrl = ""] = line.split("|").map((part) => part.trim());
+    return { name: name.slice(0, 80), url: isWebUrl(url) ? url : "", logoUrl: isCloudinaryUrl(logoUrl) ? logoUrl : "" };
+  });
+  const speakers = lines(input.speakers, 20).map((line) => {
+    const [name, role = ""] = line.split("|").map((part) => part.trim());
+    return { name: name.slice(0, 80), role: role.slice(0, 120) };
+  });
+  await connectToDb();
+  const event = await Event.findByIdAndUpdate(id, {
+    $set: { gallery, thanks: { text: (input.thanksText ?? "").trim().slice(0, 3000), partners, speakers } },
+  })
+    .select("slug")
+    .lean();
+  if (!event) return { success: false, message: "Evenement introuvable." };
+  revalidateEvents(event.slug);
+  return { success: true, message: "Galerie et remerciements enregistres.", data: null };
+}
+
+/* ───── Demandes d'invitation (administrateur) ───── */
+
+export async function setRequestStatus(id: string, status: RequestStatus): Promise<ActionResult<null>> {
+  if (!(await getPlatformAdmin())) return SESSION_EXPIRED;
+  if (!Types.ObjectId.isValid(id) || !REQUEST_STATUSES.includes(status)) return { success: false, message: "Statut invalide." };
+  await connectToDb();
+  const set: Record<string, unknown> = { status };
+  if (status === "CONFIRMED") set.confirmedAt = new Date();
+  if (status === "ATTENDED") set.checkedInAt = new Date();
+  const updated = await EventRequest.updateOne({ _id: id }, { $set: set });
+  if (!updated.matchedCount) return { success: false, message: "Demande introuvable." };
+  revalidatePath("/platform/evenements");
+  return { success: true, message: "Statut mis a jour.", data: null };
+}
+
+export async function setRequestNote(id: string, note: string): Promise<ActionResult<null>> {
+  if (!(await getPlatformAdmin())) return SESSION_EXPIRED;
+  if (!Types.ObjectId.isValid(id)) return { success: false, message: "Demande introuvable." };
+  await connectToDb();
+  await EventRequest.updateOne({ _id: id }, { $set: { note: (note ?? "").trim().slice(0, 500) } });
+  revalidatePath("/platform/evenements");
+  return { success: true, message: "Note enregistree.", data: null };
+}
+
+type InvitationPayload = { code: string; invitationUrl: string; message: string; whatsappUrl: string; phone: string };
+
+/** Attribue le code personnel (une seule fois) et prépare le message d'invitation. */
+async function prepareInvitation(id: string): Promise<ActionResult<InvitationPayload>> {
+  if (!Types.ObjectId.isValid(id)) return { success: false, message: "Demande introuvable." };
+  await connectToDb();
+  const request = await EventRequest.findById(id).lean();
+  if (!request) return { success: false, message: "Demande introuvable." };
+  if (request.status === "DECLINED") return { success: false, message: "Cette demande est refusee." };
+  const event = await Event.findById(request.eventId).lean();
+  if (!event || !["OPEN", "SCHEDULED"].includes(event.status)) {
+    return { success: false, message: "L'evenement doit etre ouvert ou programme pour inviter." };
+  }
+
+  let code = request.inviteCode;
+  for (let attempt = 0; !code && attempt < 5; attempt += 1) {
+    const candidate = generateInviteCode();
+    try {
+      const updated = await EventRequest.updateOne({ _id: id, inviteCode: null }, { $set: { inviteCode: candidate } });
+      if (updated.modifiedCount) code = candidate;
+      else code = (await EventRequest.findById(id).select("inviteCode").lean())?.inviteCode ?? null;
+    } catch {
+      // Collision très improbable sur l'index unique : nouvel essai.
+    }
+  }
+  if (!code) return { success: false, message: "Impossible de generer le code d'invitation." };
+
+  await EventRequest.updateOne(
+    { _id: id, status: { $in: ["REQUESTED", "QUALIFIED"] } },
+    { $set: { status: "INVITED", invitedAt: new Date() } },
+  );
+
+  const invitationUrl = `${await appOrigin()}${invitationPath(code)}`;
+  const firstName = request.fullName.split(/\s+/)[0];
+  const when = `${formatEventDate(event.startsAt.toISOString())} a ${formatEventTime(event.startsAt.toISOString())}`;
+  const message =
+    `Bonjour ${firstName}, votre place au TEKA-Talk « ${event.title} » est reservee.\n` +
+    `${when}, commune de ${event.commune}.\n` +
+    `Votre invitation personnelle (adresse et QR code d'entree) : ${invitationUrl}\n` +
+    `Repondez OUI pour confirmer votre presence. Places limitees.\nELMES-TEKA`;
+
+  revalidatePath("/platform/evenements");
+  return {
+    success: true,
+    message: "Invitation prete.",
+    data: { code, invitationUrl, message, whatsappUrl: whatsappLink(request.phone, message), phone: request.phone },
+  };
+}
+
+/** Invitation par WhatsApp (sans API) : le navigateur de l'administrateur ouvre la discussion pré-remplie. */
+export async function inviteRequest(id: string): Promise<ActionResult<InvitationPayload>> {
+  if (!(await getPlatformAdmin())) return SESSION_EXPIRED;
+  return prepareInvitation(id);
+}
+
+/** Invitation par SMS (Coussema), en complément de WhatsApp. */
+export async function inviteRequestBySms(id: string): Promise<ActionResult<InvitationPayload>> {
+  if (!(await getPlatformAdmin())) return SESSION_EXPIRED;
+  const prepared = await prepareInvitation(id);
+  if (!prepared.success) return prepared;
+  const sent = await smsNotifier.send_simple({ phone: prepared.data.phone, message: prepared.data.message, clientReference: `TK-${id}` });
+  if (!sent.success) return { success: false, message: sent.error ?? "Envoi du SMS impossible." };
+  return { ...prepared, message: "SMS envoye." };
+}
+
+/** Accueil le jour J : le QR scanné ouvre la page d'invitation, l'administrateur marque la présence. */
+export async function checkInInvitation(rawCode: string): Promise<ActionResult<{ fullName: string }>> {
+  if (!(await getPlatformAdmin())) return SESSION_EXPIRED;
+  const code = normalizeInviteCode(rawCode);
+  if (!code) return { success: false, message: "Code invalide." };
+  await connectToDb();
+  const request = await EventRequest.findOneAndUpdate(
+    { inviteCode: code, status: { $in: ["INVITED", "CONFIRMED", "ATTENDED"] } },
+    { $set: { status: "ATTENDED", checkedInAt: new Date() } },
+  )
+    .select("fullName checkedInAt")
+    .lean();
+  if (!request) return { success: false, message: "Invitation introuvable ou deja traitee." };
+  revalidatePath(invitationPath(code));
+  revalidatePath("/platform/evenements");
+  return {
+    success: true,
+    message: request.checkedInAt ? "Deja enregistre a l'entree." : "Presence enregistree.",
+    data: { fullName: request.fullName },
+  };
+}
+
+/* ───── Actions publiques ───── */
+
+/** L'invité confirme sa venue depuis sa page d'invitation (le code personnel fait office de preuve). */
+export async function confirmInvitation(rawCode: string): Promise<ActionResult<null>> {
+  const code = normalizeInviteCode(rawCode);
+  if (!code) return { success: false, message: "Invitation introuvable." };
+  await connectToDb();
+  const updated = await EventRequest.updateOne({ inviteCode: code, status: "INVITED" }, { $set: { status: "CONFIRMED", confirmedAt: new Date() } });
+  if (!updated.matchedCount && !(await EventRequest.exists({ inviteCode: code, status: { $in: ["CONFIRMED", "ATTENDED", "CUSTOMER"] } }))) {
+    return { success: false, message: "Invitation introuvable." };
+  }
+  revalidatePath(invitationPath(code));
+  revalidatePath("/platform/evenements");
+  return { success: true, message: "Merci, votre presence est confirmee.", data: null };
+}
+
+export interface InvitationRequestInput {
+  eventSlug: string;
+  fullName: string;
+  phone: string;
+  commune: string;
+  metier: string;
+  sellers: string;
+  stores: string;
+  consent: boolean;
+  /** Champ piège invisible : rempli uniquement par les robots. */
+  website?: string;
+  tracking?: { utmSource?: string; utmMedium?: string; utmCampaign?: string; utmContent?: string; fbclid?: string; pageUrl?: string };
+}
+
+const short = (value: unknown, max = 200) => (typeof value === "string" ? value.trim().slice(0, max) : undefined);
+
+export async function requestInvitation(input: InvitationRequestInput): Promise<ActionResult<{ metaEventId: string; firstName: string }>> {
+  const errors: Record<string, string> = {};
+  const fullName = (input.fullName ?? "").trim().replace(/\s+/g, " ");
+  const digits = (input.phone ?? "").replace(/\D/g, "");
+  const local = digits.startsWith("243") ? digits.slice(3) : digits.replace(/^0/, "");
+  const phone = `243${local}`;
+  const commune = (input.commune ?? "").trim();
+  const metier = (input.metier ?? "").trim();
+
+  if (fullName.length < 3 || fullName.length > 80) errors.fullName = "Indiquez votre nom (3 caracteres minimum).";
+  if (!/^[89]\d{8}$/.test(local)) errors.phone = "Numero WhatsApp congolais attendu, ex. 0812345678.";
+  if (!(KINSHASA_COMMUNES as readonly string[]).includes(commune)) errors.commune = "Choisissez votre commune.";
+  if (metier.length < 2 || metier.length > 80) errors.metier = "Indiquez votre activite.";
+  if (!(SELLER_RANGES as readonly string[]).includes(input.sellers)) errors.sellers = "Choisissez une reponse.";
+  if (!(STORE_RANGES as readonly string[]).includes(input.stores)) errors.stores = "Choisissez une reponse.";
+  if (!input.consent) errors.consent = "Votre accord est necessaire pour vous recontacter.";
+  if (Object.keys(errors).length) return { success: false, message: "Verifiez les champs indiques.", errors };
+
+  const firstName = fullName.split(" ")[0];
+  // Robot : on répond comme si tout allait bien, sans rien enregistrer.
+  if (input.website) return { success: true, message: "Demande recue.", data: { metaEventId: randomUUID(), firstName } };
+
+  await connectToDb();
+  const event = await Event.findOne({ slug: (input.eventSlug ?? "").trim().toLowerCase(), status: "OPEN" }).select("_id title slug").lean();
+  if (!event) return { success: false, message: "Les demandes sont fermees pour cet evenement." };
+
+  const existing = await EventRequest.findOne({ eventId: event._id, phone }).select("metaEventId").lean();
+  if (existing) return { success: true, message: "Votre demande est deja enregistree.", data: { metaEventId: existing.metaEventId, firstName } };
+
+  const [h, jar] = await Promise.all([headers(), cookies()]);
+  const fbclid = short(input.tracking?.fbclid, 500);
+  const fbc = jar.get("_fbc")?.value ?? (fbclid ? `fb.1.${Date.now()}.${fbclid}` : undefined);
+  const tracking = {
+    utmSource: short(input.tracking?.utmSource, 100),
+    utmMedium: short(input.tracking?.utmMedium, 100),
+    utmCampaign: short(input.tracking?.utmCampaign, 150),
+    utmContent: short(input.tracking?.utmContent, 150),
+    fbclid,
+    fbp: jar.get("_fbp")?.value?.slice(0, 200),
+    fbc: fbc?.slice(0, 600),
+    pageUrl: short(input.tracking?.pageUrl, 500),
+    ip: (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || undefined,
+    userAgent: short(h.get("user-agent") ?? undefined, 400),
+  };
+  const metaEventId = randomUUID();
+
+  try {
+    await EventRequest.create({
+      eventId: event._id,
+      fullName,
+      phone,
+      commune,
+      metier,
+      sellers: input.sellers,
+      stores: input.stores,
+      tracking,
+      metaEventId,
+    });
+  } catch (error) {
+    if ((error as { code?: number }).code === 11000) {
+      return { success: true, message: "Votre demande est deja enregistree.", data: { metaEventId, firstName } };
+    }
+    throw error;
+  }
+
+  // Après l'écriture en base : conversion « Lead » côté serveur (dédoublonnée avec le pixel par event_id).
+  after(() =>
+    sendMetaEvent({
+      eventName: "Lead",
+      eventId: metaEventId,
+      eventSourceUrl: tracking.pageUrl,
+      user: { phone, firstName, city: commune, ip: tracking.ip, userAgent: tracking.userAgent, fbp: tracking.fbp, fbc: tracking.fbc },
+      customData: { content_name: event.title, content_category: "TEKA-Talk" },
+    }),
+  );
+
+  revalidatePath("/platform/evenements");
+  return { success: true, message: "Demande recue.", data: { metaEventId, firstName } };
+}

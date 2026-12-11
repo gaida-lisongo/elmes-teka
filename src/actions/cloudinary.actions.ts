@@ -1,6 +1,7 @@
 "use server";
 
 import { v2 as cloudinary, type UploadApiResponse } from "cloudinary";
+import { getPlatformAdmin } from "@/lib/auth/platform-admin";
 
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_NAME,
@@ -12,7 +13,8 @@ type UploadFolder =
   | "elmes-teka/users"
   | "elmes-teka/tenants/logos"
   | "elmes-teka/tenants/documents"
-  | "elmes-teka/stores/photos";
+  | "elmes-teka/stores/photos"
+  | "elmes-teka/events";
 
 type UploadResponse =
   | { success: true; url: string; publicId: string }
@@ -23,6 +25,7 @@ const maxFileSizes: Record<UploadFolder, number> = {
   "elmes-teka/tenants/logos": 3 * 1024 * 1024,
   "elmes-teka/tenants/documents": 8 * 1024 * 1024,
   "elmes-teka/stores/photos": 5 * 1024 * 1024,
+  "elmes-teka/events": 5 * 1024 * 1024,
 };
 
 const allowedTypes = new Set([
@@ -47,9 +50,22 @@ function resolveFolder(value: FormDataEntryValue | null): UploadFolder {
 }
 
 export async function uploadToCloudinary(formData: FormData): Promise<UploadResponse> {
+  // resolveFolder n'accepte jamais "elmes-teka/events" : ce dossier passe par uploadEventImage.
+  return uploadFile(formData, resolveFolder(formData.get("folder")));
+}
+
+/** Images des événements (couverture, galerie, logos partenaires) : administrateur plateforme uniquement. */
+export async function uploadEventImage(formData: FormData): Promise<UploadResponse> {
+  if (!(await getPlatformAdmin())) return { success: false, error: "Session administrateur expiree." };
+  const file = formData.get("file");
+  if (!(file instanceof File) || !["image/jpeg", "image/png", "image/webp"].includes(file.type)) return { success: false, error: "Image attendue (JPEG, PNG ou WebP)." };
+  return uploadFile(formData, "elmes-teka/events");
+}
+
+/** Envoi sans contrôle d'accès : l'appelant serveur doit avoir vérifié les droits. */
+async function uploadFile(formData: FormData, folder: UploadFolder): Promise<UploadResponse> {
   try {
     const file = formData.get("file");
-    const folder = resolveFolder(formData.get("folder"));
 
     if (!(file instanceof File) || file.size === 0) {
       return { success: false, error: "Aucun fichier valide n'a ete fourni." };

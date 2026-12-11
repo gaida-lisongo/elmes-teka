@@ -1,0 +1,193 @@
+"use client";
+
+import { useState } from "react";
+import { requestInvitation } from "@/actions/events.actions";
+import Input from "@/components/form/input/InputField";
+import Label from "@/components/form/Label";
+import Button from "@/components/ui/button/Button";
+import { trackPixel } from "@/components/events/MetaPixel";
+import { KINSHASA_COMMUNES, SELLER_RANGES, STORE_RANGES, whatsappLink } from "@/lib/events/constants";
+import { ChatIcon, CheckCircleIcon } from "@/icons";
+
+const STEPS = [
+  { title: "Vous", hint: "Pour vous envoyer l'invitation sur WhatsApp." },
+  { title: "Votre commerce", hint: "Pour vérifier que ce TEKA-Talk vous correspond." },
+];
+
+const selectClass =
+  "h-11 w-full rounded-lg border border-gray-300 bg-white px-4 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10";
+
+const emptyForm = { fullName: "", phone: "", commune: "", metier: "", sellers: "", stores: "", consent: false, website: "" };
+
+export default function InvitationRequestForm({ slug, title, whatsapp }: { slug: string; title: string; whatsapp: string | null }) {
+  const [step, setStep] = useState(0);
+  const [form, setForm] = useState(emptyForm);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [message, setMessage] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [done, setDone] = useState<{ firstName: string } | null>(null);
+
+  const update = (field: keyof typeof emptyForm, value: string | boolean) => {
+    setForm((current) => ({ ...current, [field]: value }));
+    setErrors((current) => ({ ...current, [field]: "" }));
+  };
+
+  const validateStep = () => {
+    const next: Record<string, string> = {};
+    if (step === 0) {
+      if (form.fullName.trim().length < 3) next.fullName = "Indiquez votre nom.";
+      const digits = form.phone.replace(/\D/g, "");
+      const local = digits.startsWith("243") ? digits.slice(3) : digits.replace(/^0/, "");
+      if (!/^[89]\d{8}$/.test(local)) next.phone = "Numéro WhatsApp congolais, ex. 0812345678.";
+      if (!form.commune) next.commune = "Choisissez votre commune.";
+    } else {
+      if (form.metier.trim().length < 2) next.metier = "Indiquez votre activité.";
+      if (!form.sellers) next.sellers = "Choisissez une réponse.";
+      if (!form.stores) next.stores = "Choisissez une réponse.";
+      if (!form.consent) next.consent = "Votre accord est nécessaire.";
+    }
+    setErrors(next);
+    return Object.keys(next).length === 0;
+  };
+
+  const submit = async () => {
+    if (!validateStep()) return;
+    setSaving(true);
+    setMessage("");
+    const params = new URLSearchParams(window.location.search);
+    const res = await requestInvitation({
+      eventSlug: slug,
+      ...form,
+      tracking: {
+        utmSource: params.get("utm_source") ?? undefined,
+        utmMedium: params.get("utm_medium") ?? undefined,
+        utmCampaign: params.get("utm_campaign") ?? undefined,
+        utmContent: params.get("utm_content") ?? undefined,
+        fbclid: params.get("fbclid") ?? undefined,
+        pageUrl: window.location.href,
+      },
+    });
+    setSaving(false);
+    if (!res.success) {
+      setMessage(res.message);
+      if (res.errors) {
+        setErrors(res.errors);
+        if (res.errors.fullName || res.errors.phone || res.errors.commune) setStep(0);
+      }
+      return;
+    }
+    trackPixel("Lead", { content_name: title, content_category: "TEKA-Talk" }, res.data.metaEventId);
+    setDone({ firstName: res.data.firstName });
+  };
+
+  if (done) {
+    const text = `Bonjour ELMES-TEKA, je suis ${form.fullName.trim()} (${form.commune}). Je viens de demander mon invitation au TEKA-Talk « ${title} ».`;
+    return (
+      <div className="text-center">
+        <span className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-success-50 text-success-600">
+          <CheckCircleIcon />
+        </span>
+        <h3 className="text-lg font-semibold text-gray-900">Merci {done.firstName}, demande reçue.</h3>
+        <p className="mt-2 text-sm leading-6 text-gray-600">
+          Les places sont limitées. Si votre profil correspond, vous recevrez votre invitation personnelle sur WhatsApp, avec l&apos;adresse et
+          votre QR code d&apos;entrée.
+        </p>
+        {whatsapp && (
+          <a
+            href={whatsappLink(whatsapp, text)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-5 inline-flex items-center gap-2 rounded-lg px-5 py-3 text-sm font-semibold text-white"
+            style={{ background: "#22C55E" }}
+          >
+            <ChatIcon className="h-5 w-5" />
+            Confirmer sur WhatsApp
+          </a>
+        )}
+        {whatsapp && <p className="mt-3 text-xs text-gray-500">Enregistrez notre numéro pour recevoir l&apos;invitation.</p>}
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div className="mb-5">
+        <div className="mb-2 flex justify-between text-xs font-medium text-gray-500">
+          <span>Étape {step + 1} sur {STEPS.length} · {STEPS[step].title}</span>
+          <span>{Math.round(((step + 1) / STEPS.length) * 100)}%</span>
+        </div>
+        <div className="h-1.5 rounded-full bg-gray-100">
+          <div className="h-1.5 rounded-full transition-all" style={{ width: `${((step + 1) / STEPS.length) * 100}%`, background: "#22C55E" }} />
+        </div>
+        <p className="mt-3 text-sm text-gray-500">{STEPS[step].hint}</p>
+      </div>
+
+      {/* Champ piège pour les robots, invisible pour les visiteurs */}
+      <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" value={form.website} onChange={(e) => update("website", e.target.value)} />
+
+      <div className="space-y-4">
+        {step === 0 ? (
+          <>
+            <div>
+              <Label>Nom complet *</Label>
+              <Input value={form.fullName} onChange={(e) => update("fullName", e.target.value)} placeholder="Ex. Grâce Mbuyi" error={!!errors.fullName} hint={errors.fullName} />
+            </div>
+            <div>
+              <Label>Numéro WhatsApp *</Label>
+              <Input type="tel" value={form.phone} onChange={(e) => update("phone", e.target.value)} placeholder="0812345678" error={!!errors.phone} hint={errors.phone || "L'invitation arrive sur ce numéro."} />
+            </div>
+            <div>
+              <Label>Commune de votre commerce *</Label>
+              <select className={selectClass} value={form.commune} onChange={(e) => update("commune", e.target.value)}>
+                <option value="">Choisir…</option>
+                {KINSHASA_COMMUNES.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+              {errors.commune && <p className="mt-1.5 text-xs text-error-500">{errors.commune}</p>}
+            </div>
+          </>
+        ) : (
+          <>
+            <div>
+              <Label>Votre activité *</Label>
+              <Input value={form.metier} onChange={(e) => update("metier", e.target.value)} placeholder="Ex. quincaillerie, alimentation, pharmacie" error={!!errors.metier} hint={errors.metier} />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <Label>Vendeurs *</Label>
+                <select className={selectClass} value={form.sellers} onChange={(e) => update("sellers", e.target.value)}>
+                  <option value="">Choisir…</option>
+                  {SELLER_RANGES.map((v) => <option key={v} value={v}>{v}</option>)}
+                </select>
+                {errors.sellers && <p className="mt-1.5 text-xs text-error-500">{errors.sellers}</p>}
+              </div>
+              <div>
+                <Label>Boutiques *</Label>
+                <select className={selectClass} value={form.stores} onChange={(e) => update("stores", e.target.value)}>
+                  <option value="">Choisir…</option>
+                  {STORE_RANGES.map((v) => <option key={v} value={v}>{v}</option>)}
+                </select>
+                {errors.stores && <p className="mt-1.5 text-xs text-error-500">{errors.stores}</p>}
+              </div>
+            </div>
+            <label className="flex items-start gap-3 text-sm text-gray-600">
+              <input type="checkbox" checked={form.consent} onChange={(e) => update("consent", e.target.checked)} className="mt-0.5 h-4 w-4 rounded border-gray-300" />
+              J&apos;accepte qu&apos;ELMES-TEKA me contacte sur WhatsApp ou par SMS au sujet de cet événement.
+            </label>
+            {errors.consent && <p className="text-xs text-error-500">{errors.consent}</p>}
+          </>
+        )}
+
+        {message && <p className="text-sm text-error-500">{message}</p>}
+
+        <div className="flex justify-between gap-3 pt-2">
+          {step > 0 ? <Button variant="outline" onClick={() => setStep(0)}>Précédent</Button> : <span />}
+          {step === 0 ? (
+            <Button onClick={() => validateStep() && setStep(1)}>Suivant</Button>
+          ) : (
+            <Button onClick={submit} loading={saving}>{saving ? "Envoi…" : "Demander mon invitation"}</Button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

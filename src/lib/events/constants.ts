@@ -1,0 +1,59 @@
+import type { EventPack, EventStatus, RequestStatus } from "@/lib/events/enums";
+
+/* Constantes partagées serveur / client du module Événements (aucun secret ici). */
+
+export const KINSHASA_COMMUNES = [
+  "Bandalungwa", "Barumbu", "Bumbu", "Gombe", "Kalamu", "Kasa-Vubu", "Kimbanseke", "Kinshasa",
+  "Kintambo", "Kisenso", "Lemba", "Limete", "Lingwala", "Makala", "Maluku", "Masina",
+  "Matete", "Mont-Ngafula", "Ndjili", "Ngaba", "Ngaliema", "Ngiri-Ngiri", "Nsele", "Selembao",
+] as const;
+
+export const SELLER_RANGES = ["Je vends seul", "1 à 2 vendeurs", "3 à 5 vendeurs", "Plus de 5 vendeurs"] as const;
+export const STORE_RANGES = ["1 boutique", "2 boutiques", "3 boutiques ou plus"] as const;
+
+export const PACK_LABELS: Record<EventPack, string> = {
+  STARTER: "Starter",
+  BUSINESS: "Business",
+  PREMIUM: "Premium",
+};
+
+export const EVENT_STATUS_LABELS: Record<EventStatus, string> = {
+  DRAFT: "Brouillon",
+  OPEN: "Inscriptions ouvertes",
+  SCHEDULED: "Programmé",
+  DONE: "Terminé",
+  POSTPONED: "Reporté",
+  CANCELLED: "Annulé",
+};
+
+export const REQUEST_STATUS_LABELS: Record<RequestStatus, string> = {
+  REQUESTED: "Demande",
+  QUALIFIED: "Qualifiée",
+  INVITED: "Invitée",
+  CONFIRMED: "Confirmée",
+  ATTENDED: "Présente",
+  CUSTOMER: "Cliente",
+  DECLINED: "Refusée",
+};
+
+export const TZ = "Africa/Kinshasa";
+
+export function formatEventDate(iso: string): string {
+  return new Date(iso).toLocaleDateString("fr-FR", { timeZone: TZ, weekday: "long", day: "numeric", month: "long", year: "numeric" });
+}
+
+export function formatEventTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString("fr-FR", { timeZone: TZ, hour: "2-digit", minute: "2-digit" });
+}
+
+/** Lien WhatsApp « click-to-chat » (sans API) : ouvre une discussion avec un message pré-rempli. */
+export function whatsappLink(phone: string, text: string): string {
+  const digits = phone.replace(/\D/g, "");
+  return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
+}
+
+/** Numéro WhatsApp ELMES affiché publiquement (non secret). */
+export function elmesWhatsapp(): string | null {
+  const value = (process.env.NEXT_PUBLIC_ELMES_WHATSAPP ?? "").replace(/\D/g, "");
+  return value.length >= 9 ? value : null;
+}

@@ -8,6 +8,7 @@ const QUICK_LINKS = [
   { href: "/", label: "Accueil" },
   { href: "/#pricing", label: "Packs et tarifs" },
   { href: "/guide", label: "Guide et formation" },
+  { href: "/evenements", label: "Événements TEKA-Talk" },
   { href: "/about", label: "Qui sommes-nous" },
   { href: "/contact", label: "Nous contacter" },
   { href: "/signup", label: "Créer un compte" },

@@ -68,8 +68,13 @@ export default async function EventsPage() {
 
   return (
     <>
-      <section className="pb-16 pt-32 lg:pt-40" style={{ background: "#102B50" }}>
-        <div className="mx-auto max-w-6xl px-6 lg:px-8">
+      <section className="relative overflow-hidden pb-20 pt-32 lg:pb-28 lg:pt-44" style={{ background: "#102B50" }}>
+        <Image src="/images/evenements/hero-teka-talk.webp" alt="" fill priority sizes="100vw" className="object-cover object-[70%_center]" />
+        <div
+          className="absolute inset-0"
+          style={{ background: "linear-gradient(90deg, rgba(16,43,80,0.96) 0%, rgba(16,43,80,0.88) 45%, rgba(16,43,80,0.35) 75%, rgba(16,43,80,0.15) 100%)" }}
+        />
+        <div className="relative mx-auto max-w-6xl px-6 lg:px-8">
           <p className="text-xs font-semibold uppercase tracking-[0.25em]" style={{ color: "#4ADE80" }}>TEKA-Talk</p>
           <h1 className="mt-4 max-w-3xl text-4xl font-bold leading-tight text-white lg:text-5xl">
             90 minutes pour voir clair dans votre commerce.

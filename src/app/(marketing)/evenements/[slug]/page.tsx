@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import InvitationRequestForm from "@/components/events/InvitationRequestForm";
 import { EVENT_STATUS_LABELS, PACK_LABELS, elmesWhatsapp, formatEventDate, formatEventTime } from "@/lib/events/constants";
 import { getPublicEvent } from "@/lib/events/data";
-import { CheckCircleIcon } from "@/icons";
+import { CheckCircleIcon, ChevronDownIcon } from "@/icons";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const event = await getPublicEvent((await params).slug);
@@ -26,6 +26,9 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   if (!event) notFound();
 
   const paragraphs = event.story.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+  // Extrait : début du premier paragraphe ; le visiteur ouvre l'histoire complète s'il le souhaite.
+  const excerpt = paragraphs[0] && paragraphs[0].length > 240 ? `${paragraphs[0].slice(0, 240).replace(/\s+\S*$/, "")}…` : paragraphs[0] ?? "";
+  const storyHasMore = paragraphs.length > 1 || excerpt !== paragraphs[0];
   const ended = event.status === "DONE";
   const disrupted = event.status === "POSTPONED" || event.status === "CANCELLED";
   const hours = Math.floor(event.durationMinutes / 60);
@@ -35,8 +38,17 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
 
   return (
     <>
-      <section className="pb-12 pt-32 lg:pt-36" style={{ background: "#102B50" }}>
-        <div className="mx-auto max-w-6xl px-6 lg:px-8">
+      <section className="relative overflow-hidden pb-12 pt-32 lg:pb-16 lg:pt-40" style={{ background: "#102B50" }}>
+        {event.coverUrl && (
+          <>
+            <Image src={event.coverUrl} alt="" fill priority sizes="100vw" className="object-cover object-[70%_center]" />
+            <div
+              className="absolute inset-0"
+              style={{ background: "linear-gradient(90deg, rgba(16,43,80,0.96) 0%, rgba(16,43,80,0.88) 45%, rgba(16,43,80,0.45) 75%, rgba(16,43,80,0.25) 100%)" }}
+            />
+          </>
+        )}
+        <div className="relative mx-auto max-w-6xl px-6 lg:px-8">
           <nav className="text-sm" style={{ color: "rgba(255,255,255,0.55)" }} aria-label="Fil d'Ariane">
             <Link href="/evenements" className="hover:text-white">Événements</Link>
             <span className="mx-2">›</span>
@@ -76,18 +88,27 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
 
       <div className="mx-auto grid max-w-6xl gap-12 px-6 py-14 lg:grid-cols-[1fr_380px] lg:px-8">
         <article className="min-w-0 space-y-12">
-          {event.coverUrl && (
-            <div className="relative aspect-[16/9] overflow-hidden rounded-2xl">
-              <Image src={event.coverUrl} alt="" fill priority sizes="(min-width: 1024px) 700px, 100vw" className="object-cover" />
-            </div>
-          )}
-
           {(event.summary || paragraphs.length > 0) && (
             <section>
               {event.summary && <p className="text-lg font-medium leading-8" style={ink}>{event.summary}</p>}
-              <div className="mt-5 space-y-4 text-base leading-7" style={muted}>
-                {paragraphs.map((p, i) => <p key={i}>{p}</p>)}
-              </div>
+              {paragraphs.length > 0 && (
+                <details className="group mt-6 rounded-2xl p-6" style={{ background: "#F2F6FC" }}>
+                  <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                    <span className="text-xs font-semibold uppercase tracking-[0.2em]" style={{ color: "#124A99" }}>L&apos;histoire</span>
+                    <p className="mt-3 text-base leading-7 group-open:hidden" style={muted}>{excerpt}</p>
+                    {storyHasMore && (
+                      <span className="mt-4 inline-flex items-center gap-2 text-sm font-semibold" style={{ color: "#124A99" }}>
+                        <span className="group-open:hidden">Lire l&apos;histoire complète</span>
+                        <span className="hidden group-open:inline">Réduire</span>
+                        <ChevronDownIcon className="h-4 w-4 transition-transform group-open:rotate-180" />
+                      </span>
+                    )}
+                  </summary>
+                  <div className="mt-3 space-y-4 text-base leading-7" style={muted}>
+                    {paragraphs.map((p, i) => <p key={i}>{p}</p>)}
+                  </div>
+                </details>
+              )}
             </section>
           )}
 

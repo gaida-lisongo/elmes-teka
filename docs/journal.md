@@ -150,6 +150,23 @@ Lancement du volet marketing (media buying Meta) : outillage, connexion du compt
 
 ---
 
+## Session du 13 décembre 2026 (suite) — campagne S1-01 et préparation du TEKA-Talk
+
+### Ce qui a été fait
+1. Campagne Meta S1-01 active depuis le 14/12 00:00 (heure de Kinshasa) : 3 ensembles à 2 $/jour, sans date de fin, 12 publicités (statique, carrousel, GIF, vidéo). Les vidéos ont une voix off et une musique. Identifiants : `marketing/campagnes/s1-01/visuels/meta-ids.md`.
+2. Suivi Meta des invités : `InviteQualified`, `Schedule` (confirmé), `EventAttended`, `BecameCustomer`.
+3. Dossier `docs/conference-s1/` : check-list jusqu'au jour J, speech, diapositives, scénario de démo, risques techniques.
+4. Corrections pour la démo : messages d'erreur du vendeur en français, pointage des invités déjà clients, places du code promo libérées après un paiement Mobile Money abandonné.
+
+### Prochaines étapes
+- [ ] Suivre la check-list de `docs/conference-s1/README.md`.
+- [ ] Mettre en pause les publicités S1-01 après le 19/12.
+
+### Branch
+`claude/focused-volta-f41447`
+
+---
+
 ## Template pour nouvelle session
 
 ```

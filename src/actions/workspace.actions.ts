@@ -26,6 +26,38 @@ const ref = (prefix: string) =>
   `${prefix}-${new Date().getFullYear()}-${randomBytes(3).toString("hex").toUpperCase()}`;
 const normalizePhone = (value: string) => value.replace(/[^\d+]/g, "").trim();
 
+/** Codes d'erreur internes traduits pour l'écran : le vendeur ne doit jamais voir « INSUFFICIENT_STOCK ». */
+const ERROR_MESSAGES: Record<string, string> = {
+  ACTIVE_ANNEE_REQUIRED: "Aucun exercice actif pour cette boutique. Contactez le patron.",
+  CLIENT_INVALID: "Client introuvable. Choisissez ou créez le client.",
+  INSUFFICIENT_STOCK: "Stock insuffisant pour un des produits. Vérifiez les quantités.",
+  MIXED_CURRENCY: "Une vente ne peut pas mélanger USD et CDF.",
+  PRICE_MISSING: "Un produit n'a pas de prix. Le patron doit le compléter.",
+  PRODUCT_INVALID: "Un produit est introuvable ou désactivé.",
+  QUANTITY_INVALID: "Quantité invalide.",
+  REQUEST_NOT_PENDING: "Cette demande a déjà été traitée.",
+  STOCK_ITEM_MISSING: "Un produit n'est pas dans le stock de cette boutique.",
+  SESSION_REQUIRED: "Votre session a expiré. Reconnectez-vous.",
+  SALER_SESSION_REQUIRED: "Votre session a expiré. Reconnectez-vous.",
+  SALER_INACTIVE: "Votre compte vendeur est désactivé.",
+  SALER_SCOPE_INVALID: "Cette boutique ne vous est pas affectée.",
+  SALER_WORKSPACE_INVALID: "Cette boutique ne vous est pas affectée.",
+  FORBIDDEN_TENANT_ONLY: "Action réservée au patron.",
+  INVALID_TENANT: "Compte entreprise introuvable.",
+  TENANT_INACTIVE: "Le compte de l'entreprise est inactif.",
+};
+
+function failureMessage(error: unknown, fallback: string) {
+  if (!(error instanceof Error)) return fallback;
+  if (ERROR_MESSAGES[error.message]) return ERROR_MESSAGES[error.message];
+  // Erreurs techniques (MongoDB, Mongoose, codes non traduits) : on journalise et on affiche un message simple.
+  if (/^[A-Z_]+$/.test(error.message) || /^(Mongo|Mongoose|Cast|Validation|Version)/.test(error.name)) {
+    console.error("WORKSPACE_ACTION_ERROR", error);
+    return fallback + " Réessayez dans un instant.";
+  }
+  return error.message;
+}
+
 async function scope(slug: string) {
   const context = await requireSalerSession();
   const annee = await requireActiveAnnee(context, slug);
@@ -101,7 +133,7 @@ export async function searchCustomers(
   } catch (error: unknown) {
     return {
       success: false,
-      message: (error instanceof Error ? error.message : "Erreur recherche client."),
+      message: failureMessage(error, "Erreur recherche client."),
     };
   }
 }
@@ -150,7 +182,7 @@ export async function createWorkspaceCustomer(input: {
   } catch (error: unknown) {
     return {
       success: false,
-      message: (error instanceof Error ? error.message : "Erreur creation client."),
+      message: failureMessage(error, "Erreur creation client."),
     };
   }
 }
@@ -199,7 +231,7 @@ export async function getSaleProducts(slug: string, search = "") {
   } catch (error: unknown) {
     return {
       success: false,
-      message: (error instanceof Error ? error.message : "Erreur produits."),
+      message: failureMessage(error, "Erreur produits."),
     } as const;
   }
 }
@@ -354,7 +386,7 @@ export async function createSale(
   } catch (error: unknown) {
     return {
       success: false,
-      message: (error instanceof Error ? error.message : "Erreur creation vente."),
+      message: failureMessage(error, "Erreur creation vente."),
     };
   } finally {
     await session.endSession();
@@ -411,7 +443,7 @@ export async function listSales(
   } catch (error: unknown) {
     return {
       success: false,
-      message: (error instanceof Error ? error.message : "Erreur ventes."),
+      message: failureMessage(error, "Erreur ventes."),
     } as const;
   }
 }
@@ -468,7 +500,7 @@ export async function cancelSale(slug: string, id: string, reason = "") {
   } catch (error: unknown) {
     return {
       success: false,
-      message: (error instanceof Error ? error.message : "Erreur annulation."),
+      message: failureMessage(error, "Erreur annulation."),
     } as const;
   }
 }
@@ -526,7 +558,7 @@ export async function listExpenses(
   } catch (error: unknown) {
     return {
       success: false,
-      message: (error instanceof Error ? error.message : "Erreur depenses."),
+      message: failureMessage(error, "Erreur depenses."),
     } as const;
   }
 }
@@ -590,7 +622,7 @@ export async function createExpense(
   } catch (error: unknown) {
     return {
       success: false,
-      message: (error instanceof Error ? error.message : "Erreur depense."),
+      message: failureMessage(error, "Erreur depense."),
     } as const;
   }
 }
@@ -624,7 +656,7 @@ export async function cancelExpense(slug: string, id: string) {
   } catch (error: unknown) {
     return {
       success: false,
-      message: (error instanceof Error ? error.message : "Erreur annulation."),
+      message: failureMessage(error, "Erreur annulation."),
     } as const;
   }
 }
@@ -677,7 +709,7 @@ export async function listSupplyRequests(slug: string, page = 1, status = "") {
   } catch (error: unknown) {
     return {
       success: false,
-      message: (error instanceof Error ? error.message : "Erreur stocks."),
+      message: failureMessage(error, "Erreur stocks."),
     } as const;
   }
 }
@@ -743,7 +775,7 @@ export async function createSupplyRequest(
   } catch (error: unknown) {
     return {
       success: false,
-      message: (error instanceof Error ? error.message : "Erreur demande."),
+      message: failureMessage(error, "Erreur demande."),
     } as const;
   }
 }
@@ -777,7 +809,7 @@ export async function cancelSupplyRequest(slug: string, id: string) {
   } catch (error: unknown) {
     return {
       success: false,
-      message: (error instanceof Error ? error.message : "Erreur annulation."),
+      message: failureMessage(error, "Erreur annulation."),
     } as const;
   }
 }
@@ -840,7 +872,7 @@ export async function listCustomers(page = 1, search = "") {
   } catch (error: unknown) {
     return {
       success: false,
-      message: (error instanceof Error ? error.message : "Erreur clients."),
+      message: failureMessage(error, "Erreur clients."),
     } as const;
   }
 }
@@ -893,7 +925,7 @@ export async function getCustomerDetail(id: string) {
   } catch (error: unknown) {
     return {
       success: false,
-      message: (error instanceof Error ? error.message : "Erreur detail."),
+      message: failureMessage(error, "Erreur detail."),
     } as const;
   }
 }
@@ -922,7 +954,7 @@ export async function updateCustomer(
   } catch (error: unknown) {
     return {
       success: false,
-      message: (error instanceof Error ? error.message : "Erreur modification."),
+      message: failureMessage(error, "Erreur modification."),
     } as const;
   }
 }
@@ -957,7 +989,7 @@ export async function listAvailablePromotions(customerId: string) {
   } catch (error: unknown) {
     return {
       success: false,
-      message: (error instanceof Error ? error.message : "Erreur promotions."),
+      message: failureMessage(error, "Erreur promotions."),
     } as const;
   }
 }
@@ -996,7 +1028,7 @@ export async function getTenantSupplyRequests() {
   } catch (error: unknown) {
     return {
       success: false,
-      message: (error instanceof Error ? error.message : "Erreur notifications."),
+      message: failureMessage(error, "Erreur notifications."),
     } as const;
   }
 }
@@ -1059,7 +1091,7 @@ export async function reviewSupplyRequest(
   } catch (error: unknown) {
     return {
       success: false,
-      message: (error instanceof Error ? error.message : "Erreur validation."),
+      message: failureMessage(error, "Erreur validation."),
     } as const;
   } finally {
     await mongoSession.endSession();
@@ -1096,7 +1128,7 @@ export async function getTenantSaleCancellations() {
   } catch (error: unknown) {
     return {
       success: false,
-      message: (error instanceof Error ? error.message : "Erreur notifications."),
+      message: failureMessage(error, "Erreur notifications."),
     } as const;
   }
 }
@@ -1159,7 +1191,7 @@ export async function reviewSaleCancellation(
   } catch (error: unknown) {
     return {
       success: false,
-      message: (error instanceof Error ? error.message : "Erreur validation."),
+      message: failureMessage(error, "Erreur validation."),
     } as const;
   } finally {
     await mongoSession.endSession();
@@ -1195,7 +1227,7 @@ export async function getTenantExpenses() {
   } catch (error: unknown) {
     return {
       success: false,
-      message: (error instanceof Error ? error.message : "Erreur depenses tenant."),
+      message: failureMessage(error, "Erreur depenses tenant."),
     } as const;
   }
 }
@@ -1235,7 +1267,7 @@ export async function reviewExpense(
   } catch (error: unknown) {
     return {
       success: false,
-      message: (error instanceof Error ? error.message : "Erreur validation depense."),
+      message: failureMessage(error, "Erreur validation depense."),
     } as const;
   }
 }

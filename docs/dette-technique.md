@@ -21,7 +21,7 @@ Priorités : **P0** à traiter avant le prochain déploiement, **P1** dans les s
 | 10 | Pas de tests automatisés pour Événements et Meta CAPI | P2 | Tests |
 | 11 | Couverture Facebook et canevas de branding à finaliser | P2 | Marketing |
 | 12 | Paiement Premium sans crédits IA ; « Dossier financement enrichi » annoncé en Premium mais identique à Business | P1 | Paiements / Marketing |
-| 13 | Réservation de code promo gardée par un paiement abandonné (ni succès ni échec reçu) | P2 | Paiements |
+| 13 | ~~Réservation de code promo gardée par un paiement abandonné~~ (corrigé, voir `conference-s1/risques-demo.md` R3) | — | Paiements |
 
 ## Détail
 
@@ -133,7 +133,9 @@ Ce sont des fonctions pures ou faciles à simuler : bons candidats pour `node --
 - **Constat** : un paiement Premium (création ou montée en gamme) n'écrit rien dans `aiCredits` ; seul le script `activate-premium` réservé à l'admin en donne. Le Conseiller IA reste vide tant que le client n'a pas rechargé. La page d'accueil annonce aussi un « Dossier financement enrichi » en Premium, alors que l'export est le même qu'en Business.
 - **Correction prévue** : attribuer les crédits du pack dans `applyAnneePayment` et `applyUpgradePayment`, dans la même écriture que l'activation ; décider du nombre avec le fondateur. Retirer ou réaliser « enrichi ».
 
-### 13. Réservation de code promo et paiements abandonnés — P2
+### 13. Réservation de code promo et paiements abandonnés — CORRIGÉ (13/12/2026)
+
+- **Correction** : `claimPromoUseWithReclaim` (`src/actions/annees.actions.ts`) vérifie auprès de FlexPay, quand le quota semble atteint, les paiements en attente depuis plus de 20 minutes et rend leur place.
 
 - **Constat** : depuis le 13/12/2026, une utilisation de code promo est réservée dès l'envoi du paiement. Elle est rendue si FlexPay répond « échec », si l'envoi échoue ou si l'exercice en attente est supprimé. Si FlexPay ne répond jamais, la place reste prise.
 - **Correction prévue** : libérer les réservations des exercices `PENDING` de plus de 24 h (tâche planifiée ou vérification à l'ouverture de `/platform/promos`). En attendant, le compteur « utilisations » de l'admin compte aussi les paiements en cours.
@@ -150,5 +152,6 @@ Ce sont des fonctions pures ou faciles à simuler : bons candidats pour `node --
 |---|---|---|
 | 13/12/2026 | Accueil : numéro Mobile Money demandé et prix réel affiché ; quota de code promo réservé atomiquement ; libellés des packs alignés sur le produit (prérequis S1) | commit « fix(onboarding): paiement, quota promo atomique et libellés des packs » |
 | 13/12/2026 | Annulation de vente : demande du vendeur validée par le patron (prérequis S1) | commit « fix(ventes): annulation validée par le patron » |
+| 13/12/2026 | Messages d'erreur du vendeur traduits ; pointage des invités déjà clients ; places du code promo libérées après un paiement abandonné | commit « Conférence S1 : documents de préparation et corrections pour la démo » |
 | 13/12/2026 | Variables Meta / WhatsApp sur Vercel, API Conversions testée (Graph API v27.0) | `daaa14b` |
 | 13/12/2026 | Next.js 16.4.3 → 16.5.1 (faille de sécurité publiée) | commit « fix(deps): Next.js 16.4.3 → 16.5.1 » |

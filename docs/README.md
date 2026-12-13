@@ -10,6 +10,7 @@
 | Fichier | Contenu |
 |---------|---------|
 | `journal.md` | Log de toutes les sessions (démarrer ici après une coupure) |
+| `conference-s1/README.md` | **TEKA-Talk du 19/12** : check-list, speech, diapositives, démo, risques techniques |
 | `presentation/plan.md` | Plan global de la présentation PPTX |
 | `presentation/01-introduction.md` | Chapitre 1 — Introduction |
 | `presentation/02-protocole-de-travail.md` | Chapitre 2 — Protocole de travail |

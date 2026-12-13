@@ -325,14 +325,17 @@ export async function checkInInvitation(rawCode: string): Promise<ActionResult<{
   const code = normalizeInviteCode(rawCode);
   if (!code) return { success: false, message: "Code invalide." };
   await connectToDb();
-  const request = await EventRequest.findOneAndUpdate(
-    { inviteCode: code, status: { $in: ["INVITED", "CONFIRMED", "ATTENDED"] } },
-    { $set: { status: "ATTENDED", checkedInAt: new Date() } },
-  )
-    .select("fullName checkedInAt")
+  // Un invité qui a déjà payé son pack (CUSTOMER) doit aussi pouvoir entrer : on garde son statut client.
+  const request = await EventRequest.findOne({ inviteCode: code, status: { $in: ["INVITED", "CONFIRMED", "ATTENDED", "CUSTOMER"] } })
+    .select("fullName status checkedInAt")
     .lean();
   if (!request) return { success: false, message: "Invitation introuvable ou deja traitee." };
-  if (!request.checkedInAt) scheduleInviteStage({ requestId: String(request._id), stage: "ATTENDED" });
+  if (!request.checkedInAt) {
+    const set = request.status === "CUSTOMER" ? { checkedInAt: new Date() } : { status: "ATTENDED" as const, checkedInAt: new Date() };
+    // Filtre sur checkedInAt vide : deux scans simultanés n'enregistrent la présence qu'une fois.
+    const updated = await EventRequest.updateOne({ _id: request._id, checkedInAt: null }, { $set: set });
+    if (updated.modifiedCount === 1) scheduleInviteStage({ requestId: String(request._id), stage: "ATTENDED" });
+  }
   revalidatePath(invitationPath(code));
   revalidatePath("/platform/evenements");
   return {

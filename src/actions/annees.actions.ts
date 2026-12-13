@@ -26,6 +26,44 @@ import { checkStatus, initiateCollection } from "@/lib/utils/payment.service";
 import { getMetaRequestContext, mergeMarketing } from "@/lib/meta/request-context";
 import { scheduleCheckout } from "@/lib/events/conversion";
 
+/*
+ * Un paiement Mobile Money jamais validé (PIN non saisi, téléphone éteint) garde sa place du code promo.
+ * Le soir d'un TEKA-Talk, 10 places et des dizaines d'inscriptions simultanées : une place bloquée
+ * refuse la réduction à un vrai client. Quand le quota semble atteint, on vérifie auprès de FlexPay
+ * les paiements de ce code restés en attente depuis plus de 20 minutes : payé → exercice activé,
+ * échoué ou toujours sans réponse → place rendue. Puis on retente la réservation une fois.
+ * Si un paiement libéré aboutit plus tard, applyAnneePayment le compte quand même (recordPromoUse) :
+ * au pire le quota est dépassé d'une place, jamais un client payé n'est perdu.
+ */
+const STALE_PROMO_PAYMENT_MS = 20 * 60 * 1000;
+
+async function claimPromoUseWithReclaim(code?: string | null): Promise<boolean> {
+  if (await claimPromoUse(code)) return true;
+  if (!code) return false;
+  const stale = await Annee.find({
+    status: "PENDING",
+    "provider.promoCode": code,
+    "provider.promoClaimed": true,
+    "provider.status": "PENDING",
+    updatedAt: { $lt: new Date(Date.now() - STALE_PROMO_PAYMENT_MS) },
+  })
+    .select("_id provider.orderNumber")
+    .limit(20)
+    .lean();
+  if (!stale.length) return false;
+  for (const annee of stale) {
+    try {
+      const orderNumber = annee.provider?.orderNumber;
+      const result = orderNumber ? await checkStatus(orderNumber) : null;
+      const applied = result?.success ? await applyAnneePayment(annee._id.toString(), result) : null;
+      if (applied?.state !== "PAID") await releaseAnneePromoClaim(annee._id);
+    } catch (error) {
+      console.error("PROMO_RECLAIM_ERROR", { anneeId: annee._id.toString(), error });
+    }
+  }
+  return claimPromoUse(code);
+}
+
 export type ActionResponse<T = undefined> =
   | { success: true; message: string; data: T }
   | { success: false; message: string; errors?: Record<string, string> };
@@ -410,7 +448,7 @@ export async function createAnnee(input: {
     const label = `${debut.getFullYear()} - ${fin.getFullYear()}`;
 
     /* Une utilisation du code promo est réservée avant toute écriture (quota atomique). */
-    if (!(await claimPromoUse(price.promoCode))) {
+    if (!(await claimPromoUseWithReclaim(price.promoCode))) {
       return { success: false, message: PROMO_QUOTA_REACHED, errors: { promoCode: PROMO_QUOTA_REACHED } };
     }
 
@@ -550,7 +588,7 @@ export async function initiateAnneePayment(input: {
     /* Réservation du code promo : déjà détenue, ou à reprendre après un échec. */
     const heldCode = annee.provider?.promoClaimed ? annee.provider.promoCode ?? null : null;
     const newClaim = Boolean(price.promoCode && price.promoCode !== heldCode);
-    if (newClaim && !(await claimPromoUse(price.promoCode))) {
+    if (newClaim && !(await claimPromoUseWithReclaim(price.promoCode))) {
       return { success: false, message: PROMO_QUOTA_REACHED };
     }
     if (heldCode && heldCode !== price.promoCode) await releasePromoUse(heldCode);

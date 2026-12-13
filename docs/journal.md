@@ -114,6 +114,42 @@ Stratégie d'acquisition par conférences TEKA-Talk et publicités Meta (documen
 
 ---
 
+## Session du 13 décembre 2026
+
+### Contexte de démarrage
+
+Lancement du volet marketing (media buying Meta) : outillage, connexion du compte publicitaire, suivi des conversions et performances du site.
+
+### Ce qui a été fait
+
+1. **Skills installés** via `npx skills` (`skills-lock.json`) : find-skills, ads, ad-creative, copywriting, marketing-psychology, social, meta-ads, paid-ads-strategy, canvas-design, hyperframes, hyperframes-cli, caveman, unslop, context7-cli, claude-automation-recommender, playwright-cli, agent-browser, humanizer. ESLint ignore `.claude/**`.
+2. **Compte Meta Ads connecté** via Higgsfield : compte « ElmesTeka Ads » (USD, fuseau Europe/Paris), Page « ELMES TEKA », pixel « ELMES-TEKA site ».
+3. **Suivi Meta du parcours entrepreneur** :
+   - pixel monté dans le layout racine, PageView à chaque navigation sur les parcours marketing (site public, inscription, onboarding, achat de pack), autoConfig désactivé ;
+   - cookie `et_attr` (UTM + fbclid de la pub d'arrivée, 90 jours) ;
+   - `CompleteRegistration` (navigateur + serveur, même event_id), `InitiateCheckout`, `Purchase` enrichi (e-mail, téléphone, prénom, identifiant, fbp/fbc, IP, navigateur mémorisés dans `Tenant.marketing`, `select: false`).
+4. **Cache** : pages marketing en ISR (5 min), fiches événements en SSG, cache Redis Upstash (`src/lib/cache/redis.ts`) pour événements, promos et analyses Intelligence (clés `tenant:{id}:`), en-têtes de cache sur les assets et images.
+
+### Variables d'environnement
+
+- `NEXT_PUBLIC_META_PIXEL_ID`, `META_CAPI_ACCESS_TOKEN` (secret), `META_TEST_EVENT_CODE` (optionnel, tests Meta).
+- `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` (secret). Sans elles, le site lit directement la base.
+
+### Décisions prises
+
+- Pas de stockage des statistiques Meta en base pour l'instant : les UTM relient chaque inscription à sa publicité.
+- Campagnes Meta créées en pause, activation validée par le fondateur.
+
+### Prochaines étapes
+- [ ] Vérifier les événements dans le Gestionnaire d'événements Meta (Tester les événements).
+- [ ] Page Marketing dans l'admin (tunnel TEKA-Talk par campagne et par publicité).
+- [ ] Première campagne Meta.
+
+### Branch
+`claude/focused-volta-f41447`
+
+---
+
 ## Template pour nouvelle session
 
 ```

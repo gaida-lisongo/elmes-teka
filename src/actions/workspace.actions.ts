@@ -398,6 +398,8 @@ export async function listSales(
           totalAmount: c.totalAmount,
           currency: c.currency,
           status: c.status,
+          cancellationStatus: c.cancellation?.status ?? null,
+          cancellationReason: c.cancellation?.reason ?? "",
           productCount: c.commandes.length,
           createdAt: c.createdAt.toISOString(),
         })),
@@ -414,44 +416,55 @@ export async function listSales(
   }
 }
 
-export async function cancelSale(slug: string, id: string) {
+/**
+ * Le vendeur ne peut plus annuler seul une vente : il envoie une demande motivée,
+ * que le patron valide ou refuse (reviewSaleCancellation). Le stock n'est rendu qu'à la validation.
+ */
+export async function cancelSale(slug: string, id: string, reason = "") {
   try {
     const { context, annee } = await scope(slug);
     if (!Types.ObjectId.isValid(id))
       return { success: false, message: "Vente invalide." } as const;
-    const sale = await Commande.findOne({
-      _id: id,
-      tenantId: context.tenantId,
-      shopId: context.storeId,
-      anneeId: annee.id,
-      status: { $ne: "CANCELLED" },
-    }).lean();
-    if (!sale)
-      return { success: false, message: "Vente introuvable." } as const;
-    for (const line of sale.commandes)
-      await Stock.updateOne(
-        {
-          shopId: context.storeId,
-          anneeId: annee.id,
-          "stocks.product": line.product,
+    const motif = reason.trim().slice(0, 500);
+    if (motif.length < 3)
+      return { success: false, message: "Indiquez le motif de l'annulation." } as const;
+    const sale = await Commande.findOneAndUpdate(
+      {
+        _id: id,
+        tenantId: context.tenantId,
+        shopId: context.storeId,
+        anneeId: annee.id,
+        status: { $ne: "CANCELLED" },
+        "cancellation.status": { $ne: "PENDING" },
+      },
+      {
+        $set: {
+          cancellation: {
+            status: "PENDING",
+            reason: motif,
+            requestedBy: oid(context.salerId),
+            requestedAt: new Date(),
+            reviewedAt: null,
+          },
         },
-        { $inc: { "stocks.$.qte": line.qte } },
-      );
-    await Commande.updateOne({ _id: id }, { $set: { status: "CANCELLED" } });
+      },
+      { new: true },
+    ).lean();
+    if (!sale)
+      return { success: false, message: "Vente introuvable ou demande deja en attente." } as const;
     await publishTenantEvent(
       context.tenantId,
       "commandes",
-      "commande.updated",
+      "commande.cancellation_requested",
       {
         id,
         reference: sale.reference,
         storeId: context.storeId,
         salerId: context.salerId,
-        status: "CANCELLED",
       },
     );
     revalidatePath(`/commandes/${slug}`);
-    return { success: true, message: "Vente annulee.", data: null } as const;
+    return { success: true, message: "Demande d'annulation envoyee au patron.", data: null } as const;
   } catch (error: unknown) {
     return {
       success: false,
@@ -1041,6 +1054,106 @@ export async function reviewSupplyRequest(
         decision === "APPROVED"
           ? "Approvisionnement valide."
           : "Demande rejetee.",
+      data: null,
+    } as const;
+  } catch (error: unknown) {
+    return {
+      success: false,
+      message: (error instanceof Error ? error.message : "Erreur validation."),
+    } as const;
+  } finally {
+    await mongoSession.endSession();
+  }
+}
+
+export async function getTenantSaleCancellations() {
+  try {
+    const { tenantId } = await requireTenantSession();
+    const sales = await Commande.find({
+      tenantId: oid(tenantId),
+      status: { $ne: "CANCELLED" },
+      "cancellation.status": "PENDING",
+    })
+      .populate("shopId", "designation")
+      .populate("cancellation.requestedBy", "pseudo")
+      .sort({ "cancellation.requestedAt": -1 })
+      .limit(20)
+      .lean();
+    return {
+      success: true,
+      message: "Annulations en attente.",
+      data: sales.map((c) => ({
+        id: c._id.toString(),
+        reference: c.reference,
+        store: (c.shopId as unknown as { designation?: string } | null)?.designation ?? "Boutique",
+        agent: (c.cancellation?.requestedBy as unknown as { pseudo?: string } | null)?.pseudo ?? "",
+        reason: c.cancellation?.reason ?? "",
+        totalAmount: c.totalAmount,
+        currency: c.currency,
+        createdAt: (c.cancellation?.requestedAt ?? c.createdAt).toISOString(),
+      })),
+    } as const;
+  } catch (error: unknown) {
+    return {
+      success: false,
+      message: (error instanceof Error ? error.message : "Erreur notifications."),
+    } as const;
+  }
+}
+
+/** Le patron valide (vente annulée, stock rendu) ou refuse (la vente reste valable) une demande d'annulation. */
+export async function reviewSaleCancellation(
+  id: string,
+  decision: "APPROVED" | "REJECTED",
+) {
+  const db = await connectToDb();
+  const mongoSession = await db.startSession();
+  try {
+    const { tenantId } = await requireTenantSession();
+    if (
+      !Types.ObjectId.isValid(id) ||
+      !["APPROVED", "REJECTED"].includes(decision)
+    )
+      return { success: false, message: "Decision invalide." } as const;
+    // Valeurs relevées dans la transaction pour l'événement temps réel.
+    let result = { reference: "", storeId: "", status: "" };
+    await mongoSession.withTransaction(async () => {
+      const sale = await Commande.findOne({
+        _id: id,
+        tenantId: oid(tenantId),
+        status: { $ne: "CANCELLED" },
+        "cancellation.status": "PENDING",
+      }).session(mongoSession);
+      if (!sale) throw new Error("Demande deja traitee ou introuvable.");
+      if (decision === "APPROVED") {
+        for (const line of sale.commandes) {
+          await Stock.updateOne(
+            {
+              shopId: sale.shopId,
+              anneeId: sale.anneeId,
+              "stocks.product": line.product,
+            },
+            { $inc: { "stocks.$.qte": line.qte } },
+            { session: mongoSession },
+          );
+        }
+        sale.status = "CANCELLED";
+      }
+      sale.set("cancellation.status", decision);
+      sale.set("cancellation.reviewedAt", new Date());
+      await sale.save({ session: mongoSession });
+      result = { reference: sale.reference, storeId: sale.shopId.toString(), status: sale.status };
+    });
+    await publishTenantEvent(tenantId, "commandes", "commande.updated", {
+      id,
+      ...result,
+      cancellation: decision,
+    });
+    revalidatePath("/", "layout");
+    return {
+      success: true,
+      message:
+        decision === "APPROVED" ? "Vente annulee, stock restitue." : "Annulation refusee.",
       data: null,
     } as const;
   } catch (error: unknown) {

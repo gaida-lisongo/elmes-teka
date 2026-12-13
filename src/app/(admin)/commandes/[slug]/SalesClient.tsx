@@ -3,6 +3,7 @@
 import { useState, useCallback } from "react";
 import ResourcePageShell from "@/components/common/ResourcePageShell";
 import { Drawer } from "@/components/ui/drawer";
+import { Modal } from "@/components/ui/modal";
 import Input from "@/components/form/input/InputField";
 import Label from "@/components/form/Label";
 import CustomerSearch, {
@@ -39,6 +40,8 @@ interface SaleItem {
   totalAmount: number;
   currency: string;
   status: string;
+  cancellationStatus: "PENDING" | "APPROVED" | "REJECTED" | null;
+  cancellationReason: string;
   productCount: number;
   createdAt: string;
 }
@@ -191,6 +194,13 @@ export default function SalesClient({
     }>
   >([]);
 
+  // Demande d'annulation (validée par le patron)
+  const [cancelTarget, setCancelTarget] = useState<SaleItem | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelError, setCancelError] = useState("");
+  const [cancelLoading, setCancelLoading] = useState(false);
+  const [notice, setNotice] = useState("");
+
   // State
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
@@ -271,8 +281,20 @@ export default function SalesClient({
     }
   };
 
-  const handleCancel = async (saleId: string) => {
-    await cancelSale(slug, saleId);
+  const openCancel = (sale: SaleItem) => {
+    setCancelReason("");
+    setCancelError("");
+    setCancelTarget(sale);
+  };
+
+  const submitCancel = async () => {
+    if (!cancelTarget) return;
+    setCancelLoading(true);
+    const r = await cancelSale(slug, cancelTarget.id, cancelReason);
+    setCancelLoading(false);
+    if (!r.success) return setCancelError(r.message);
+    setCancelTarget(null);
+    setNotice(r.message);
     refreshData();
   };
 
@@ -441,6 +463,11 @@ export default function SalesClient({
         description={`${header.store.designation} — Exercice ${header.annee.slug}`}
         metrics={
           <div className="space-y-3">
+            {notice && (
+              <p className="rounded-lg bg-success-50 px-3 py-2 text-sm text-success-700 dark:bg-success-500/10 dark:text-success-400">
+                {notice}
+              </p>
+            )}
             {/* Currency toggle */}
             <div className="flex items-center gap-2">
               <span className="text-xs text-gray-500">Monnaie :</span>
@@ -554,12 +581,18 @@ export default function SalesClient({
 
                     {/* Actions */}
                     <div className="mt-4 flex items-center gap-3 border-t border-gray-100 pt-3 dark:border-gray-800">
-                      {!isCancelled && (
+                      {!isCancelled && x.cancellationStatus === "PENDING" && (
+                        <span className="text-xs font-medium text-warning-600" title={x.cancellationReason}>
+                          Annulation demandee
+                        </span>
+                      )}
+                      {!isCancelled && x.cancellationStatus !== "PENDING" && (
                         <button
-                          onClick={() => handleCancel(x.id)}
+                          onClick={() => openCancel(x)}
                           className="text-xs font-medium text-error-500 transition-colors hover:text-error-600"
+                          title={x.cancellationStatus === "REJECTED" ? "Le patron a refuse la derniere demande" : undefined}
                         >
-                          Annuler
+                          {x.cancellationStatus === "REJECTED" ? "Annulation refusee - redemander" : "Demander l'annulation"}
                         </button>
                       )}
                       <button
@@ -844,6 +877,39 @@ export default function SalesClient({
           </div>
         )}
       </Drawer>
+
+      <Modal isOpen={cancelTarget !== null} onClose={() => setCancelTarget(null)} loading={cancelLoading} className="max-w-md">
+        <div className="p-6">
+          <h3 className="mb-1 text-lg font-semibold text-gray-800 dark:text-white/90">Demander l&apos;annulation</h3>
+          <p className="mb-4 text-sm text-gray-500 dark:text-gray-400">
+            Vente {cancelTarget?.reference}. Le patron recevra votre demande : la vente reste valable et le stock
+            n&apos;est rendu qu&apos;apres sa validation.
+          </p>
+          <Label>Motif *</Label>
+          <Input
+            value={cancelReason}
+            onChange={(e) => setCancelReason(e.target.value)}
+            placeholder="Ex. erreur de quantite, client a rendu l'article"
+          />
+          {cancelError && <p className="mt-3 text-sm text-error-500">{cancelError}</p>}
+          <div className="mt-5 flex justify-end gap-3">
+            <button
+              onClick={() => setCancelTarget(null)}
+              disabled={cancelLoading}
+              className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300"
+            >
+              Fermer
+            </button>
+            <button
+              onClick={submitCancel}
+              disabled={cancelLoading}
+              className="rounded-lg bg-error-500 px-4 py-2 text-sm font-medium text-white hover:bg-error-600 disabled:opacity-50"
+            >
+              {cancelLoading ? "Envoi..." : "Envoyer au patron"}
+            </button>
+          </div>
+        </div>
+      </Modal>
     </>
   );
 }

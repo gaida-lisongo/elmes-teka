@@ -10,11 +10,13 @@ import {
   reviewSupplyRequest,
   getTenantExpenses,
   reviewExpense,
+  getTenantSaleCancellations,
+  reviewSaleCancellation,
 } from "@/actions/workspace.actions";
 
 interface NotificationItem {
   id: string;
-  type: "supply" | "expense";
+  type: "supply" | "expense" | "cancel";
   reference: string;
   store: string;
   detail: string;
@@ -30,9 +32,10 @@ export default function NotificationDropdown() {
   const load = useCallback(async () => {
     if (account.type !== "TENANT") return;
     setLoading(true);
-    const [supplyRes, expenseRes] = await Promise.all([
+    const [supplyRes, expenseRes, cancelRes] = await Promise.all([
       getTenantSupplyRequests(),
       getTenantExpenses(),
+      getTenantSaleCancellations(),
     ]);
     const merged: NotificationItem[] = [
       ...(supplyRes.success
@@ -53,6 +56,17 @@ export default function NotificationDropdown() {
             store: e.store,
             detail: e.totalAmount + " " + e.currency + " - " + e.lineCount + " ligne(s)",
             createdAt: e.createdAt,
+          }))
+        : []),
+      ...(cancelRes.success
+        ? cancelRes.data.map((c) => ({
+            id: c.id,
+            type: "cancel" as const,
+            reference: c.reference,
+            store: c.store,
+            detail:
+              c.totalAmount + " " + c.currency + (c.agent ? " - " + c.agent : "") + " - Motif : " + c.reason,
+            createdAt: c.createdAt,
           }))
         : []),
     ];
@@ -94,6 +108,18 @@ export default function NotificationDropdown() {
     await reviewExpense(id, decision);
     await load();
   };
+
+  const decideCancel = async (id: string, decision: "APPROVED" | "REJECTED") => {
+    await reviewSaleCancellation(id, decision);
+    await load();
+  };
+
+  const decide = (item: NotificationItem, decision: "APPROVED" | "REJECTED") =>
+    item.type === "supply"
+      ? decideSupply(item.id, decision)
+      : item.type === "expense"
+        ? decideExpense(item.id, decision)
+        : decideCancel(item.id, decision);
 
   if (account.type !== "TENANT") return null;
 
@@ -166,12 +192,16 @@ export default function NotificationDropdown() {
                       "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium " +
                       (item.type === "supply"
                         ? "bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-400"
-                        : "bg-warning-50 text-warning-600 dark:bg-warning-500/10 dark:text-warning-400")
+                        : item.type === "expense"
+                          ? "bg-warning-50 text-warning-600 dark:bg-warning-500/10 dark:text-warning-400"
+                          : "bg-error-50 text-error-600 dark:bg-error-500/10 dark:text-error-400")
                     }
                   >
                     {item.type === "supply"
                       ? "Approvisionnement"
-                      : "Depense"}
+                      : item.type === "expense"
+                        ? "Depense"
+                        : "Annulation de vente"}
                   </span>
                   <span className="text-[11px] text-gray-400">
                     {new Date(item.createdAt).toLocaleDateString("fr-FR", {
@@ -193,22 +223,14 @@ export default function NotificationDropdown() {
 
                 <div className="mt-3 flex gap-2">
                   <button
-                    onClick={() =>
-                      item.type === "supply"
-                        ? decideSupply(item.id, "APPROVED")
-                        : decideExpense(item.id, "APPROVED")
-                    }
+                    onClick={() => decide(item, "APPROVED")}
                     className="inline-flex items-center gap-1.5 rounded-lg bg-success-500 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-success-600"
                   >
                     <CheckCircleIcon className="h-3 w-3" />
                     Valider
                   </button>
                   <button
-                    onClick={() =>
-                      item.type === "supply"
-                        ? decideSupply(item.id, "REJECTED")
-                        : decideExpense(item.id, "REJECTED")
-                    }
+                    onClick={() => decide(item, "REJECTED")}
                     className="inline-flex items-center gap-1.5 rounded-lg bg-error-500 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-error-600"
                   >
                     <CloseLineIcon className="h-3 w-3" />

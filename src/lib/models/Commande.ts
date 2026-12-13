@@ -27,6 +27,15 @@ export interface ICommandePromotion {
   discountAmount: number;
 }
 
+/** Demande d'annulation faite par le vendeur, validée ou refusée par le patron (tenant). */
+export interface ICommandeCancellation {
+  status: "PENDING" | "APPROVED" | "REJECTED";
+  reason: string;
+  requestedBy: Types.ObjectId;
+  requestedAt: Date;
+  reviewedAt?: Date | null;
+}
+
 export interface ICommande {
   tenantId: Types.ObjectId;
   agentId: Types.ObjectId;
@@ -41,6 +50,7 @@ export interface ICommande {
   totalAmount: number;
   invoice?: { generatedAt: Date } | null;
   status: CommandeStatus;
+  cancellation?: ICommandeCancellation | null;
   reference: string;
   createdAt: Date;
   updatedAt: Date;
@@ -128,6 +138,16 @@ const CommandeSchema = new Schema<ICommande>(
       default: "PENDING",
       index: true,
     },
+    cancellation: {
+      type: new Schema<ICommandeCancellation>({
+        status: { type: String, enum: ["PENDING", "APPROVED", "REJECTED"], required: true },
+        reason: { type: String, trim: true, maxlength: 500, default: "" },
+        requestedBy: { type: Schema.Types.ObjectId, ref: "Saler", required: true },
+        requestedAt: { type: Date, required: true },
+        reviewedAt: { type: Date, default: null },
+      }, { _id: false }),
+      default: null,
+    },
     reference: {
       type: String,
       required: true,
@@ -148,6 +168,8 @@ CommandeSchema.index({ tenantId: 1, shopId: 1, anneeId: 1, createdAt: -1 });
 CommandeSchema.index({ tenantId: 1, shopId: 1, anneeId: 1, status: 1, createdAt: -1 });
 CommandeSchema.index({ tenantId: 1, "commandes.product": 1, status: 1 });
 CommandeSchema.index({ tenantId: 1, clientId: 1, createdAt: -1 });
+// Notifications du patron : demandes d'annulation en attente.
+CommandeSchema.index({ tenantId: 1, "cancellation.status": 1, createdAt: -1 });
 CommandeSchema.index({ tenantId: 1, reference: 1 }, { unique: true });
 CommandeSchema.index({ tenantId: 1, agentId: 1, createdAt: -1 });
 

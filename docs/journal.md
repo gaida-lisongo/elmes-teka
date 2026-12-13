@@ -46,6 +46,43 @@ Suite de la session précédente. Tâche Higgsfield (modèles favoris) complét�
 
 ---
 
+## Sessions du 11 au 13 décembre 2026
+
+### Contexte de démarrage
+
+Stratégie d'acquisition par conférences TEKA-Talk et publicités Meta (document : https://claude.ai/artifact/SzMfZu1j2Me5TooThqq4kz).
+
+### Ce qui a été fait
+
+1. **Module Événements TEKA-Talk** (fusionné dans `main`, commits `5731467` et `9a98302`) :
+   - pages publiques `/evenements`, `/evenements/[slug]` et `/evenements/invitation/[code]` (code `TK-XXXX-XXXX` et QR) ;
+   - administration `/platform/evenements` : création en 3 étapes, statuts, invitations WhatsApp/SMS, pointage, souvenirs ;
+   - Meta Pixel + API Conversions (`Lead` à la demande, `Purchase` au paiement d'un pack) ;
+   - bannière Higgsfield sur `/evenements`.
+2. **Agents** dans `.claude/agents/` : `github-ops`, `vercel-deploy`, `web-designer`, `marketing-copywriter`.
+3. **Branding de la page Facebook officielle** : canevas https://claude.ai/artifact/1ptY2PYqBXT752bTuNjwgx, couverture, photo de profil, bio.
+4. **Contenus** : 3 posts (présentation, philosophie, avantages) et un reel avec voix off « maman friperie, 3 points de vente », tous dans `marketing/` (voir `marketing/README.md`).
+5. **Registre de dette technique** créé : `docs/dette-technique.md`.
+
+### Décisions prises
+
+- Pas d'API WhatsApp : liens `wa.me` uniquement.
+- Pas de faux témoignages dans les visuels (aucun client à citer pour l'instant).
+- L'adresse d'un événement n'est montrée qu'aux invités, et seulement si l'événement est ouvert ou programmé.
+
+### Prochaines étapes
+
+- [ ] Définir les variables Meta et WhatsApp dans Vercel (voir `docs/dette-technique.md`, point 2)
+- [ ] Mettre à jour Next.js (point 1)
+- [ ] Tester le parcours Événements de bout en bout en production (point 6)
+- [ ] Publier la page Facebook, puis les posts et le reel
+
+### Branch
+
+`claude/wizardly-cori-4ttvqq`
+
+---
+
 ## Template pour nouvelle session
 
 ```

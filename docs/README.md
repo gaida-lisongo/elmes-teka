@@ -18,6 +18,8 @@
 | `presentation/05-conclusion.md` | Chapitre 5 — Conclusion |
 | `frontend-alignment.md` | Tâches frontend alignées sur la présentation |
 | `backend-alignment.md` | Tâches backend alignées sur la présentation |
+| `dette-technique.md` | Dette technique et imperfections connues, par priorité |
+| `../marketing/README.md` | Visuels, textes et reel de la page Facebook officielle |
 
 ---
 

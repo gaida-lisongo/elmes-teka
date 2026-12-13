@@ -1,0 +1,8 @@
+body{margin:0}
+.p{width:1080px;height:1350px;position:relative;overflow:hidden;background:#102B50;font-family:Outfit,sans-serif;color:#fff}
+.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.logo{position:absolute;left:64px;top:56px;width:270px;height:72px}
+.kick{margin:0;font-size:26px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:#4ADE80}
+h1{margin:0;font-weight:800;line-height:1.04}
+.sub{margin:0;font-size:32px;line-height:1.4;color:#DCE6F5;font-weight:500}
+.bar{width:96px;height:7px;border-radius:4px;background:#3988FF}

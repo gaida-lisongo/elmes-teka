@@ -5,9 +5,9 @@ import { defineConfig, globalIgnores } from "eslint/config";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
-  // Scripts Node (CommonJS) de génération des médias du guide
+  // Scripts Node (CommonJS) de génération des médias du guide et des visuels marketing
   {
-    files: ["scripts/guide/**/*.js"],
+    files: ["scripts/guide/**/*.js", "marketing/sources/gabarits/**/*.js"],
     rules: { "@typescript-eslint/no-require-imports": "off" },
   },
   // Override default ignores of eslint-config-next.

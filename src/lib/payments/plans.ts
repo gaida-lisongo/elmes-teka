@@ -1,7 +1,7 @@
 export const PLANS = {
   STARTER: { name: "Starter", annualUsd: 50, features: ["Ventes, produits et stocks", "Clients et dépenses", "Une boutique", "Tableau de bord essentiel"] },
-  BUSINESS: { name: "Business", annualUsd: 120, features: ["Toutes les fonctions Starter", "Pilotage multi-boutiques", "Exports et rapports avancés"] },
-  PREMIUM: { name: "Premium", annualUsd: 200, features: ["Toutes les fonctions Business", "Assistant et recommandations IA (à venir)", "Préparation du financement (à venir)"] },
+  BUSINESS: { name: "Business", annualUsd: 120, features: ["Toutes les fonctions Starter", "Jusqu'à 5 boutiques", "Exports et rapports avancés"] },
+  PREMIUM: { name: "Premium", annualUsd: 200, features: ["Toutes les fonctions Business", "Boutiques illimitées", "Assistant et recommandations IA (à venir)", "Préparation du financement (à venir)"] },
 } as const;
 export type Plan = keyof typeof PLANS;
 export function isPlan(value: unknown): value is Plan {
@@ -26,3 +26,10 @@ export const PLAN_FEATURES: Record<Plan, Readonly<Record<SubscriptionFeature, bo
 export function hasPlanFeature(plan: unknown, feature: SubscriptionFeature): boolean {
   return isPlan(plan) && PLAN_FEATURES[plan][feature];
 }
+
+/** Nombre maximal de boutiques actives par formule (null : illimité). */
+export const PLAN_STORE_LIMITS: Record<Plan, number | null> = {
+  STARTER: 1,
+  BUSINESS: 5,
+  PREMIUM: null,
+};

@@ -393,14 +393,14 @@ export async function requestInvitation(input: InvitationRequestInput): Promise<
   // Robot : on répond comme si tout allait bien, sans rien enregistrer.
   if (input.website) return { success: true, message: "Demande recue.", data: { metaEventId: randomUUID(), firstName } };
 
-  await connectToDb();
+  // En-têtes et cookies lus en parallèle de la base.
+  const [, h, jar] = await Promise.all([connectToDb(), headers(), cookies()]);
   const event = await Event.findOne({ slug: (input.eventSlug ?? "").trim().toLowerCase(), status: "OPEN" }).select("_id title slug").lean();
   if (!event) return { success: false, message: "Les demandes sont fermees pour cet evenement." };
 
   const existing = await EventRequest.findOne({ eventId: event._id, phone }).select("metaEventId").lean();
   if (existing) return { success: true, message: "Votre demande est deja enregistree.", data: { metaEventId: existing.metaEventId, firstName } };
 
-  const [h, jar] = await Promise.all([headers(), cookies()]);
   const fbclid = short(input.tracking?.fbclid, 500);
   const fbc = jar.get("_fbc")?.value ?? (fbclid ? `fb.1.${Date.now()}.${fbclid}` : undefined);
   const tracking = {
@@ -447,6 +447,7 @@ export async function requestInvitation(input: InvitationRequestInput): Promise<
     }),
   );
 
-  revalidatePath("/platform/evenements");
+  // Pas de revalidatePath : /platform/evenements est rendu à chaque visite (force-dynamic).
+  // L'appeler ici faisait recalculer la fiche publique dans la réponse au visiteur (plusieurs secondes).
   return { success: true, message: "Demande recue.", data: { metaEventId, firstName } };
 }

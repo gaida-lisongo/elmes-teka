@@ -204,7 +204,7 @@ export default function HeroSection() {
               </div>
 
               <p className="mt-7 border-t border-white/10 pt-4 text-sm leading-6 text-white/70">
-                Une boutique avec Starter. Plusieurs boutiques et rapports avancés avec Business et Premium.
+                Une boutique avec Starter, jusqu’à 5 avec Business, sans limite avec Premium. Rapports avancés dès Business.
               </p>
             </div>
 

@@ -375,7 +375,7 @@ export default function HomePage() {
               <ul className="mb-8 flex-1 space-y-3">
                 {[
                   "Tout Starter",
-                  "Multi-boutiques illimitées",
+                  "Jusqu'à 5 boutiques",
                   "Analyses mining (BCG, RFM, benchmark)",
                   "Exports Excel et dossier PDF",
                 ].map((f) => (
@@ -406,6 +406,7 @@ export default function HomePage() {
               <ul className="mb-8 flex-1 space-y-3">
                 {[
                   "Tout Business",
+                  "Boutiques illimitées",
                   "IA Conseiller (chatbot)",
                   "Recommandations automatiques",
                   "Dossier financement enrichi",

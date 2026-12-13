@@ -1,3 +1,5 @@
+import { cache } from "react";
+import { cached, publicCacheKey, withBuildFallback } from "@/lib/cache/redis";
 import Annee from "@/lib/models/Annee";
 import PlatformPromo from "@/lib/models/PlatformPromo";
 import Promotion from "@/lib/models/Promotion";
@@ -265,13 +267,26 @@ export async function getTenants(
   return { rows, total };
 }
 
-/** Codes promo publics actuellement valides, pour le site internet. */
-export async function getPublicPromos(): Promise<
-  Array<{ code: string; label: string; reduction: number; endsAt: string; remaining: number | null }>
-> {
+export type PublicPromo = { code: string; label: string; reduction: number; endsAt: string; remaining: number | null };
+
+/** Clé de cache des codes promo publics (invalidée par les actions promo et les utilisations). */
+export const PUBLIC_PROMOS_CACHE_KEY = publicCacheKey("promos", "active");
+
+/**
+ * Codes promo publics actuellement valides, pour le site internet.
+ * Mis en cache 5 minutes ; une promo arrivée à échéance entre-temps est retirée à la lecture.
+ */
+export const getPublicPromos = cache(async (): Promise<PublicPromo[]> => {
+  const promos = await withBuildFallback(() => cached(PUBLIC_PROMOS_CACHE_KEY, 300, loadPublicPromos), []);
+  const now = Date.now();
+  return promos.filter((p) => new Date(p.endsAt).getTime() >= now);
+});
+
+async function loadPublicPromos(): Promise<PublicPromo[]> {
   await connectToDb();
   const now = new Date();
   const promos = await PlatformPromo.find({ status: "ACTIVE", isPublic: true, startsAt: { $lte: now }, endsAt: { $gte: now } })
+    .select("code label reduction endsAt maxUses uses")
     .sort({ endsAt: 1 })
     .limit(3)
     .lean();

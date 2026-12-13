@@ -12,7 +12,9 @@ import {
   isAdminEmail,
   getPlatformAdmin,
 } from "@/lib/auth/platform-admin";
+import { invalidateCache } from "@/lib/cache/redis";
 import PlatformPromo from "@/lib/models/PlatformPromo";
+import { PUBLIC_PROMOS_CACHE_KEY } from "@/lib/platform/data";
 import { normalizeCode } from "@/lib/payments/pricing";
 import { Tenant, User } from "@/lib/models/User";
 import Annee from "@/lib/models/Annee";
@@ -128,6 +130,7 @@ export async function createPlatformPromo(input: PlatformPromoInput): Promise<Pl
     }
 
     await PlatformPromo.create({ code, ...values, isPublic: Boolean(input.isPublic), createdBy: admin.email });
+    await invalidateCache(PUBLIC_PROMOS_CACHE_KEY);
     revalidatePath("/platform/promos");
     revalidatePath("/", "layout");
     return { success: true, message: `Code ${code} cree.` };
@@ -146,6 +149,7 @@ export async function updatePlatformPromo(id: string, input: Omit<PlatformPromoI
     if (Object.keys(errors).length) return { success: false, message: "Certaines informations sont invalides.", errors };
     const result = await PlatformPromo.updateOne({ _id: id }, { $set: { ...values, isPublic: Boolean(input.isPublic) } });
     if (!result.matchedCount) return { success: false, message: "Code introuvable." };
+    await invalidateCache(PUBLIC_PROMOS_CACHE_KEY);
     revalidatePath("/platform/promos");
     revalidatePath("/", "layout");
     return { success: true, message: "Code mis a jour." };
@@ -167,6 +171,7 @@ export async function updatePlatformPromoFlags(
     if (typeof flags.isPublic === "boolean") set.isPublic = flags.isPublic;
     const result = await PlatformPromo.updateOne({ _id: id }, { $set: set });
     if (!result.matchedCount) return { success: false, message: "Code introuvable." };
+    await invalidateCache(PUBLIC_PROMOS_CACHE_KEY);
     revalidatePath("/platform/promos");
     revalidatePath("/", "layout");
     return { success: true, message: "Code mis a jour." };

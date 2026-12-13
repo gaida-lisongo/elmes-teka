@@ -73,6 +73,8 @@ function modules(store, docs = []) {
     "@/lib/models/User": { Tenant: { findById: () => ({ select: () => ({ lean: async () => null }) }) } },
     "@/lib/admin/notify": { scheduleAdminNotification() {} },
     "@/lib/events/conversion": { schedulePackPurchase() {} },
+    "@/lib/cache/redis": { invalidateCache: async () => {} },
+    "@/lib/platform/data": { PUBLIC_PROMOS_CACHE_KEY: "public:promos:active" },
     "@/lib/utils/db": async () => {},
   });
 }

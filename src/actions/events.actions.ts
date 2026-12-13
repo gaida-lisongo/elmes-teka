@@ -7,7 +7,9 @@ import { after } from "next/server";
 import { Types } from "mongoose";
 
 import { getPlatformAdmin } from "@/lib/auth/platform-admin";
+import { invalidateCachePrefix } from "@/lib/cache/redis";
 import { KINSHASA_COMMUNES, SELLER_RANGES, STORE_RANGES, formatEventDate, formatEventTime, whatsappLink } from "@/lib/events/constants";
+import { PUBLIC_EVENTS_CACHE_PREFIX } from "@/lib/events/data";
 import { generateInviteCode, invitationPath, normalizeInviteCode } from "@/lib/events/invitation";
 import { sendMetaEvent } from "@/lib/meta/capi";
 import Event, { EVENT_PACKS, EVENT_STATUSES, type EventPack, type EventStatus } from "@/lib/models/Event";
@@ -22,7 +24,9 @@ import { smsNotifier } from "@/lib/utils/sms";
 const KINSHASA_OFFSET = "+01:00";
 const SESSION_EXPIRED = { success: false, message: "Session administrateur expiree." } as const;
 
-function revalidateEvents(slug?: string) {
+/** Invalide le cache Redis des pages publiques (liste et fiches) puis les pages ISR concernées. */
+async function revalidateEvents(slug?: string) {
+  await invalidateCachePrefix(PUBLIC_EVENTS_CACHE_PREFIX);
   revalidatePath("/evenements");
   if (slug) revalidatePath(`/evenements/${slug}`);
   revalidatePath("/platform/evenements");
@@ -126,7 +130,7 @@ export async function createEvent(input: EventInput): Promise<ActionResult<{ id:
     return { success: false, message: "Cette adresse de page existe deja.", errors: { slug: "Deja utilisee par un autre evenement." } };
   }
   const event = await Event.create({ ...fields, status: "DRAFT", createdBy: admin.email });
-  revalidateEvents();
+  await revalidateEvents();
   return { success: true, message: "Evenement cree en brouillon.", data: { id: event._id.toString() } };
 }
 
@@ -141,8 +145,8 @@ export async function updateEvent(id: string, input: EventInput): Promise<Action
   }
   const previous = await Event.findByIdAndUpdate(id, { $set: fields }).select("slug").lean();
   if (!previous) return { success: false, message: "Evenement introuvable." };
-  revalidateEvents(previous.slug);
-  revalidateEvents(fields.slug);
+  await revalidateEvents(previous.slug);
+  await revalidateEvents(fields.slug);
   return { success: true, message: "Evenement enregistre.", data: { id } };
 }
 
@@ -155,7 +159,7 @@ export async function setEventStatus(id: string, status: EventStatus, statusMess
   await connectToDb();
   const event = await Event.findByIdAndUpdate(id, { $set: { status, statusMessage: statusMessage.trim().slice(0, 500) } }).select("slug").lean();
   if (!event) return { success: false, message: "Evenement introuvable." };
-  revalidateEvents(event.slug);
+  await revalidateEvents(event.slug);
   return { success: true, message: "Statut mis a jour.", data: null };
 }
 
@@ -170,7 +174,7 @@ export async function deleteEvent(id: string): Promise<ActionResult<{ requests: 
   const deleted = await Event.findByIdAndDelete(id).select("slug").lean();
   if (!deleted) return { success: false, message: "Evenement introuvable." };
   const { deletedCount } = await EventRequest.deleteMany({ eventId: deleted._id });
-  revalidateEvents(deleted.slug);
+  await revalidateEvents(deleted.slug);
   return {
     success: true,
     message: deletedCount ? `Evenement supprime avec ses ${deletedCount} demande(s).` : "Evenement supprime.",
@@ -208,7 +212,7 @@ export async function updateEventMemories(id: string, input: EventMemoriesInput)
     .select("slug")
     .lean();
   if (!event) return { success: false, message: "Evenement introuvable." };
-  revalidateEvents(event.slug);
+  await revalidateEvents(event.slug);
   return { success: true, message: "Galerie et remerciements enregistres.", data: null };
 }
 

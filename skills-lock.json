@@ -62,6 +62,13 @@
       "source": "vercel-labs/skills",
       "sourceType": "github"
     },
+    "humanizer": {
+      "commit": "a7d8ee075f06e624024beac0d4485b179a5e16ab",
+      "computedHash": "5b1f74c933f91161808a82179bbd2b93b2d352c7275ca04e74bd4d691651a6ab",
+      "skillPath": "SKILL.md",
+      "source": "blader/humanizer",
+      "sourceType": "github"
+    },
     "hyperframes": {
       "commit": "2d7ee509f605c30634f6eafbd4c8fce22134e7ea",
       "computedHash": "4538fb1f9dd34f7be278395b956562f699a58fea7f67bfe5ee5da1653741f8bd",

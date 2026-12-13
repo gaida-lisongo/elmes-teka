@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
  * Sans configuration, les envois sont ignorés silencieusement : le site fonctionne sans Meta.
  */
 
-const GRAPH_VERSION = "v21.0";
+const GRAPH_VERSION = "v27.0";
 
 type MetaUserData = {
   phone?: string | null;
@@ -72,10 +72,12 @@ export async function sendMetaEvent(input: MetaEventInput): Promise<boolean> {
       },
     ],
     ...(process.env.META_TEST_EVENT_CODE ? { test_event_code: process.env.META_TEST_EVENT_CODE } : {}),
+    // Token dans le corps plutôt que dans l'URL : il n'apparaît pas dans les journaux d'URL.
+    access_token: token,
   };
 
   try {
-    const response = await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${pixelId}/events?access_token=${encodeURIComponent(token)}`, {
+    const response = await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${pixelId}/events`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),

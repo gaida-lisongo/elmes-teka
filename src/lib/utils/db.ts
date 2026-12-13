@@ -30,8 +30,14 @@ async function connectToDb(): Promise<typeof mongoose> {
   }
 
   if (!cached!.promise) {
+    // En production, Mongoose ne vérifie plus les index à chaque démarrage d'instance :
+    // la première écriture de chaque instance serverless attendait plusieurs secondes.
+    // Les index se créent avec POST /api/admin/sync-indexes (administrateur plateforme).
+    const production = process.env.NODE_ENV === "production";
     const opts = {
       bufferCommands: false,
+      autoIndex: !production,
+      autoCreate: !production,
     };
 
     cached!.promise = mongoose.connect(MONGODB_URI, opts).then((mongooseInstance) => {

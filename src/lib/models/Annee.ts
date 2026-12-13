@@ -18,6 +18,8 @@ export interface IAnneeProvider {
   discountPercent?: number;
   discountSource?: DiscountSource | null;
   promoCode?: string | null;
+  /** Une utilisation du code promo est réservée (quota) tant que l'exercice n'est ni payé ni en échec. */
+  promoClaimed?: boolean;
 }
 
 export type DiscountSource = "PROMO" | "FILLEUL" | "PARRAIN";
@@ -75,6 +77,7 @@ const AnneeProviderSchema = new Schema<IAnneeProvider>(
     discountPercent: { type: Number, min: 0, max: 100, default: 0 },
     discountSource: { type: String, enum: ["PROMO", "FILLEUL", "PARRAIN", null], default: null },
     promoCode: { type: String, trim: true, uppercase: true, default: null },
+    promoClaimed: { type: Boolean, default: false },
   },
   { _id: false }
 );

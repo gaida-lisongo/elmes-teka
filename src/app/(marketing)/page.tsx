@@ -340,7 +340,7 @@ export default function HomePage() {
                 {[
                   "Ventes, stocks et clients",
                   "Tableau de bord essentiel",
-                  "Export Excel",
+                  "Dépenses",
                   "1 boutique",
                 ].map((f) => (
                   <li key={f} className="flex items-start gap-3 text-sm leading-6 text-white/80">
@@ -377,7 +377,7 @@ export default function HomePage() {
                   "Tout Starter",
                   "Multi-boutiques illimitées",
                   "Analyses mining (BCG, RFM, benchmark)",
-                  "Export PDF rapports",
+                  "Exports Excel et dossier PDF",
                 ].map((f) => (
                   <li key={f} className="flex items-start gap-3 text-sm leading-6 text-white/90">
                     <CheckLineIcon aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-brand-300" />
@@ -409,7 +409,7 @@ export default function HomePage() {
                   "IA Conseiller (chatbot)",
                   "Recommandations automatiques",
                   "Dossier financement enrichi",
-                  "100 crédits IA inclus",
+                  "Crédits IA rechargeables via Mobile Money",
                 ].map((f) => (
                   <li key={f} className="flex items-start gap-3 text-sm leading-6 text-white/80">
                     <CheckLineIcon aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-brand-300" />
@@ -447,7 +447,7 @@ export default function HomePage() {
                 },
                 {
                   q: "Comment fonctionnent les crédits IA ?",
-                  a: "Les crédits sont liés à l’exercice, pas au compte. 100 crédits sont inclus avec Premium. Vous pouvez en recharger à tout moment via FlexPay.",
+                  a: "Le Conseiller IA est réservé au pack Premium. Il consomme des crédits liés à l’exercice, pas au compte, que vous rechargez à tout moment par Mobile Money via FlexPay.",
                 },
               ].map(({ q, a }) => (
                 <div key={q} className="rounded-xl border border-white/10 bg-white/5 px-6 py-4">

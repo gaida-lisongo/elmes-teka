@@ -2,7 +2,11 @@
 
 Fiche à recopier dans `/platform/evenements` → « Nouvel evenement ». Source : stratégie d'acquisition, catalogue TEKA-Talk.
 
-> **Prérequis corrigé (13/12/2026)** : le vendeur ne peut plus annuler seul une vente ; il envoie une demande motivée que le patron valide ou refuse dans ses notifications. À montrer pendant la démonstration.
+> **Prérequis corrigés (13/12/2026)** :
+> - le vendeur ne peut plus annuler seul une vente ; il envoie une demande motivée que le patron valide ou refuse dans ses notifications. À montrer pendant la démonstration ;
+> - l'accueil (`/onboarding`) demande le numéro Mobile Money et affiche le prix réel, code promo de l'inscription déduit ;
+> - le quota du code promo est réservé au moment du paiement : 10 inscriptions simultanées ne dépassent pas 10 utilisations. Une place est rendue si le paiement échoue ou si l'exercice en attente est supprimé ;
+> - les packs n'annoncent plus l'export Excel en Starter ni 100 crédits IA offerts en Premium.
 
 **Avant de créer l'événement** : créer le code promo `S1-01` dans `/platform/promos` (20 % sur le premier exercice, 10 utilisations, valable jusqu'à 72 h après la conférence).
 

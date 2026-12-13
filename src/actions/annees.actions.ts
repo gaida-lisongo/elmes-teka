@@ -14,7 +14,13 @@ import Commande from "@/lib/models/Commande";
 import Depense from "@/lib/models/Depense";
 import { scheduleAdminNotification } from "@/lib/admin/notify";
 import { Tenant } from "@/lib/models/User";
-import { applyAnneePayment, recordPromoUse } from "@/lib/payments/flexpay-results";
+import {
+  applyAnneePayment,
+  claimPromoUse,
+  PROMO_QUOTA_REACHED,
+  releaseAnneePromoClaim,
+  releasePromoUse,
+} from "@/lib/payments/flexpay-results";
 import { computeSubscriptionPrice, type SubscriptionPrice } from "@/lib/payments/pricing";
 import { checkStatus, initiateCollection } from "@/lib/utils/payment.service";
 
@@ -385,6 +391,11 @@ export async function createAnnee(input: {
 
     const label = `${debut.getFullYear()} - ${fin.getFullYear()}`;
 
+    /* Une utilisation du code promo est réservée avant toute écriture (quota atomique). */
+    if (!(await claimPromoUse(price.promoCode))) {
+      return { success: false, message: PROMO_QUOTA_REACHED, errors: { promoCode: PROMO_QUOTA_REACHED } };
+    }
+
     /* Réduction de 100 % : exercice offert, aucun paiement FlexPay */
     if (price.amount <= 0) {
       const annee = await Annee.create({
@@ -401,9 +412,12 @@ export async function createAnnee(input: {
           status: "PAID",
           paidAt: new Date(),
           ...priceFields(price),
+          promoClaimed: Boolean(price.promoCode),
         },
+      }).catch(async (error: unknown) => {
+        await releasePromoUse(price.promoCode);
+        throw error;
       });
-      await recordPromoUse(price.promoCode);
       await notifyPaymentInitiated(tenantId, `${label} (offert)`, price);
       revalidatePath("/annees");
       revalidatePath("/", "layout");
@@ -428,7 +442,11 @@ export async function createAnnee(input: {
         status: "PENDING",
         paidAt: null,
         ...priceFields(price),
+        promoClaimed: Boolean(price.promoCode),
       },
+    }).catch(async (error: unknown) => {
+      await releasePromoUse(price.promoCode);
+      throw error;
     });
 
     const paymentResult = await initiateCollection({
@@ -449,6 +467,7 @@ export async function createAnnee(input: {
         },
       }
     );
+    if (!paymentInitiated) await releaseAnneePromoClaim(annee._id);
     await notifyPaymentInitiated(
       tenantId,
       label,
@@ -508,11 +527,23 @@ export async function initiateAnneePayment(input: {
       promoCode: annee.provider?.promoCode ?? undefined,
     });
     if (priceError) return { success: false, message: priceError };
+
+    /* Réservation du code promo : déjà détenue, ou à reprendre après un échec. */
+    const heldCode = annee.provider?.promoClaimed ? annee.provider.promoCode ?? null : null;
+    const newClaim = Boolean(price.promoCode && price.promoCode !== heldCode);
+    if (newClaim && !(await claimPromoUse(price.promoCode))) {
+      return { success: false, message: PROMO_QUOTA_REACHED };
+    }
+    if (heldCode && heldCode !== price.promoCode) await releasePromoUse(heldCode);
+
     const result = await initiateCollection({
       phone: input.phone.trim(),
       amount: price.amount,
       reference: `ANNEE-${annee._id.toString()}`,
       currency: price.currency,
+    }).catch(async (error: unknown) => {
+      if (newClaim) await releasePromoUse(price.promoCode);
+      throw error;
     });
     const initiated = Boolean(result.success && result.orderNumber);
     await Annee.updateOne(
@@ -526,10 +557,12 @@ export async function initiateAnneePayment(input: {
             status: initiated ? "PENDING" : "FAILED",
             paidAt: null,
             ...priceFields(price),
+            promoClaimed: Boolean(price.promoCode),
           },
         },
       }
     );
+    if (!initiated) await releaseAnneePromoClaim(annee._id);
     await notifyPaymentInitiated(
       tenantId,
       `${annee.debut.getFullYear()} - ${annee.fin.getFullYear()} (relance)`,
@@ -694,6 +727,7 @@ export async function deleteAnnee(id: string): Promise<ActionResponse<null>> {
     if (hasOrders || hasExpenses) return { success: false, message: "Impossible de supprimer un exercice contenant des opérations." };
     const deleted = await Annee.deleteOne({ _id: id, tenantId, status: "PENDING", "provider.status": { $ne: "PAID" }, "provider.orderNumber": null, upgrade: { $exists: false } });
     if (!deleted.deletedCount) return { success: false, message: "L’exercice a changé. Actualisez la page." };
+    if (annee.provider?.promoClaimed) await releasePromoUse(annee.provider.promoCode);
 
     revalidatePath("/annees");
 

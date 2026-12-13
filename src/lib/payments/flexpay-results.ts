@@ -23,10 +23,53 @@ export type AppliedPayment = { state: "PAID" | "PENDING" | "FAILED"; message: st
 export const ANNEE_PREFIX = "ANNEE-";
 export const PROMO_PREFIX = "PROMO-";
 
-/** Compte une utilisation payée d'un code promo plateforme (quota). */
+/**
+ * Compte une utilisation payée d'un code promo plateforme (quota).
+ * Ne sert plus qu'aux exercices créés avant la réservation atomique (promoClaimed).
+ */
 export async function recordPromoUse(code?: string | null): Promise<void> {
   if (!code) return;
   await PlatformPromo.updateOne({ code }, { $inc: { uses: 1 } });
+}
+
+export const PROMO_QUOTA_REACHED = "Le quota de ce code promo est atteint.";
+
+/**
+ * Réserve une utilisation d'un code promo. Statut, période et quota sont vérifiés
+ * dans la même écriture : dix inscriptions simultanées ne peuvent pas dépasser un
+ * quota de dix. Renvoie false si le code n'est plus utilisable.
+ */
+export async function claimPromoUse(code?: string | null): Promise<boolean> {
+  if (!code) return true;
+  const now = new Date();
+  const result = await PlatformPromo.updateOne(
+    {
+      code,
+      status: "ACTIVE",
+      startsAt: { $lte: now },
+      endsAt: { $gte: now },
+      $or: [{ maxUses: null }, { $expr: { $lt: ["$uses", "$maxUses"] } }],
+    },
+    { $inc: { uses: 1 } },
+  );
+  return result.modifiedCount === 1;
+}
+
+/** Rend une utilisation réservée (jamais en dessous de zéro). */
+export async function releasePromoUse(code?: string | null): Promise<void> {
+  if (!code) return;
+  await PlatformPromo.updateOne({ code, uses: { $gt: 0 } }, { $inc: { uses: -1 } });
+}
+
+/** Libère, une seule fois, la réservation d'un exercice non payé. */
+export async function releaseAnneePromoClaim(anneeId: string | Types.ObjectId): Promise<void> {
+  const annee = await Annee.findOneAndUpdate(
+    { _id: anneeId, "provider.promoClaimed": true, "provider.status": { $ne: "PAID" } },
+    { $set: { "provider.promoClaimed": false } },
+  )
+    .select("provider.promoCode")
+    .lean();
+  await releasePromoUse(annee?.provider?.promoCode);
 }
 
 async function notifyConfirmed(tenantId: string, title: string, rows: Array<[string, string | number | null | undefined]>) {
@@ -68,7 +111,7 @@ export async function applyAnneePayment(
       },
     );
     if (activated.modifiedCount) {
-      await recordPromoUse(annee.provider?.promoCode);
+      if (!annee.provider?.promoClaimed) await recordPromoUse(annee.provider?.promoCode);
       schedulePackPurchase({ anneeId, tenantId: owner, amount: annee.provider?.amount, currency: annee.provider?.currency, plan: annee.plan });
       await notifyConfirmed(owner, "Abonnement annuel paye", [
         ["Exercice", `${annee.debut.getFullYear()} - ${annee.fin.getFullYear()}`],
@@ -93,6 +136,7 @@ export async function applyAnneePayment(
       },
     },
   );
+  if (failed) await releaseAnneePromoClaim(anneeId);
   revalidatePath("/annees");
   return failed
     ? { state: "FAILED", message: "Le paiement a echoue.", tenantId: owner }

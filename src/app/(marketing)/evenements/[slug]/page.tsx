@@ -62,8 +62,8 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
             <span className="mx-2">›</span>
             <span>{event.edition || "TEKA-Talk"}</span>
           </nav>
-          <p className="et-enter mt-6 flex flex-wrap items-center gap-x-2 text-xs font-semibold uppercase tracking-[0.25em]" style={{ color: "#4ADE80", ...enterAt(0.08) }}>
-            {open && <span className="et-live-dot" aria-hidden />}
+          <p className="et-enter mt-6 text-xs font-semibold uppercase tracking-[0.25em]" style={{ color: "#4ADE80", ...enterAt(0.08) }}>
+            {open && <span className="et-live-dot mr-2 inline-block -translate-y-px align-middle" aria-hidden />}
             TEKA-Talk · Pack {PACK_LABELS[event.pack]} · {EVENT_STATUS_LABELS[event.status]}
           </p>
           <h1 style={enterAt(0.16)} className="et-enter mt-3 max-w-3xl text-[1.75rem] font-bold leading-tight text-white sm:text-3xl lg:text-5xl">{event.title}</h1>

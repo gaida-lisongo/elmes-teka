@@ -132,9 +132,11 @@
     margin: 0 2px;
   }
 
-  @media (max-width: 400px) {
+  /* Téléphone : menu compact (logo, Packs, Événements, Commencer) qui tient en 320 px. */
+  @media (max-width: 639px) {
     .et-dock-link {
-      padding: 7px 10px;
+      padding: 6px 9px;
+      font-size: 0.78rem;
     }
   }
 }
@@ -433,5 +435,17 @@
   .et-lift:hover,
   .et-lift:hover .et-zoom {
     transform: none !important;
+  }
+}
+
+/* ── Menu du haut sur téléphone (après les styles de base du menu) ── */
+@media (max-width: 639px) {
+  .et-dock-pill {
+    gap: 0;
+    padding: 4px 5px;
+  }
+  .et-dock-cta {
+    padding: 6px 13px;
+    font-size: 0.78rem;
   }
 }

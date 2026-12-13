@@ -39,7 +39,7 @@ export default function MarketingDock() {
         <Link href="/#pricing" className="et-dock-link">
           Packs
         </Link>
-        <Link href="/guide" className="et-dock-link">
+        <Link href="/guide" className="et-dock-link hidden sm:flex">
           Guide
         </Link>
         <Link href="/evenements" className="et-dock-link">

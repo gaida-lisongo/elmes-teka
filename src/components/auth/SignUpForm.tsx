@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { checkTenantIdentityAvailability, createTenantAccount } from "@/actions/auth.actions";
+import { trackPixel } from "@/components/events/MetaPixel";
 import { uploadToCloudinary } from "@/actions/cloudinary.actions";
 import FileInput from "@/components/form/input/FileInput";
 import Input from "@/components/form/input/InputField";
@@ -219,6 +220,8 @@ export default function SignUpForm({ initialCode = "", initialPlan = "STARTER" }
         return;
       }
 
+      // Même eventID que l'envoi serveur : Meta ne compte l'inscription qu'une fois.
+      trackPixel("CompleteRegistration", { content_name: preferredPlan, status: "registered" }, response.data.metaEventId);
       router.push(response.data.redirectTo);
       router.refresh();
     });

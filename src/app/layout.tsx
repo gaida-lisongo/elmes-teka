@@ -3,6 +3,7 @@ import './globals.css';
 import "flatpickr/dist/flatpickr.css";
 import { SidebarProvider } from '@/context/SidebarContext';
 import { ThemeProvider } from '@/context/ThemeContext';
+import MetaPixel from '@/components/events/MetaPixel';
 
 export const metadata: Metadata = {
   icons: {
@@ -28,6 +29,8 @@ export default function RootLayout({
         />
       </head>
       <body className="dark:bg-gray-900">
+        {/* Pixel Meta : actif seulement sur les parcours marketing (voir isTrackedPath). */}
+        <MetaPixel />
         <ThemeProvider>
           <SidebarProvider>{children}</SidebarProvider>
         </ThemeProvider>

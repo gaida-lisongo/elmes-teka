@@ -20,6 +20,8 @@ import {
 import Store from "@/lib/models/Store";
 import Annee from "@/lib/models/Annee";
 import { ensureReferralCode, findUsablePromo, normalizeCode } from "@/lib/payments/pricing";
+import { getMetaRequestContext } from "@/lib/meta/request-context";
+import { scheduleRegistration } from "@/lib/events/conversion";
 
 const scrypt = promisify(callbackScrypt);
 const GENERIC_LOGIN_ERROR = "Identifiant ou mot de passe incorrect.";
@@ -333,7 +335,7 @@ export async function checkTenantIdentityAvailability(input: {
 
 export async function createTenantAccount(
   input: CreateTenantAccountInput
-): Promise<ActionResponse<{ userId: string; tenantId: string; redirectTo: string }>> {
+): Promise<ActionResponse<{ userId: string; tenantId: string; redirectTo: string; metaEventId: string }>> {
   let createdUserId: Types.ObjectId | null = null;
   let createdTenantId: Types.ObjectId | null = null;
 
@@ -403,6 +405,7 @@ export async function createTenantAccount(
     const slug = await generateUniqueSlug(designation);
     const secure = await hashPassword(password);
     const { apiKey, apiSecret } = generateApiCredentials();
+    const marketing = await getMetaRequestContext();
 
     const user = await User.create({
       pseudo,
@@ -435,6 +438,7 @@ export async function createTenantAccount(
       referredBy,
       signupPromoCode,
       preferredPlan: input.preferredPlan ?? "STARTER",
+      marketing,
     });
 
     createdTenantId = tenant._id as Types.ObjectId;
@@ -446,6 +450,10 @@ export async function createTenantAccount(
       tenantId: tenant._id.toString(),
     });
 
+    // Après l'écriture en base : CompleteRegistration côté serveur, dédoublonné avec le pixel.
+    const metaEventId = `signup-${tenant._id.toString()}`;
+    scheduleRegistration({ tenantId: tenant._id.toString(), eventId: metaEventId, plan: input.preferredPlan ?? "STARTER" });
+
     return {
       success: true,
       message: "Le compte entrepreneur a ete cree.",
@@ -453,6 +461,7 @@ export async function createTenantAccount(
         userId: user._id.toString(),
         tenantId: tenant._id.toString(),
         redirectTo: "/dashboard",
+        metaEventId,
       },
     };
   } catch (error) {

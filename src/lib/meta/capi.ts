@@ -22,7 +22,7 @@ type MetaUserData = {
 };
 
 export type MetaEventInput = {
-  eventName: "Lead" | "Purchase" | "CompleteRegistration" | "Schedule";
+  eventName: "Lead" | "Purchase" | "CompleteRegistration" | "Schedule" | "InitiateCheckout" | "ViewContent";
   eventId: string;
   eventSourceUrl?: string;
   actionSource?: "website" | "system_generated";
@@ -33,13 +33,22 @@ export type MetaEventInput = {
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 const clean = (value?: string | null) => (value ?? "").trim().toLowerCase();
 
+/** Numéro au format international sans + (243XXXXXXXXX) : seul format que Meta sait rapprocher. */
+export function metaPhone(value?: string | null): string {
+  const digits = (value ?? "").replace(/\D/g, "");
+  if (digits.startsWith("243") && digits.length === 12) return digits;
+  if (digits.length === 10 && digits.startsWith("0")) return `243${digits.slice(1)}`;
+  if (digits.length === 9) return `243${digits}`;
+  return digits;
+}
+
 export function metaConfigured(): boolean {
   return Boolean(process.env.NEXT_PUBLIC_META_PIXEL_ID && process.env.META_CAPI_ACCESS_TOKEN);
 }
 
 function userData(user: MetaUserData) {
   const data: Record<string, string | string[]> = {};
-  const phone = (user.phone ?? "").replace(/\D/g, "");
+  const phone = metaPhone(user.phone);
   if (phone) data.ph = [sha256(phone)];
   if (clean(user.email)) data.em = [sha256(clean(user.email))];
   if (clean(user.firstName)) data.fn = [sha256(clean(user.firstName))];

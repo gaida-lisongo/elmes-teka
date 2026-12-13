@@ -23,10 +23,28 @@ import {
 } from "@/lib/payments/flexpay-results";
 import { computeSubscriptionPrice, type SubscriptionPrice } from "@/lib/payments/pricing";
 import { checkStatus, initiateCollection } from "@/lib/utils/payment.service";
+import { getMetaRequestContext, mergeMarketing } from "@/lib/meta/request-context";
+import { scheduleCheckout } from "@/lib/events/conversion";
 
 export type ActionResponse<T = undefined> =
   | { success: true; message: string; data: T }
   | { success: false; message: string; errors?: Record<string, string> };
+
+/*
+ * Paiement d'un pack lancé : mémorise le navigateur de l'acheteur (le Purchase arrive plus tard
+ * par le webhook FlexPay, sans navigateur) puis envoie InitiateCheckout à Meta.
+ * Le suivi ne bloque jamais le paiement.
+ */
+async function trackPackCheckout(tenantId: string, anneeId: string, orderNumber: string, price: SubscriptionPrice, plan?: Plan) {
+  try {
+    const context = await getMetaRequestContext();
+    const tenant = await Tenant.findById(tenantId).select("+marketing").lean();
+    await Tenant.updateOne({ _id: tenantId }, { $set: { marketing: mergeMarketing(tenant?.marketing, context) } });
+  } catch (error) {
+    console.warn("[META] contexte navigateur non enregistre", error instanceof Error ? error.message : error);
+  }
+  scheduleCheckout({ tenantId, anneeId, orderNumber, amount: price.amount, currency: price.currency, plan: plan ?? "STARTER" });
+}
 
 /* ───── Types ───── */
 
@@ -468,6 +486,7 @@ export async function createAnnee(input: {
       }
     );
     if (!paymentInitiated) await releaseAnneePromoClaim(annee._id);
+    else await trackPackCheckout(tenantId, annee._id.toString(), paymentResult.orderNumber!, price, input.plan);
     await notifyPaymentInitiated(
       tenantId,
       label,
@@ -563,6 +582,7 @@ export async function initiateAnneePayment(input: {
       }
     );
     if (!initiated) await releaseAnneePromoClaim(annee._id);
+    else await trackPackCheckout(tenantId, annee._id.toString(), result.orderNumber!, price, annee.plan);
     await notifyPaymentInitiated(
       tenantId,
       `${annee.debut.getFullYear()} - ${annee.fin.getFullYear()} (relance)`,

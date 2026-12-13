@@ -46,6 +46,19 @@ export interface ITenantDocument {
   url: string;
 }
 
+export interface ITenantMarketing {
+  fbp?: string;
+  fbc?: string;
+  ip?: string;
+  userAgent?: string;
+  utmSource?: string;
+  utmMedium?: string;
+  utmCampaign?: string;
+  utmContent?: string;
+  landingUrl?: string;
+  updatedAt?: Date;
+}
+
 export interface ITenant {
   preferredPlan?: Plan;
   storeCreationVersion?: number;
@@ -71,6 +84,11 @@ export interface ITenant {
   referredBy?: Types.ObjectId | null;
   /** Code promo plateforme saisi à l'inscription, appliqué au premier exercice */
   signupPromoCode?: string | null;
+  /**
+   * Contexte navigateur pour Meta (pixel + Conversions API) : relié à l'achat d'un pack.
+   * Masqué par défaut (select: false) : jamais renvoyé aux composants clients.
+   */
+  marketing?: ITenantMarketing;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -345,6 +363,24 @@ const TenantSchema = new Schema<ITenant>(
       uppercase: true,
       trim: true,
       index: true,
+    },
+
+    marketing: {
+      type: {
+        _id: false,
+        fbp: String,
+        fbc: String,
+        ip: String,
+        userAgent: String,
+        utmSource: String,
+        utmMedium: String,
+        utmCampaign: String,
+        utmContent: String,
+        landingUrl: String,
+        updatedAt: Date,
+      },
+      default: undefined,
+      select: false,
     },
   },
   {

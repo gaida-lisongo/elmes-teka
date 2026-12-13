@@ -3,9 +3,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import InvitationRequestForm from "@/components/events/InvitationRequestForm";
+import InvitationStickyCta from "@/components/events/InvitationStickyCta";
 import { EVENT_STATUS_LABELS, PACK_LABELS, elmesWhatsapp, formatEventDate, formatEventTime } from "@/lib/events/constants";
 import { getPublicEvent } from "@/lib/events/data";
-import { CheckCircleIcon, ChevronDownIcon } from "@/icons";
+import { ArrowRightIcon, CheckCircleIcon, ChevronDownIcon } from "@/icons";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const event = await getPublicEvent((await params).slug);
@@ -34,11 +35,12 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   const hours = Math.floor(event.durationMinutes / 60);
   const minutes = event.durationMinutes % 60;
   const duration = `${hours ? `${hours} h` : ""}${minutes ? ` ${minutes} min` : ""}`.trim();
+  const open = event.status === "OPEN";
   const hasThanks = event.thanks.text || event.thanks.speakers.length || event.thanks.partners.length;
 
   return (
     <>
-      <section className="relative overflow-hidden pb-12 pt-32 lg:pb-16 lg:pt-40" style={{ background: "#102B50" }}>
+      <section id="event-hero" className="relative overflow-hidden pb-10 pt-28 lg:pb-16 lg:pt-40" style={{ background: "#102B50" }}>
         {event.coverUrl && (
           <>
             <Image src={event.coverUrl} alt="" fill priority sizes="100vw" className="object-cover object-[70%_center]" />
@@ -57,18 +59,33 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           <p className="mt-6 text-xs font-semibold uppercase tracking-[0.25em]" style={{ color: "#4ADE80" }}>
             TEKA-Talk · Pack {PACK_LABELS[event.pack]} · {EVENT_STATUS_LABELS[event.status]}
           </p>
-          <h1 className="mt-3 max-w-3xl text-3xl font-bold leading-tight text-white lg:text-5xl">{event.title}</h1>
-          {event.tagline && <p className="mt-4 max-w-2xl text-lg italic" style={{ color: "rgba(255,255,255,0.75)" }}>{event.tagline}</p>}
-          <dl className="mt-8 grid max-w-4xl gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <h1 className="mt-3 max-w-3xl text-[1.75rem] font-bold leading-tight text-white sm:text-3xl lg:text-5xl">{event.title}</h1>
+          {event.tagline && <p className="mt-4 max-w-2xl text-base italic sm:text-lg" style={{ color: "rgba(255,255,255,0.8)" }}>{event.tagline}</p>}
+          {open && (
+            <div className="mt-7 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
+              <a
+                href="#invitation"
+                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-6 text-base font-semibold text-white shadow-lg transition-colors hover:brightness-110"
+                style={{ background: "#22C55E" }}
+              >
+                Demander mon invitation
+                <ArrowRightIcon className="h-4 w-4" />
+              </a>
+              <span className="text-center text-sm sm:text-left" style={{ color: "rgba(255,255,255,0.75)" }}>
+                Entrée gratuite · {event.seats} places · réponse sur WhatsApp
+              </span>
+            </div>
+          )}
+          <dl className="mt-8 grid max-w-4xl grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
             {[
               ["Date", formatEventDate(event.startsAt)],
               ["Heure", `${formatEventTime(event.startsAt)} · ${duration}`],
-              ["Lieu", `${event.commune} · adresse envoyée aux invités`],
-              ["Places", `${event.seats} places, sur invitation`],
+              ["Lieu", `${event.commune}, adresse envoyée aux invités`],
+              ["Places", `${event.seats}, sur invitation`],
             ].map(([label, value]) => (
-              <div key={label} className="rounded-xl px-4 py-3" style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)" }}>
+              <div key={label} className="rounded-xl px-3 py-2.5 sm:px-4 sm:py-3" style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)" }}>
                 <dt className="text-xs uppercase tracking-wider" style={{ color: "#4ADE80" }}>{label}</dt>
-                <dd className="mt-1 text-sm font-medium text-white first-letter:uppercase">{value}</dd>
+                <dd className="mt-1 text-[13px] font-medium leading-snug text-white first-letter:uppercase sm:text-sm">{value}</dd>
               </div>
             ))}
           </dl>
@@ -210,8 +227,8 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         </article>
 
         <aside>
-          <div className="sticky top-28 rounded-2xl bg-white p-6 shadow-sm" style={{ border: "1px solid #E2E8F0" }}>
-            {event.status === "OPEN" ? (
+          <div id="invitation" className="sticky top-28 scroll-mt-24 rounded-2xl bg-white p-6 shadow-sm" style={{ border: "1px solid #E2E8F0" }}>
+            {open ? (
               <>
                 <h2 className="text-lg font-semibold" style={ink}>Demander mon invitation</h2>
                 <p className="mb-5 mt-1 text-sm" style={{ color: "#64748B" }}>Gratuit · {event.seats} places · réponse sur WhatsApp</p>
@@ -235,6 +252,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           </div>
         </aside>
       </div>
+      {open && <InvitationStickyCta seats={event.seats} />}
     </>
   );
 }

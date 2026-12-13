@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 type Promo = { code: string; label: string; reduction: number; endsAt: string; remaining: number | null };
@@ -37,8 +38,12 @@ export default function PromoSpotlightCard({ promo }: { promo: Promo }) {
     };
   }, []);
 
+  const pathname = usePathname();
   const countdown = now === null ? null : remainingParts(promo.endsAt, now);
   if (countdown?.done) return null;
+  /* Page d'une conférence : la seule action attendue est la demande d'invitation,
+     et le code de l'édition se donne en salle. */
+  if (/^\/evenements\/[^/]+/.test(pathname ?? "")) return null;
 
   const copy = async () => {
     try {
@@ -89,7 +94,7 @@ export default function PromoSpotlightCard({ promo }: { promo: Promo }) {
 
           {promo.remaining !== null && (
             <p className="text-sm font-medium" style={{ color: "#FBBF24" }}>
-              Plus que {promo.remaining} place{promo.remaining > 1 ? "s" : ""} a ce tarif
+              Plus que {promo.remaining} place{promo.remaining > 1 ? "s" : ""} à ce tarif
             </p>
           )}
 

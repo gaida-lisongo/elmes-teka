@@ -159,17 +159,23 @@ export async function setEventStatus(id: string, status: EventStatus, statusMess
   return { success: true, message: "Statut mis a jour.", data: null };
 }
 
-export async function deleteEvent(id: string): Promise<ActionResult<null>> {
+/**
+ * Supprime un événement et toutes ses demandes d'invitation (action irréversible, confirmée dans l'interface).
+ * Les invitations envoyées deviennent invalides : préférer « Annulé » pour un événement réel déjà communiqué.
+ */
+export async function deleteEvent(id: string): Promise<ActionResult<{ requests: number }>> {
   if (!(await getPlatformAdmin())) return SESSION_EXPIRED;
   if (!Types.ObjectId.isValid(id)) return { success: false, message: "Evenement introuvable." };
   await connectToDb();
-  if (await EventRequest.exists({ eventId: id })) {
-    return { success: false, message: "Des demandes existent : annulez l'evenement au lieu de le supprimer." };
-  }
-  const deleted = await Event.findOneAndDelete({ _id: id, status: "DRAFT" }).select("slug").lean();
-  if (!deleted) return { success: false, message: "Seul un brouillon peut etre supprime." };
+  const deleted = await Event.findByIdAndDelete(id).select("slug").lean();
+  if (!deleted) return { success: false, message: "Evenement introuvable." };
+  const { deletedCount } = await EventRequest.deleteMany({ eventId: deleted._id });
   revalidateEvents(deleted.slug);
-  return { success: true, message: "Brouillon supprime.", data: null };
+  return {
+    success: true,
+    message: deletedCount ? `Evenement supprime avec ses ${deletedCount} demande(s).` : "Evenement supprime.",
+    data: { requests: deletedCount },
+  };
 }
 
 export interface EventMemoriesInput {
@@ -219,6 +225,18 @@ export async function setRequestStatus(id: string, status: RequestStatus): Promi
   if (!updated.matchedCount) return { success: false, message: "Demande introuvable." };
   revalidatePath("/platform/evenements");
   return { success: true, message: "Statut mis a jour.", data: null };
+}
+
+/** Supprime une demande d'invitation (doublon, test, demande abusive). Son code d'invitation devient invalide. */
+export async function deleteRequest(id: string): Promise<ActionResult<null>> {
+  if (!(await getPlatformAdmin())) return SESSION_EXPIRED;
+  if (!Types.ObjectId.isValid(id)) return { success: false, message: "Demande introuvable." };
+  await connectToDb();
+  const deleted = await EventRequest.findByIdAndDelete(id).select("inviteCode").lean();
+  if (!deleted) return { success: false, message: "Demande introuvable." };
+  if (deleted.inviteCode) revalidatePath(invitationPath(deleted.inviteCode));
+  revalidatePath("/platform/evenements");
+  return { success: true, message: "Demande supprimee.", data: null };
 }
 
 export async function setRequestNote(id: string, note: string): Promise<ActionResult<null>> {

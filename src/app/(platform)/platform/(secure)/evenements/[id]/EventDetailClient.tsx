@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import {
   deleteEvent,
+  deleteRequest,
   inviteRequest,
   inviteRequestBySms,
   setEventStatus,
@@ -23,8 +24,9 @@ import { ChatIcon, CopyIcon, EyeIcon, PaperPlaneIcon, PencilIcon, TrashBinIcon }
 import { EVENT_STATUS_LABELS, PACK_LABELS, REQUEST_STATUS_LABELS, TZ, whatsappLink } from "@/lib/events/constants";
 import type { AdminEventRow, AdminRequestRow } from "@/lib/events/data";
 import { EVENT_STATUSES, REQUEST_STATUSES, type EventStatus, type RequestStatus } from "@/lib/events/enums";
+import ConfirmDeleteModal from "../ConfirmDeleteModal";
 import EventFormDrawer from "../EventFormDrawer";
-import { statusColor } from "../EventsClient";
+import { deleteEventText, statusColor } from "../EventsClient";
 
 const selectClass =
   "h-9 rounded-lg border border-gray-300 bg-transparent px-2 text-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300";
@@ -41,6 +43,10 @@ export default function EventDetailClient({ event, requests, hasWhatsapp }: { ev
   const [filterStatus, setFilterStatus] = useState("");
   const [filterCommune, setFilterCommune] = useState("");
   const [search, setSearch] = useState("");
+  // Suppression : l'événement entier ou une seule demande.
+  const [toDelete, setToDelete] = useState<{ kind: "event" } | { kind: "request"; request: AdminRequestRow } | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
 
   const byCommune = useMemo(() => {
     const counts = new Map<string, number>();
@@ -92,11 +98,22 @@ export default function EventDetailClient({ event, requests, hasWhatsapp }: { ev
     }
   };
 
-  const remove = async () => {
-    if (!window.confirm("Supprimer ce brouillon ?")) return;
-    const res = await deleteEvent(event.id);
-    if (res.success) router.push("/platform/evenements");
-    else setNotice({ ok: false, text: res.message });
+  const askDelete = (target: NonNullable<typeof toDelete>) => {
+    setDeleteError("");
+    setToDelete(target);
+  };
+
+  const confirmDelete = async () => {
+    if (!toDelete) return;
+    setDeleting(true);
+    setDeleteError("");
+    const res = toDelete.kind === "event" ? await deleteEvent(event.id) : await deleteRequest(toDelete.request.id);
+    setDeleting(false);
+    if (!res.success) return setDeleteError(res.message);
+    if (toDelete.kind === "event") return router.push("/platform/evenements");
+    setToDelete(null);
+    setNotice({ ok: true, text: res.message });
+    router.refresh();
   };
 
   const stats: Array<[string, number]> = [
@@ -125,7 +142,7 @@ export default function EventDetailClient({ event, requests, hasWhatsapp }: { ev
             <EyeIcon className="h-4 w-4" /> Page publique
           </Link>
           <Button variant="outline" startIcon={<PencilIcon />} onClick={() => setEditOpen(true)}>Modifier</Button>
-          {event.status === "DRAFT" && <Button variant="outline" startIcon={<TrashBinIcon />} onClick={remove}>Supprimer</Button>}
+          <Button variant="outline" startIcon={<TrashBinIcon />} onClick={() => askDelete({ kind: "event" })}>Supprimer</Button>
         </div>
       </div>
 
@@ -198,7 +215,7 @@ export default function EventDetailClient({ event, requests, hasWhatsapp }: { ev
           <Table>
             <TableHeader className="border-b border-gray-100 dark:border-gray-800">
               <TableRow>
-                {["Personne", "Commerce", "Source", "Recue", "Statut", "Inviter"].map((h) => (
+                {["Personne", "Commerce", "Source", "Recue", "Statut", "Actions"].map((h) => (
                   <TableCell key={h} isHeader className="px-4 py-3 text-left text-xs font-medium text-gray-500">{h}</TableCell>
                 ))}
               </TableRow>
@@ -245,6 +262,9 @@ export default function EventDetailClient({ event, requests, hasWhatsapp }: { ev
                           <EyeIcon className="h-3.5 w-3.5" /> QR
                         </Link>
                       )}
+                      <button disabled={busy === r.id} onClick={() => askDelete({ kind: "request", request: r })} className="inline-flex items-center rounded-lg px-2 py-1.5 text-gray-500 ring-1 ring-gray-200 hover:bg-error-50 hover:text-error-500 disabled:opacity-40 dark:ring-gray-700" title="Supprimer la demande" aria-label={`Supprimer la demande de ${r.fullName}`}>
+                        <TrashBinIcon className="h-3.5 w-3.5" />
+                      </button>
                     </div>
                   </TableCell>
                 </TableRow>
@@ -257,6 +277,20 @@ export default function EventDetailClient({ event, requests, hasWhatsapp }: { ev
       <MemoriesEditor event={event} />
 
       <EventFormDrawer key={editOpen ? "open" : "closed"} open={editOpen} onClose={() => setEditOpen(false)} event={event} />
+
+      <ConfirmDeleteModal
+        isOpen={toDelete !== null}
+        title={toDelete?.kind === "request" ? "Supprimer cette demande ?" : "Supprimer cet evenement ?"}
+        description={
+          toDelete?.kind === "request"
+            ? `La demande de ${toDelete.request.fullName} (${showPhone(toDelete.request.phone)}) sera supprimee.${toDelete.request.inviteCode ? ` Son code ${toDelete.request.inviteCode} ne marchera plus.` : ""} Cette action est irreversible.`
+            : deleteEventText(event)
+        }
+        error={deleteError}
+        loading={deleting}
+        onCancel={() => setToDelete(null)}
+        onConfirm={confirmDelete}
+      />
     </div>
   );
 }

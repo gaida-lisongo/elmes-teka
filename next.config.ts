@@ -13,7 +13,22 @@ const nextConfig: NextConfig = {
       { source: "/admin", destination: "/platform", permanent: false },
     ];
   },
+  // Assets de /public : noms non versionnés, donc cache d'un jour + revalidation en arrière-plan d'une semaine
+  // (un fichier remplacé est servi à jour au plus tard le lendemain). Les fichiers /_next/static sont déjà immuables.
+  async headers() {
+    const publicAssetCache = [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }];
+    return [
+      { source: "/images/:path+", headers: publicAssetCache },
+      { source: "/guide/shots/:path+", headers: publicAssetCache },
+      { source: "/guide/videos/:path+", headers: publicAssetCache },
+      { source: "/videos/:path+", headers: publicAssetCache },
+      { source: "/:file(favicon.ico|favicon.svg|apple-touch-icon.png|icon-192.png|icon-512.png|site.webmanifest)", headers: publicAssetCache },
+    ];
+  },
   images: {
+    // AVIF puis WebP selon le navigateur ; les images optimisées restent 7 jours en cache.
+    formats: ["image/avif", "image/webp"],
+    minimumCacheTTL: 604800,
     remotePatterns: [
       {
         protocol: "https",

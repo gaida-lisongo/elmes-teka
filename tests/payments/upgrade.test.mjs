@@ -70,6 +70,8 @@ function fixture(overrides = {}) {
     "next/cache": { revalidatePath() {} }, "@/lib/models/Annee": model,
     "@/lib/models/PlatformPromo": {}, "@/lib/models/Promotion": {}, "@/lib/models/User": {},
     "@/lib/admin/notify": {}, "@/lib/events/conversion": {}, "@/lib/utils/db": async () => {},
+    "@/lib/cache/redis": { invalidateCache: async () => {} },
+    "@/lib/platform/data": { PUBLIC_PROMOS_CACHE_KEY: "public:promos:active" },
   });
   const pay = (result = {}, tenantId = quote.tenantId) => applyUpgradePayment(id, "UPGRADE-test", { success: true, status: "SUCCES", orderNumber: "ORDER-1", reference: "UPGRADE-test", ...result }, tenantId);
   return { state, pay, writes: () => writes };

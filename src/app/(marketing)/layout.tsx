@@ -3,8 +3,9 @@ import MarketingFooter from "@/components/marketing/MarketingFooter";
 import PromoSpotlight from "@/components/marketing/PromoSpotlight";
 import "./marketing.css";
 
-// Les promotions sont lues à la requête : le build ne dépend pas de MongoDB.
-export const dynamic = "force-dynamic";
+// Pages statiques régénérées toutes les 5 minutes (ISR) : la promo du moment est lue via le cache
+// (Redis) et chaque modification de promo invalide les pages. Le build tolère une base injoignable.
+export const revalidate = 300;
 
 export default function MarketingLayout({
   children,

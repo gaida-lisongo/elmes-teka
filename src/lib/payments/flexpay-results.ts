@@ -4,6 +4,8 @@ import Annee from "@/lib/models/Annee";
 import PlatformPromo from "@/lib/models/PlatformPromo";
 import Promotion from "@/lib/models/Promotion";
 import { Tenant } from "@/lib/models/User";
+import { invalidateCache } from "@/lib/cache/redis";
+import { PUBLIC_PROMOS_CACHE_KEY } from "@/lib/platform/data";
 import { scheduleAdminNotification } from "@/lib/admin/notify";
 import { schedulePackPurchase } from "@/lib/events/conversion";
 import connectToDb from "@/lib/utils/db";
@@ -30,6 +32,8 @@ export const PROMO_PREFIX = "PROMO-";
 export async function recordPromoUse(code?: string | null): Promise<void> {
   if (!code) return;
   await PlatformPromo.updateOne({ code }, { $inc: { uses: 1 } });
+  // Le nombre de places restantes est affiché sur le site : on rafraîchit le cache des promos publiques.
+  await invalidateCache(PUBLIC_PROMOS_CACHE_KEY);
 }
 
 export const PROMO_QUOTA_REACHED = "Le quota de ce code promo est atteint.";
@@ -52,6 +56,7 @@ export async function claimPromoUse(code?: string | null): Promise<boolean> {
     },
     { $inc: { uses: 1 } },
   );
+  if (result.modifiedCount === 1) await invalidateCache(PUBLIC_PROMOS_CACHE_KEY);
   return result.modifiedCount === 1;
 }
 
@@ -59,6 +64,7 @@ export async function claimPromoUse(code?: string | null): Promise<boolean> {
 export async function releasePromoUse(code?: string | null): Promise<void> {
   if (!code) return;
   await PlatformPromo.updateOne({ code, uses: { $gt: 0 } }, { $inc: { uses: -1 } });
+  await invalidateCache(PUBLIC_PROMOS_CACHE_KEY);
 }
 
 /** Libère, une seule fois, la réservation d'un exercice non payé. */

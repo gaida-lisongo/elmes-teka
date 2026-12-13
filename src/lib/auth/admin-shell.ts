@@ -1,4 +1,5 @@
 import { Types } from "mongoose";
+import { cache } from "react";
 
 import { getSession } from "@/lib/auth/session";
 import { Saler, Tenant, User } from "@/lib/models/User";
@@ -24,7 +25,12 @@ const salerPermissions = [
   "profile:read",
 ];
 
-export async function getAdminShellAccount(): Promise<AdminShellContextValue | null> {
+/**
+ * Compte connecté (session + statuts en base). Mémorisé pour la durée d'une seule requête
+ * (React cache) : le layout admin et la page ne relisent pas deux fois la base. Rien n'est partagé
+ * entre requêtes ni entre utilisateurs.
+ */
+export const getAdminShellAccount = cache(async (): Promise<AdminShellContextValue | null> => {
   const session = await getSession();
 
   if (!session || !Types.ObjectId.isValid(session.userId)) {
@@ -137,4 +143,4 @@ export async function getAdminShellAccount(): Promise<AdminShellContextValue | n
   }
 
   return null;
-}
+});

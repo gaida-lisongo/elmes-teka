@@ -7,8 +7,17 @@ import InvitationRequestForm from "@/components/events/InvitationRequestForm";
 import InvitationStickyCta from "@/components/events/InvitationStickyCta";
 import ScrollRevealInit from "@/components/marketing/ScrollRevealInit";
 import { EVENT_STATUS_LABELS, PACK_LABELS, elmesWhatsapp, formatEventDate, formatEventTime } from "@/lib/events/constants";
-import { getPublicEvent } from "@/lib/events/data";
+import { getPublicEvent, getPublicEvents } from "@/lib/events/data";
 import { ArrowRightIcon, CheckCircleIcon, ChevronDownIcon } from "@/icons";
+
+// Fiches statiques régénérées toutes les 5 minutes et à chaque modification de l'événement.
+// Un événement publié après le build est rendu à sa première visite puis mis en cache.
+export const revalidate = 300;
+
+export async function generateStaticParams() {
+  const { upcoming, past } = await getPublicEvents();
+  return [...upcoming, ...past].map((event) => ({ slug: event.slug }));
+}
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const event = await getPublicEvent((await params).slug);

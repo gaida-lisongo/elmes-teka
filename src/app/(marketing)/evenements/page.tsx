@@ -7,6 +7,9 @@ import { getPublicEvents, type PublicEventRow } from "@/lib/events/data";
 import ScrollRevealInit from "@/components/marketing/ScrollRevealInit";
 import { ArrowRightIcon, CalenderIcon } from "@/icons";
 
+// Page statique régénérée toutes les 5 minutes et à chaque modification d'un événement.
+export const revalidate = 300;
+
 export const metadata: Metadata = {
   title: "Événements TEKA-Talk | ELMES-TEKA",
   description:

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Types } from "mongoose";
 
 import { getAdminShellAccount } from "@/lib/auth/admin-shell";
+import { cached, tenantCacheKey } from "@/lib/cache/redis";
 import { Tenant } from "@/lib/models/User";
 import Annee from "@/lib/models/Annee";
 import connectToDb from "@/lib/utils/db";
@@ -85,14 +86,31 @@ export default async function IntelligencePage() {
 
   const anneeId: string = anneeDoc._id.toString();
 
-  // Charger toutes les données en parallèle
-  const [velocities, rfmData, stores, risks, solvabilityScore] = await Promise.all([
-    getProductVelocity(tenantId, anneeId).catch(() => []),
-    computeRFM(tenantId, anneeId).catch(() => []),
-    benchmarkStores(tenantId, anneeId).catch(() => []),
-    detectRisks(tenantId, anneeId).catch(() => []),
-    computeSolvabilityScore(tenantId, anneeId).catch(() => null),
-  ]);
+  // Charger toutes les analyses en parallèle. Agrégats lourds : cache Redis de 5 minutes propre au tenant
+  // et à l'exercice, vidé à chaque vente, dépense ou mouvement de stock publié (publishTenantEvent).
+  // Un calcul en échec n'est jamais mis en cache.
+  const { analyses } = await cached(
+    tenantCacheKey(tenantId, "intelligence", anneeId),
+    300,
+    async () => {
+      let failed = false;
+      const guard = <T,>(promise: Promise<T>, fallback: T) =>
+        promise.catch(() => {
+          failed = true;
+          return fallback;
+        });
+      const analyses = await Promise.all([
+        guard(getProductVelocity(tenantId, anneeId), []),
+        guard(computeRFM(tenantId, anneeId), []),
+        guard(benchmarkStores(tenantId, anneeId), []),
+        guard(detectRisks(tenantId, anneeId), []),
+        guard(computeSolvabilityScore(tenantId, anneeId), null),
+      ]);
+      return { analyses, failed };
+    },
+    (result) => !result.failed,
+  );
+  const [velocities, rfmData, stores, risks, solvabilityScore] = analyses;
 
   const segmentAnalysis = compareSegments(rfmData);
 

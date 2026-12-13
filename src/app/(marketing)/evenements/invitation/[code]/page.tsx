@@ -8,6 +8,9 @@ import { getInvitation } from "@/lib/events/data";
 import { invitationPath, invitationQrSvg } from "@/lib/events/invitation";
 import { appOrigin } from "@/lib/utils/app-url";
 
+// Page personnelle (nom, adresse, QR code) : toujours rendue à la requête, jamais mise en cache.
+export const dynamic = "force-dynamic";
+
 // Page personnelle : jamais indexée.
 export const metadata: Metadata = { title: "Votre invitation TEKA-Talk | ELMES-TEKA", robots: { index: false, follow: false } };
 

@@ -1,4 +1,6 @@
 import { Types } from "mongoose";
+import { cache } from "react";
+import { cached, publicCacheKey, withBuildFallback } from "@/lib/cache/redis";
 import Event, { type EventPack, type EventStatus, type IEvent } from "@/lib/models/Event";
 import EventRequest, { type IEventRequest, type RequestStatus } from "@/lib/models/EventRequest";
 import connectToDb from "@/lib/utils/db";
@@ -86,8 +88,18 @@ function toPublic(e: EventDoc): PublicEventRow {
 
 const PUBLIC_FIELDS = "-venueAddress -venueName -promoCode -createdBy";
 
+/** Durée de vie (secondes) des événements publics en cache ; les actions d'administration les invalident. */
+export const PUBLIC_EVENTS_TTL = 300;
+/** Préfixe des clés de cache des pages événements publiques (liste et fiches). */
+export const PUBLIC_EVENTS_CACHE_PREFIX = publicCacheKey("events");
+
 /** Événements publiés : à venir (du plus proche au plus lointain) et éditions terminées. */
-export async function getPublicEvents(): Promise<{ upcoming: PublicEventRow[]; past: PublicEventRow[] }> {
+export const getPublicEvents = cache(
+  (): Promise<{ upcoming: PublicEventRow[]; past: PublicEventRow[] }> =>
+    withBuildFallback(() => cached(publicCacheKey("events", "list"), PUBLIC_EVENTS_TTL, loadPublicEvents), { upcoming: [], past: [] })
+);
+
+async function loadPublicEvents(): Promise<{ upcoming: PublicEventRow[]; past: PublicEventRow[] }> {
   await connectToDb();
   const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
   const [upcoming, past] = await Promise.all([
@@ -98,8 +110,13 @@ export async function getPublicEvents(): Promise<{ upcoming: PublicEventRow[]; p
   return { upcoming: upcoming.map(toPublic), past: past.map(toPublic) };
 }
 
-export async function getPublicEvent(slug: string): Promise<PublicEventRow | null> {
+/** Fiche publique d'un événement (dédoublonnée entre generateMetadata et la page). */
+export const getPublicEvent = cache(async (slug: string): Promise<PublicEventRow | null> => {
   if (!/^[a-z0-9-]{3,80}$/.test(slug)) return null;
+  return withBuildFallback(() => cached(publicCacheKey("events", "slug", slug), PUBLIC_EVENTS_TTL, () => loadPublicEvent(slug)), null);
+});
+
+async function loadPublicEvent(slug: string): Promise<PublicEventRow | null> {
   await connectToDb();
   const event = await Event.findOne({ slug, status: { $ne: "DRAFT" } }).select(PUBLIC_FIELDS).lean<EventDoc>();
   return event ? toPublic(event) : null;

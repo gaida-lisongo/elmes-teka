@@ -12,6 +12,7 @@ import { KINSHASA_COMMUNES, SELLER_RANGES, STORE_RANGES, formatEventDate, format
 import { PUBLIC_EVENTS_CACHE_PREFIX } from "@/lib/events/data";
 import { generateInviteCode, invitationPath, normalizeInviteCode } from "@/lib/events/invitation";
 import { sendMetaEvent } from "@/lib/meta/capi";
+import { isTrackedInviteStage, scheduleInviteStage } from "@/lib/events/conversion";
 import Event, { EVENT_PACKS, EVENT_STATUSES, type EventPack, type EventStatus } from "@/lib/models/Event";
 import EventRequest, { REQUEST_STATUSES, type RequestStatus } from "@/lib/models/EventRequest";
 import PlatformPromo from "@/lib/models/PlatformPromo";
@@ -225,8 +226,9 @@ export async function setRequestStatus(id: string, status: RequestStatus): Promi
   const set: Record<string, unknown> = { status };
   if (status === "CONFIRMED") set.confirmedAt = new Date();
   if (status === "ATTENDED") set.checkedInAt = new Date();
-  const updated = await EventRequest.updateOne({ _id: id }, { $set: set });
-  if (!updated.matchedCount) return { success: false, message: "Demande introuvable." };
+  const previous = await EventRequest.findOneAndUpdate({ _id: id }, { $set: set }).select("status").lean();
+  if (!previous) return { success: false, message: "Demande introuvable." };
+  if (previous.status !== status && isTrackedInviteStage(status)) scheduleInviteStage({ requestId: id, stage: status });
   revalidatePath("/platform/evenements");
   return { success: true, message: "Statut mis a jour.", data: null };
 }
@@ -330,6 +332,7 @@ export async function checkInInvitation(rawCode: string): Promise<ActionResult<{
     .select("fullName checkedInAt")
     .lean();
   if (!request) return { success: false, message: "Invitation introuvable ou deja traitee." };
+  if (!request.checkedInAt) scheduleInviteStage({ requestId: String(request._id), stage: "ATTENDED" });
   revalidatePath(invitationPath(code));
   revalidatePath("/platform/evenements");
   return {
@@ -346,10 +349,13 @@ export async function confirmInvitation(rawCode: string): Promise<ActionResult<n
   const code = normalizeInviteCode(rawCode);
   if (!code) return { success: false, message: "Invitation introuvable." };
   await connectToDb();
-  const updated = await EventRequest.updateOne({ inviteCode: code, status: "INVITED" }, { $set: { status: "CONFIRMED", confirmedAt: new Date() } });
-  if (!updated.matchedCount && !(await EventRequest.exists({ inviteCode: code, status: { $in: ["CONFIRMED", "ATTENDED", "CUSTOMER"] } }))) {
+  const confirmed = await EventRequest.findOneAndUpdate({ inviteCode: code, status: "INVITED" }, { $set: { status: "CONFIRMED", confirmedAt: new Date() } })
+    .select("_id")
+    .lean();
+  if (!confirmed && !(await EventRequest.exists({ inviteCode: code, status: { $in: ["CONFIRMED", "ATTENDED", "CUSTOMER"] } }))) {
     return { success: false, message: "Invitation introuvable." };
   }
+  if (confirmed) scheduleInviteStage({ requestId: String(confirmed._id), stage: "CONFIRMED", byInvitee: true });
   revalidatePath(invitationPath(code));
   revalidatePath("/platform/evenements");
   return { success: true, message: "Merci, votre presence est confirmee.", data: null };

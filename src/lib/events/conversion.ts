@@ -1,3 +1,4 @@
+import type { RequestStatus } from "@/lib/events/enums";
 import { after } from "next/server";
 import EventRequest from "@/lib/models/EventRequest";
 import { Tenant, User, type ITenantMarketing } from "@/lib/models/User";
@@ -114,10 +115,10 @@ export function schedulePackPurchase(input: { anneeId: string; tenantId: string;
       const phone = metaPhone(identity.telephone);
 
       if (phone.length === 12) {
-        await EventRequest.updateMany(
-          { phone, status: { $in: ["INVITED", "CONFIRMED", "ATTENDED"] } },
-          { $set: { status: "CUSTOMER" } },
-        );
+        const filter = { phone, status: { $in: ["INVITED", "CONFIRMED", "ATTENDED"] as RequestStatus[] } };
+        const converted = await EventRequest.find(filter).select("_id").lean();
+        await EventRequest.updateMany(filter, { $set: { status: "CUSTOMER" } });
+        await Promise.all(converted.map((r) => sendInviteStage({ requestId: String(r._id), stage: "CUSTOMER" })));
       }
 
       const user = metaUser(input.tenantId, identity);
@@ -140,4 +141,66 @@ export function schedulePackPurchase(input: { anneeId: string; tenantId: string;
       console.warn("[EVENTS] suivi d'achat impossible", error instanceof Error ? error.message : error);
     }
   });
+}
+
+/*
+ * Tunnel des invités TEKA-Talk : chaque étape franchie remonte à Meta, pour mesurer (et plus tard optimiser)
+ * les campagnes sur la qualité des invités et pas seulement sur le nombre de demandes.
+ * Un eventId fixe par demande et par étape : Meta ignore les doublons si l'étape est réenregistrée.
+ */
+const INVITE_STAGE_EVENTS = {
+  QUALIFIED: "InviteQualified",
+  CONFIRMED: "Schedule",
+  ATTENDED: "EventAttended",
+  CUSTOMER: "BecameCustomer",
+} as const;
+
+export type InviteStage = keyof typeof INVITE_STAGE_EVENTS;
+
+export function isTrackedInviteStage(status: string): status is InviteStage {
+  return status in INVITE_STAGE_EVENTS;
+}
+
+type InviteStageInput = { requestId: string; stage: InviteStage; byInvitee?: boolean };
+
+/** À appeler uniquement après l'écriture du nouveau statut en base (envoi après la réponse). */
+export function scheduleInviteStage(input: InviteStageInput) {
+  after(() => sendInviteStage(input));
+}
+
+async function sendInviteStage(input: InviteStageInput) {
+    try {
+      const request = await EventRequest.findById(input.requestId)
+        .select("fullName phone commune tracking eventId")
+        .populate<{ eventId: { title?: string; slug?: string } | null }>("eventId", "title slug")
+        .lean();
+      if (!request) return;
+      const t = request.tracking ?? {};
+      const event = request.eventId;
+      await sendMetaEvent({
+        eventName: INVITE_STAGE_EVENTS[input.stage],
+        eventId: `invite-${input.requestId}-${input.stage.toLowerCase()}`,
+        // L'invité qui confirme agit depuis son navigateur ; les autres étapes sont saisies par l'équipe.
+        actionSource: input.byInvitee ? "website" : "system_generated",
+        eventSourceUrl: event?.slug ? await sourceUrl(`/evenements/${event.slug}`) : undefined,
+        user: {
+          phone: request.phone,
+          firstName: request.fullName?.split(/\s+/)[0],
+          city: request.commune,
+          ip: t.ip,
+          userAgent: t.userAgent,
+          fbp: t.fbp,
+          fbc: t.fbc,
+        },
+        customData: {
+          content_name: event?.title,
+          content_category: "TEKA-Talk",
+          status: input.stage,
+          utm_campaign: t.utmCampaign,
+          utm_content: t.utmContent,
+        },
+      });
+    } catch (error) {
+      console.warn("[META] étape invité non envoyée", input.stage, error instanceof Error ? error.message : error);
+    }
 }

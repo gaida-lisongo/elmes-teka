@@ -22,7 +22,17 @@ type MetaUserData = {
 };
 
 export type MetaEventInput = {
-  eventName: "Lead" | "Purchase" | "CompleteRegistration" | "Schedule" | "InitiateCheckout" | "ViewContent";
+  /** Événements standards Meta, ou événements personnalisés du tunnel d'invitation (InviteQualified, EventAttended, BecameCustomer). */
+  eventName:
+    | "Lead"
+    | "Purchase"
+    | "CompleteRegistration"
+    | "Schedule"
+    | "InitiateCheckout"
+    | "ViewContent"
+    | "InviteQualified"
+    | "EventAttended"
+    | "BecameCustomer";
   eventId: string;
   eventSourceUrl?: string;
   actionSource?: "website" | "system_generated";

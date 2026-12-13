@@ -1,0 +1,230 @@
+[
+{
+"html": "car-paix-1.html",
+"out": "../s1-01-paix-carrousel-1.jpg",
+"w": 1080,
+"h": 1080
+},
+{
+"html": "gif-paix-1.html",
+"out": "frames/gif-paix-1.png",
+"w": 1080,
+"h": 1350
+},
+{
+"html": "vid-paix-1.html",
+"out": "frames/vid-paix-1.png",
+"w": 1080,
+"h": 1920,
+"transparent": true
+},
+{
+"html": "car-paix-2.html",
+"out": "../s1-01-paix-carrousel-2.jpg",
+"w": 1080,
+"h": 1080
+},
+{
+"html": "gif-paix-2.html",
+"out": "frames/gif-paix-2.png",
+"w": 1080,
+"h": 1350
+},
+{
+"html": "vid-paix-2.html",
+"out": "frames/vid-paix-2.png",
+"w": 1080,
+"h": 1920,
+"transparent": true
+},
+{
+"html": "car-paix-3.html",
+"out": "../s1-01-paix-carrousel-3.jpg",
+"w": 1080,
+"h": 1080
+},
+{
+"html": "gif-paix-3.html",
+"out": "frames/gif-paix-3.png",
+"w": 1080,
+"h": 1350
+},
+{
+"html": "vid-paix-3.html",
+"out": "frames/vid-paix-3.png",
+"w": 1080,
+"h": 1920,
+"transparent": true
+},
+{
+"html": "car-paix-4.html",
+"out": "../s1-01-paix-carrousel-4.jpg",
+"w": 1080,
+"h": 1080
+},
+{
+"html": "gif-paix-4.html",
+"out": "frames/gif-paix-4.png",
+"w": 1080,
+"h": 1350
+},
+{
+"html": "vid-paix-4.html",
+"out": "frames/vid-paix-4.png",
+"w": 1080,
+"h": 1920,
+"transparent": true
+},
+{
+"html": "car-liberte-1.html",
+"out": "../s1-01-liberte-carrousel-1.jpg",
+"w": 1080,
+"h": 1080
+},
+{
+"html": "gif-liberte-1.html",
+"out": "frames/gif-liberte-1.png",
+"w": 1080,
+"h": 1350
+},
+{
+"html": "vid-liberte-1.html",
+"out": "frames/vid-liberte-1.png",
+"w": 1080,
+"h": 1920,
+"transparent": true
+},
+{
+"html": "car-liberte-2.html",
+"out": "../s1-01-liberte-carrousel-2.jpg",
+"w": 1080,
+"h": 1080
+},
+{
+"html": "gif-liberte-2.html",
+"out": "frames/gif-liberte-2.png",
+"w": 1080,
+"h": 1350
+},
+{
+"html": "vid-liberte-2.html",
+"out": "frames/vid-liberte-2.png",
+"w": 1080,
+"h": 1920,
+"transparent": true
+},
+{
+"html": "car-liberte-3.html",
+"out": "../s1-01-liberte-carrousel-3.jpg",
+"w": 1080,
+"h": 1080
+},
+{
+"html": "gif-liberte-3.html",
+"out": "frames/gif-liberte-3.png",
+"w": 1080,
+"h": 1350
+},
+{
+"html": "vid-liberte-3.html",
+"out": "frames/vid-liberte-3.png",
+"w": 1080,
+"h": 1920,
+"transparent": true
+},
+{
+"html": "car-liberte-4.html",
+"out": "../s1-01-liberte-carrousel-4.jpg",
+"w": 1080,
+"h": 1080
+},
+{
+"html": "gif-liberte-4.html",
+"out": "frames/gif-liberte-4.png",
+"w": 1080,
+"h": 1350
+},
+{
+"html": "vid-liberte-4.html",
+"out": "frames/vid-liberte-4.png",
+"w": 1080,
+"h": 1920,
+"transparent": true
+},
+{
+"html": "car-perte-1.html",
+"out": "../s1-01-perte-carrousel-1.jpg",
+"w": 1080,
+"h": 1080
+},
+{
+"html": "gif-perte-1.html",
+"out": "frames/gif-perte-1.png",
+"w": 1080,
+"h": 1350
+},
+{
+"html": "vid-perte-1.html",
+"out": "frames/vid-perte-1.png",
+"w": 1080,
+"h": 1920,
+"transparent": true
+},
+{
+"html": "car-perte-2.html",
+"out": "../s1-01-perte-carrousel-2.jpg",
+"w": 1080,
+"h": 1080
+},
+{
+"html": "gif-perte-2.html",
+"out": "frames/gif-perte-2.png",
+"w": 1080,
+"h": 1350
+},
+{
+"html": "vid-perte-2.html",
+"out": "frames/vid-perte-2.png",
+"w": 1080,
+"h": 1920,
+"transparent": true
+},
+{
+"html": "car-perte-3.html",
+"out": "../s1-01-perte-carrousel-3.jpg",
+"w": 1080,
+"h": 1080
+},
+{
+"html": "gif-perte-3.html",
+"out": "frames/gif-perte-3.png",
+"w": 1080,
+"h": 1350
+},
+{
+"html": "vid-perte-3.html",
+"out": "frames/vid-perte-3.png",
+"w": 1080,
+"h": 1920,
+"transparent": true
+},
+{
+"html": "car-perte-4.html",
+"out": "../s1-01-perte-carrousel-4.jpg",
+"w": 1080,
+"h": 1080
+},
+{
+"html": "gif-perte-4.html",
+"out": "frames/gif-perte-4.png",
+"w": 1080,
+"h": 1350
+},
+{
+"html": "vid-perte-4.html",
+"out": "frames/vid-perte-4.png",
+"w": 1080,
+"h": 1920,
+"transparent": true
+}
+]

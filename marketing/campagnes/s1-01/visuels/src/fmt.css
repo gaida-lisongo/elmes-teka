@@ -1,0 +1,8 @@
+.f11{width:1080px;height:1080px}
+.f11 .top{top:150px}.f11 h1{font-size:76px}
+.f11 .shade{background:linear-gradient(180deg,rgba(16,43,80,.93) 0%,rgba(16,43,80,.6) 38%,rgba(16,43,80,0) 62%,rgba(16,43,80,.55) 88%,rgba(16,43,80,.9) 100%)}
+.f11 .bottom{bottom:60px}
+.step{position:absolute;right:64px;top:64px;font-size:26px;font-weight:700;color:#fff;background:rgba(57,136,255,.9);border-radius:999px;padding:8px 20px}
+.f916.ov,.f916.ov .shade{background:transparent}
+.f916.ov .shade{background:linear-gradient(180deg,rgba(16,43,80,.92) 0%,rgba(16,43,80,.55) 30%,rgba(16,43,80,0) 45%,rgba(16,43,80,0) 62%,rgba(16,43,80,.85) 82%,rgba(16,43,80,.95) 100%)}
+.sub{margin:0;font-size:38px;font-weight:600;color:#DCE6F5;line-height:1.3}

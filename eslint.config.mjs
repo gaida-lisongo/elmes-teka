@@ -17,6 +17,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Skills tiers installés via `npx skills` (scripts non maintenus par le projet)
+    ".claude/**",
   ]),
 ]);
 

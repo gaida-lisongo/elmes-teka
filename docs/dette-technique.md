@@ -9,7 +9,7 @@ Priorités : **P0** à traiter avant le prochain déploiement, **P1** dans les s
 
 | # | Sujet | Priorité | Zone |
 |---|---|---|---|
-| 1 | Next.js 16.4.3 signalé vulnérable au build | P0 | Dépendances |
+| 1 | ~~Next.js 16.4.3 signalé vulnérable au build~~ (corrigé) | — | Dépendances |
 | 2 | Variables Meta / WhatsApp absentes sur Vercel | P0 | Configuration |
 | 3 | `pnpm test` cassé sous Node 22 | P1 | Outillage |
 | 4 | Version de Node non fixée dans le dépôt | P1 | Outillage |
@@ -23,7 +23,7 @@ Priorités : **P0** à traiter avant le prochain déploiement, **P1** dans les s
 
 ## Détail
 
-### 1. Next.js 16.4.3 signalé vulnérable — P0
+### 1. Next.js 16.4.3 signalé vulnérable — CORRIGÉ (Next.js 16.5.1)
 
 - **Constat** : `pnpm build` affiche un avertissement `SecurityFatalError` : la version installée de Next.js a une faille connue. Le build réussit quand on le relance, mais la faille reste.
 - **Correction** : mettre Next.js à jour avec la commande que Next propose (`next upgrade`), relancer `pnpm build`, vérifier les pages principales et le paiement FlexPay.
@@ -133,4 +133,4 @@ Ce sont des fonctions pures ou faciles à simuler : bons candidats pour `node --
 
 | Date | Sujet | Commit |
 |---|---|---|
-| — | — | — |
+| 13/12/2026 | Next.js 16.4.3 → 16.5.1 (faille de sécurité publiée) | commit « fix(deps): Next.js 16.4.3 → 16.5.1 » |

@@ -30,7 +30,7 @@ Variante 9:16 : même scène, cadrage vertical sur le patron.
 **Texte sur l'image** :
 
 - Haut : **« Sortez. Votre boutique vous suit. »**
-- Bas : `TEKA-Talk · Entrée gratuite · Dim. 20 déc. · 16:30 · Barumbu` (date à confirmer)
+- Bas : `TEKA-Talk · Entrée gratuite · Sam. 19 déc. · 16:30 · Barumbu`
 
 ## Textes de la publicité
 
@@ -44,7 +44,7 @@ Et s'il voyait chaque vente sur son téléphone, au moment où elle est faite ? 
 TEKA-Talk « Quand le patron sort, la caisse maigrit » : un atelier pratique pour les commerçants qui travaillent avec au moins un vendeur.
 
 Entrée gratuite, sur invitation, 50 places.
-Dimanche 20 décembre, 16:30, Barumbu.
+Samedi 19 décembre, 16:30, Barumbu.
 ```
 
 **Titre** : `Sortez, votre boutique vous suit`

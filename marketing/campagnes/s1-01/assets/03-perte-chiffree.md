@@ -32,7 +32,7 @@ Variante 9:16 : même scène vue un peu plus haut, pour laisser de la place au c
 - Haut, en grand : **« 5 000 FC par jour »**
 - Dessous : **« = 1 560 000 FC par an »**
 - Petit : `(6 jours sur 7, 52 semaines)`
-- Bas : `TEKA-Talk · Entrée gratuite · Dim. 20 déc. · 16:30 · Barumbu` (date à confirmer)
+- Bas : `TEKA-Talk · Entrée gratuite · Sam. 19 déc. · 16:30 · Barumbu`
 
 ## Textes de la publicité
 
@@ -45,7 +45,7 @@ TEKA-Talk « Quand le patron sort, la caisse maigrit » : un atelier pratique o�
 
 Pour les commerçants qui travaillent avec au moins un vendeur.
 Entrée gratuite, sur invitation, 50 places.
-Dimanche 20 décembre, 16:30, Barumbu.
+Samedi 19 décembre, 16:30, Barumbu.
 ```
 
 **Titre** : `5 000 FC par jour, combien par an ?`

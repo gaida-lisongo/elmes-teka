@@ -78,16 +78,18 @@ Venez avec votre téléphone chargé et votre compte Mobile Money
 
 | Champ | Valeur |
 |---|---|
-| Date | samedi 16 janvier 2027 |
-| Heure | 10:00 |
-| Durée | 120 minutes |
-| Commune | Limete (public cible : Limete, Masina) |
+| Date | **samedi 19 décembre 2026** (publié) |
+| Heure | 16:30 (accueil), début 17:00 |
+| Durée | 90 minutes affichées ; programme publié de 16:30 à 18:30 |
+| Commune | **Barumbu** (public cible : Barumbu, Kinshasa, Lingwala, Gombe, Kasa-Vubu, Grand Marché) |
 | Lieu et adresse | à remplir une fois la salle réservée (acompte remboursable jusqu'à J-7) |
-| Places | 30 |
+| Places | 50 |
 | Code promo | `S1-01` |
 | Couverture | `marketing/evenements/s1/couverture-s1-quand-le-patron-sort.jpg` |
 
-**Calendrier** : réserver la salle le 2 janvier (J-14), lancer la publicité le 6 janvier (J-10) sur Limete, Masina et Matete, décider le 9 janvier (J-7) : moins d'environ 40 demandes confirmées → reporter.
+**Calendrier** : publicité du 14 au 18 décembre, 3 $ par jour, sur 4 km autour de la salle ; décision le 17 décembre. Détail : [`marketing/campagnes/s1-01/campagne.md`](../../campagnes/s1-01/campagne.md).
+
+_Les horaires du programme ci-dessus (début 10:00) ont été publiés décalés : accueil 16:30, début 17:00._
 
 ## Démonstration à préparer
 

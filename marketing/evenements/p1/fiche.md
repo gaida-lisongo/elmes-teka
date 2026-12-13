@@ -74,16 +74,16 @@ Venez avec votre téléphone chargé et votre compte Mobile Money
 
 | Champ | Valeur |
 |---|---|
-| Date | samedi 13 février 2027 (seulement si la correction des crédits IA est faite et testée) |
-| Heure | 10:00 |
-| Durée | 120 minutes |
-| Commune | Gombe |
+| Date | **jeudi 31 décembre 2026** (publié ; la correction des crédits IA doit être faite et testée avant) |
+| Heure | 16:30 (accueil), début 17:00 |
+| Durée | 90 minutes affichées ; programme publié de 16:30 à 18:30 |
+| Commune | **Bandalungwa** (publié) |
 | Lieu et adresse | à remplir une fois la salle réservée (acompte remboursable jusqu'à J-7) |
-| Places | 30 |
+| Places | 50 |
 | Code promo | `P1-01` |
 | Couverture | `marketing/evenements/p1/couverture-p1-le-conseiller-qui-ne-dort-jamais.jpg` |
 
-**Calendrier** : réserver la salle le 30 janvier (J-14), lancer la publicité le 3 février (J-10) sur Gombe, Lingwala, Barumbu et Kinshasa, décider le 6 février (J-7) : moins d'environ 40 demandes confirmées → reporter.
+**Calendrier** : campagne à préparer sur le modèle de S1-01, après correction des crédits IA Premium (dette technique n° 12).
 
 ## Démonstration à préparer
 

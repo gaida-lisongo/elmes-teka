@@ -2,21 +2,21 @@
 
 Fiche de réglage du Gestionnaire de publicités et de suivi. Assets : [`assets/`](assets/). Fiche de la conférence : [`../../evenements/s1/fiche.md`](../../evenements/s1/fiche.md).
 
-> **À vérifier avant de lancer** : la page publique affiche **dimanche 20 décembre 2026, 16:30**. Les conférences sont prévues le samedi : si c'est le samedi 19, corriger la date dans `/platform/evenements` avant de produire les visuels, qui portent la date. (Même remarque pour B1, affiché vendredi 18 décembre.)
+> Dates confirmées le 13/12/2026 sur les pages publiques : S1 samedi 19 décembre, B1 samedi 26 décembre, P1 jeudi 31 décembre, toutes à 16:30.
 
 ## 1. L'essentiel
 
 | | |
 |---|---|
 | Conférence | S1-01, pack Starter, entrée gratuite, 50 places |
-| Date et lieu | dimanche 20 décembre 2026 (à confirmer), 16:30, Barumbu, adresse envoyée aux invités |
+| Date et lieu | samedi 19 décembre 2026, 16:30, Barumbu, adresse envoyée aux invités |
 | Page d'atterrissage | https://elmes-teka.vercel.app/evenements/quand-le-patron-sort-la-caisse-maigrit |
 | Objectif | Demandes d'invitation qualifiées, confirmées sur WhatsApp |
 | Budget | 3 $ par jour : 3 ensembles de publicités à 1 $ par jour, un par angle |
-| Diffusion | dès validation par Meta (lancer le 14 décembre au plus tard) jusqu'à la veille, 23:59 |
-| Total prévu | environ 18 $ (6 jours) |
+| Diffusion | dès validation par Meta (soumettre le 14 décembre au plus tard) jusqu'au vendredi 18 décembre, 23:59 |
+| Total prévu | environ 15 $ (5 jours) |
 
-**Cible de résultat** : 50 places et 40 à 60 % d'absents (hypothèse de la stratégie), soit **80 à 100 demandes** pour remplir la salle. La pub seule n'y suffira probablement pas en 6 jours : la compléter par l'invitation WhatsApp, les dépliants au Grand Marché et les prescripteurs (grossistes, distributeurs de boissons).
+**Cible de résultat** : 50 places et 40 à 60 % d'absents (hypothèse de la stratégie), soit **80 à 100 demandes** pour remplir la salle. La pub seule n'y suffira probablement pas en 5 jours : la compléter par l'invitation WhatsApp, les dépliants au Grand Marché et les prescripteurs (grossistes, distributeurs de boissons).
 
 ## 2. Ce qu'on teste
 
@@ -50,7 +50,7 @@ Hypothèse à vérifier : à Kinshasa, le vendeur est souvent un membre de la fa
 | Emplacement de la conversion | **Site web** |
 | Objectif de performance | Maximiser le nombre de conversions |
 | Pixel et événement | Pixel ELMES-TEKA (`1477342277800064`), événement **Prospect (Lead)** |
-| Budget | **1 $ par jour**, de la validation jusqu'à la veille 23:59 |
+| Budget | **1 $ par jour**, de la validation jusqu'au 18 décembre, 23:59 |
 | Lieu | Épingle sur la salle à Barumbu, **rayon de 4 km** (Barumbu, Kinshasa, Lingwala, Gombe, Kasa-Vubu, Grand Marché) |
 | Type de lieu | « Personnes qui vivent ou se sont récemment trouvées dans ce lieu » : les commerçants du Grand Marché n'habitent pas forcément Barumbu |
 | Âge | 25 à 60 ans |
@@ -104,9 +104,9 @@ Chaque demande enregistre ces paramètres : dans `/platform/evenements`, la colo
 | J+0 (validation) | Lancement des 3 ensembles à 1 $ par jour. **Ne rien modifier pendant 48 h** : chaque modification relance l'apprentissage |
 | J+2 (16 déc. au soir) | Premier bilan. Un angle qui a dépensé au moins 2 $ sans aucune demande, ou dont le coût par demande qualifiée est plus du double du meilleur, est **mis en pause**. Son 1 $ passe sur le meilleur angle |
 | 17 déc. | Point de décision : moins d'environ 25 demandes qualifiées → renforcer WhatsApp, dépliants et prescripteurs ; envisager de réduire la salle |
-| Veille, 18:00 | Rappel WhatsApp à tous les inscrits : adresse exacte, repère, message vocal en lingala |
-| Jour J, matin | Second rappel. Arrêt de la pub |
-| J+1 à J+3 | Relance des participants qui n'ont pas payé. Bilan : coût par demande, par présent, par pack vendu, par angle |
+| 18 déc., 18:00 | Rappel WhatsApp à tous les inscrits : adresse exacte, repère, message vocal en lingala |
+| 19 déc., matin | Second rappel (la pub s'est arrêtée la veille à 23:59). Conférence à 16:30 |
+| 20 au 22 déc. | Relance des participants qui n'ont pas payé. Bilan : coût par demande, par présent, par pack vendu, par angle |
 
 Le bilan sert à B1 et P1 : l'angle gagnant est réutilisé, adapté au thème de la conférence.
 

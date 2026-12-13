@@ -83,6 +83,37 @@ Stratégie d'acquisition par conférences TEKA-Talk et publicités Meta (documen
 
 ---
 
+## Session du 13 décembre 2026 (suite) — prérequis S1, page d'atterrissage, campagne S1-01
+
+### Ce qui a été fait (tout est sur `main`)
+- Prérequis S1 corrigés : annulation de vente validée par le patron ; `/onboarding` demande le numéro Mobile Money et affiche le prix réel ; quota de code promo réservé atomiquement ; libellés des packs alignés sur le produit.
+- Pages événements : bouton « Demander mon invitation » dans la bannière, barre d'invitation fixe sur téléphone, bloc promo masqué sur les pages de conférence, animations (liste et détail), menu du haut compact sur téléphone.
+- Onboarding : menu des étapes adapté au téléphone.
+- Campagne Meta S1-01 : `marketing/campagnes/s1-01/campagne.md` + 3 fiches d'assets (paix avec le vendeur, liberté du patron, perte chiffrée).
+
+### Dates publiées
+| Conférence | Date | Commune |
+|---|---|---|
+| S1 — Quand le patron sort, la caisse maigrit | samedi 19 décembre 2026, 16:30 | Barumbu |
+| B1 — Trois boutiques, zéro taxi | samedi 26 décembre 2026, 16:30 | Lingwala |
+| P1 — Le conseiller qui ne dort jamais | jeudi 31 décembre 2026, 16:30 | Bandalungwa |
+
+### Prochaines étapes
+- [ ] Générer les 3 visuels S1-01 (4:5 et 9:16) avec Nano Banana, à partir des prompts des fiches d'assets ; poser le texte avec les gabarits `marketing/sources/gabarits/`
+- [ ] Faire valider les accroches en lingala par un locuteur natif
+- [ ] Créer la campagne dans le Gestionnaire de publicités (réglages dans `campagne.md`) et la soumettre le 14 décembre au plus tard
+- [ ] 16 décembre au soir : premier bilan par angle ; 17 décembre : décision
+- [ ] Préparer la campagne B1 avec l'angle gagnant de S1 (lancement vers le 19 décembre)
+- [ ] Corriger les crédits IA du Premium avant P1 (dette technique n° 12)
+
+### Accès réseau de l'environnement « elmes-teka »
+`d8j0ntlcm91z4.cloudfront.net` (images Higgsfield) et `elmes-teka.vercel.app` (vérification des pages en ligne). `connect.facebook.net` n'est pas autorisé : le pixel ne se charge pas dans les captures, c'est normal.
+
+### Branch
+`claude/wizardly-cori-4ttvqq`
+
+---
+
 ## Template pour nouvelle session
 
 ```

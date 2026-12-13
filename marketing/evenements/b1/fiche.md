@@ -72,16 +72,16 @@ Venez avec votre téléphone chargé et votre compte Mobile Money
 
 | Champ | Valeur |
 |---|---|
-| Date | samedi 30 janvier 2027 |
-| Heure | 10:00 |
-| Durée | 120 minutes |
-| Commune | Gombe (public cible : Limete, Gombe, Kintambo) |
+| Date | **samedi 26 décembre 2026** (publié) |
+| Heure | 16:30 (accueil), début 17:00 |
+| Durée | 90 minutes affichées ; programme publié de 16:30 à 18:30 |
+| Commune | **Lingwala** (publié) |
 | Lieu et adresse | à remplir une fois la salle réservée (acompte remboursable jusqu'à J-7) |
-| Places | 30 |
+| Places | 50 |
 | Code promo | `B1-01` |
 | Couverture | `marketing/evenements/b1/couverture-b1-trois-boutiques-zero-taxi.jpg` |
 
-**Calendrier** : réserver la salle le 16 janvier (J-14), lancer la publicité le 20 janvier (J-10) sur Gombe, Limete, Kintambo et Lingwala, décider le 23 janvier (J-7) : moins d'environ 40 demandes confirmées → reporter.
+**Calendrier** : campagne à préparer sur le modèle de S1-01 (`marketing/campagnes/s1-01/`), avec l'angle gagnant de S1, lancement vers le 19 décembre.
 
 ## Démonstration à préparer
 

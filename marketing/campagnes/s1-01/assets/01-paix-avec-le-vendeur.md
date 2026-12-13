@@ -28,7 +28,7 @@ Variante 9:16 : même prompt, cadrage vertical, laisser le tiers supérieur et l
 **Texte sur l'image** (gabarit `marketing/sources/gabarits/`, polices et couleurs de la charte) :
 
 - Haut : **« Pas besoin d'accuser. Il suffit d'une trace. »**
-- Bas : `TEKA-Talk · Entrée gratuite · Dim. 20 déc. · 16:30 · Barumbu` (date à confirmer)
+- Bas : `TEKA-Talk · Entrée gratuite · Sam. 19 déc. · 16:30 · Barumbu`
 
 ## Textes de la publicité
 
@@ -42,7 +42,7 @@ Le problème n'est pas l'honnêteté. C'est l'absence de trace.
 TEKA-Talk « Quand le patron sort, la caisse maigrit » : un atelier pratique pour les commerçants qui travaillent avec au moins un vendeur. Vous verrez comment chaque vente arrive sur votre téléphone au moment où elle est faite.
 
 Entrée gratuite, sur invitation, 50 places.
-Dimanche 20 décembre, 16:30, Barumbu.
+Samedi 19 décembre, 16:30, Barumbu.
 ```
 
 **Titre** : `Pas besoin d'accuser votre vendeur`

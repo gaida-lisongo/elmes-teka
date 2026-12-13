@@ -22,6 +22,9 @@
 | paix GIF | 1055651044235407 |
 | liberte GIF | 2491555134982674 |
 | perte GIF | 1696217412284410 |
+| paix vidéo 9:16 avec voix + musique | 1708899537268244 |
+| liberte vidéo 9:16 avec voix + musique | 1165907486288047 |
+| perte vidéo 9:16 avec voix + musique | 1738343651332444 |
 
 ## Créatives (texte FR kinois + lingala en alternance)
 | Angle | Statique | Carrousel | GIF | Vidéo |
@@ -30,7 +33,11 @@
 | B · Liberté | 1161876693249129 | 964059379977700 | 2751407371980904 | 1475212697526226 |
 | C · Perte | 1823235988952100 | 1882378556444707 | 1467167888863911 | 30063384843279663 |
 
-## Campagne et ensembles (en pause)
+Vidéos avec voix off + musique (13 déc.), en place dans les publicités vidéo :
+A · Paix 1957027885652691, B · Liberté 29211957608474724, C · Perte 1175627458712243.
+Les créatives vidéo muettes ci-dessus ne sont plus utilisées.
+
+## Campagne et ensembles (actifs)
 | Objet | ID |
 |---|---|
 | Campagne S1-01 · Prospects · Barumbu (OUTCOME_LEADS) | 52552047465790 |
@@ -40,4 +47,11 @@
 
 Ciblage : Kinshasa (ville, rayon 30 km, vivent ou récemment), 25-65 avec suggestion 25-60, Advantage+ audience
 avec suggestions Petites entreprises / Entrepreneuriat / Retail ; Facebook + Instagram (fil, stories, reels).
-1 $/jour par ensemble, du 14 déc. 00:00 au 18 déc. 23:59 (heure de Kinshasa). Optimisation : Lead (pixel 1477342277800064).
+2 $/jour par ensemble, à partir du 14 déc. 00:00 (heure de Kinshasa), sans date de fin. Optimisation : Lead (pixel 1477342277800064).
+
+## Publicités (actives)
+| Angle | Statique | Carrousel | GIF | Vidéo |
+|---|---|---|---|---|
+| A · Paix | 52552061685190 | 52552061696590 | 52552061699790 | 52552061717390 |
+| B · Liberté | 52552061727390 | 52552061736590 | 52552061760790 | 52552061771390 |
+| C · Perte | 52552061778590 | 52552061793790 | 52552061802790 | 52552061813990 |

@@ -136,5 +136,6 @@ Ce sont des fonctions pures ou faciles à simuler : bons candidats pour `node --
 
 | Date | Sujet | Commit |
 |---|---|---|
+| 13/12/2026 | Annulation de vente : demande du vendeur validée par le patron (prérequis S1) | commit « fix(ventes): annulation validée par le patron » |
 | 13/12/2026 | Variables Meta / WhatsApp sur Vercel, API Conversions testée (Graph API v27.0) | `daaa14b` |
 | 13/12/2026 | Next.js 16.4.3 → 16.5.1 (faille de sécurité publiée) | commit « fix(deps): Next.js 16.4.3 → 16.5.1 » |

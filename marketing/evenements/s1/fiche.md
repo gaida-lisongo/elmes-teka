@@ -2,7 +2,7 @@
 
 Fiche à recopier dans `/platform/evenements` → « Nouvel evenement ». Source : stratégie d'acquisition, catalogue TEKA-Talk.
 
-> **Bloquant avant la première édition** (stratégie) : un vendeur peut encore annuler une vente sans validation du patron (`cancelSale`, `src/actions/workspace.actions.ts`). C'est le sujet même de S1 : corriger avant d'ouvrir l'événement.
+> **Prérequis corrigé (13/12/2026)** : le vendeur ne peut plus annuler seul une vente ; il envoie une demande motivée que le patron valide ou refuse dans ses notifications. À montrer pendant la démonstration.
 
 **Avant de créer l'événement** : créer le code promo `S1-01` dans `/platform/promos` (20 % sur le premier exercice, 10 utilisations, valable jusqu'à 72 h après la conférence).
 

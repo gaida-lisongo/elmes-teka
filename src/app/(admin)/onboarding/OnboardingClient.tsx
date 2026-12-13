@@ -59,28 +59,83 @@ const PACK_OPTIONS: { plan: Plan; price: number; highlight?: boolean; features: 
   },
 ];
 
-function ProgressBar({ step }: { step: number }) {
+const STEP_LABELS = ["Bienvenue", "Activité", "Exercice", "Formule", "Paiement", "Confirmation"] as const;
+
+/**
+ * Menu des étapes. Téléphone : étape en cours + barre segmentée.
+ * Écran large : six étapes numérotées ; les étapes déjà faites sont cliquables.
+ */
+function Stepper({ step, onJump, disabled }: { step: number; onJump: (s: number) => void; disabled: boolean }) {
   return (
-    <div className="mb-8">
-      <div className="flex items-center justify-between mb-2">
-        <span className="text-sm font-medium text-brand-500">
-          Étape {step} sur {TOTAL_STEPS}
-        </span>
-        <span className="text-xs text-gray-500">{Math.round((step / TOTAL_STEPS) * 100)}%</span>
+    <nav aria-label="Étapes de la configuration" className="mb-6 sm:mb-8">
+      <div className="sm:hidden">
+        <div className="mb-2 flex items-baseline justify-between gap-3">
+          <p className="text-sm font-semibold text-gray-800 dark:text-white">{STEP_LABELS[step - 1]}</p>
+          <span className="shrink-0 text-xs font-medium text-brand-500">
+            Étape {step} sur {TOTAL_STEPS}
+          </span>
+        </div>
+        <div className="flex gap-1.5" aria-hidden>
+          {STEP_LABELS.map((label, i) => (
+            <span
+              key={label}
+              className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${
+                i < step ? "bg-brand-500" : "bg-gray-200 dark:bg-gray-700"
+              }`}
+            />
+          ))}
+        </div>
       </div>
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
-        <div
-          className="h-full rounded-full bg-brand-500 transition-all duration-500"
-          style={{ width: `${(step / TOTAL_STEPS) * 100}%` }}
-        />
-      </div>
-    </div>
+
+      <ol className="hidden items-start sm:flex">
+        {STEP_LABELS.map((label, i) => {
+          const n = i + 1;
+          const done = n < step;
+          const current = n === step;
+          return (
+            <li key={label} className="relative flex flex-1 flex-col items-center">
+              {i > 0 && (
+                <span
+                  aria-hidden
+                  className={`absolute right-1/2 top-4 h-0.5 w-full -translate-y-1/2 transition-colors duration-300 ${
+                    n <= step ? "bg-brand-500" : "bg-gray-200 dark:bg-gray-700"
+                  }`}
+                />
+              )}
+              <button
+                type="button"
+                onClick={() => onJump(n)}
+                disabled={!done || disabled}
+                aria-current={current ? "step" : undefined}
+                aria-label={`Étape ${n} : ${label}`}
+                className={`relative z-10 flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold transition-all duration-300 ${
+                  done
+                    ? "bg-brand-500 text-white hover:bg-brand-600"
+                    : current
+                    ? "bg-white text-brand-500 ring-2 ring-brand-500 dark:bg-gray-900"
+                    : "bg-gray-100 text-gray-400 dark:bg-gray-800"
+                } disabled:cursor-default`}
+              >
+                {done ? <CheckLineIcon className="h-4 w-4" /> : n}
+              </button>
+              <span
+                className={`mt-2 text-center text-[11px] leading-tight ${
+                  current ? "font-semibold text-gray-800 dark:text-white" : "text-gray-500"
+                }`}
+              >
+                {label}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
   );
 }
 
 function StepWelcome({ onNext }: { onNext: () => void }) {
   return (
-    <div className="flex flex-col items-center py-8 text-center">
+    <div className="flex flex-col items-center py-4 text-center sm:py-8">
       <div className="mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-brand-50 dark:bg-brand-500/10">
         <ShootingStarIcon className="h-8 w-8 text-brand-500" />
       </div>
@@ -93,7 +148,7 @@ function StepWelcome({ onNext }: { onNext: () => void }) {
       </p>
       <button
         onClick={onNext}
-        className="inline-flex items-center gap-2 rounded-xl bg-brand-500 px-6 py-3 font-semibold text-white hover:bg-brand-600 transition-colors"
+        className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-500 px-6 py-3 font-semibold text-white transition-colors hover:bg-brand-600 sm:w-auto"
       >
         Commencer <ArrowRightIcon className="h-4 w-4" />
       </button>
@@ -142,14 +197,14 @@ function StepActivity({
           </button>
         ))}
       </div>
-      <div className="mt-6 flex gap-3">
-        <button onClick={onBack} className="rounded-xl border border-gray-200 px-5 py-2.5 text-sm font-medium text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300">
+      <div className="mt-8 flex flex-col-reverse gap-3 sm:flex-row">
+        <button onClick={onBack} className="min-h-12 rounded-xl border border-gray-200 px-5 py-2.5 text-sm font-medium text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300">
           Retour
         </button>
         <button
           onClick={onNext}
           disabled={!value}
-          className="flex-1 rounded-xl bg-brand-500 py-2.5 text-sm font-semibold text-white hover:bg-brand-600 disabled:opacity-50"
+          className="min-h-12 flex-1 rounded-xl bg-brand-500 py-2.5 text-sm font-semibold text-white hover:bg-brand-600 disabled:opacity-50"
         >
           Continuer
         </button>
@@ -210,14 +265,14 @@ function StepExercise({
         </div>
         {error && <p className="text-xs text-red-500">{error}</p>}
       </div>
-      <div className="mt-6 flex gap-3">
-        <button onClick={onBack} className="rounded-xl border border-gray-200 px-5 py-2.5 text-sm font-medium text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300">
+      <div className="mt-8 flex flex-col-reverse gap-3 sm:flex-row">
+        <button onClick={onBack} className="min-h-12 rounded-xl border border-gray-200 px-5 py-2.5 text-sm font-medium text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300">
           Retour
         </button>
         <button
           onClick={onNext}
           disabled={!valid}
-          className="flex-1 rounded-xl bg-brand-500 py-2.5 text-sm font-semibold text-white hover:bg-brand-600 disabled:opacity-50"
+          className="min-h-12 flex-1 rounded-xl bg-brand-500 py-2.5 text-sm font-semibold text-white hover:bg-brand-600 disabled:opacity-50"
         >
           Continuer
         </button>
@@ -293,14 +348,14 @@ function StepPlan({
           {error}
         </p>
       )}
-      <div className="mt-6 flex gap-3">
-        <button onClick={onBack} disabled={loading} className="rounded-xl border border-gray-200 px-5 py-2.5 text-sm font-medium text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 disabled:opacity-50">
+      <div className="mt-8 flex flex-col-reverse gap-3 sm:flex-row">
+        <button onClick={onBack} disabled={loading} className="min-h-12 rounded-xl border border-gray-200 px-5 py-2.5 text-sm font-medium text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 disabled:opacity-50">
           Retour
         </button>
         <button
           onClick={onNext}
           disabled={loading}
-          className="flex-1 rounded-xl bg-brand-500 py-2.5 text-sm font-semibold text-white hover:bg-brand-600 disabled:opacity-60"
+          className="min-h-12 flex-1 rounded-xl bg-brand-500 py-2.5 text-sm font-semibold text-white hover:bg-brand-600 disabled:opacity-60"
         >
           {loading ? "Calcul du prix..." : "Continuer"}
         </button>
@@ -361,8 +416,8 @@ function StepPayment({
           />
         </div>
       )}
-      <div className="mt-6 flex gap-3">
-        <button onClick={onBack} className="rounded-xl border border-gray-200 px-5 py-2.5 text-sm font-medium text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300">
+      <div className="mt-8 flex flex-col-reverse gap-3 sm:flex-row">
+        <button onClick={onBack} className="min-h-12 rounded-xl border border-gray-200 px-5 py-2.5 text-sm font-medium text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300">
           Retour
         </button>
         <button
@@ -370,7 +425,7 @@ function StepPayment({
             setTouched(true);
             if (!error) onNext();
           }}
-          className="flex-1 rounded-xl bg-brand-500 py-2.5 text-sm font-semibold text-white hover:bg-brand-600"
+          className="min-h-12 flex-1 rounded-xl bg-brand-500 py-2.5 text-sm font-semibold text-white hover:bg-brand-600"
         >
           Continuer
         </button>
@@ -417,14 +472,14 @@ function StepConfirm({
           ? "En confirmant, un message de paiement FlexPay est envoyé sur votre téléphone. L'exercice s'active dès la validation."
           : "En confirmant, votre exercice est activé immédiatement."}
       </p>
-      <div className="mt-6 flex gap-3">
-        <button onClick={onBack} disabled={loading} className="rounded-xl border border-gray-200 px-5 py-2.5 text-sm font-medium text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 disabled:opacity-50">
+      <div className="mt-8 flex flex-col-reverse gap-3 sm:flex-row">
+        <button onClick={onBack} disabled={loading} className="min-h-12 rounded-xl border border-gray-200 px-5 py-2.5 text-sm font-medium text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 disabled:opacity-50">
           Retour
         </button>
         <button
           onClick={onConfirm}
           disabled={loading}
-          className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-brand-500 py-2.5 text-sm font-semibold text-white hover:bg-brand-600 disabled:opacity-60"
+          className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-brand-500 py-2.5 text-sm font-semibold text-white hover:bg-brand-600 disabled:opacity-60"
         >
           {loading ? (
             <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
@@ -518,9 +573,9 @@ export default function OnboardingClient({
   };
 
   return (
-    <div className="flex min-h-[calc(100vh-80px)] items-center justify-center p-4">
-      <div className="w-full max-w-lg rounded-2xl border border-gray-200 bg-white p-8 shadow-sm dark:border-gray-800 dark:bg-gray-900">
-        <ProgressBar step={step} />
+    <div className="flex justify-center sm:min-h-[calc(100vh-140px)] sm:items-center sm:py-6">
+      <div className="w-full max-w-xl rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-gray-900 sm:p-8">
+        <Stepper step={step} onJump={setStep} disabled={isPending || isPricing} />
 
         {step === 1 && hasPendingAnnee && (
           <div className="mb-6">

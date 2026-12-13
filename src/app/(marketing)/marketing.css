@@ -378,3 +378,60 @@
 @media (prefers-reduced-motion: reduce) {
   .et-promo-extrude, .et-promo-extrude:hover { transition: none; transform: none; }
 }
+
+/* ── Événements : animations ─────────────────────────────────────────── */
+/* Entrée au chargement, sans JavaScript : --d règle le décalage. */
+.et-enter {
+  animation: et-fade-up 0.7s cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0s) both;
+}
+
+/* Photo de bannière qui respire lentement. */
+.et-kenburns {
+  animation: et-kenburns 22s ease-in-out infinite alternate;
+  will-change: transform;
+}
+@keyframes et-kenburns {
+  from { transform: scale(1); }
+  to   { transform: scale(1.08) translate(-1.5%, -1%); }
+}
+
+/* Halo qui attire l'œil sur le bouton d'invitation. */
+.et-cta-glow {
+  animation: et-cta-glow 2.8s ease-out 1.2s infinite;
+}
+@keyframes et-cta-glow {
+  0%   { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.55); }
+  70%  { box-shadow: 0 0 0 14px rgba(34, 197, 94, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+}
+
+/* Carte qui se soulève au survol, photo qui zoome. */
+.et-lift {
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.et-lift:hover {
+  transform: translateY(-6px);
+  box-shadow: 0 22px 44px rgba(16, 43, 80, 0.14);
+}
+.et-lift .et-zoom {
+  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.et-lift:hover .et-zoom {
+  transform: scale(1.06);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .et-enter,
+  .et-kenburns,
+  .et-cta-glow {
+    animation: none !important;
+  }
+  .et-lift,
+  .et-lift .et-zoom {
+    transition: none !important;
+  }
+  .et-lift:hover,
+  .et-lift:hover .et-zoom {
+    transform: none !important;
+  }
+}

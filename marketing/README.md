@@ -15,6 +15,7 @@ Liens utiles :
 | `page-facebook/` | `couverture-facebook-1640x624.png`, `photo-profil-1080.png`, `bio-page.txt` | À placer sur la page. La couverture utilise la photo de la commerçante en fond. |
 | `posts/` | `post-1-presentation-page.png`, `post-2-philosophie.png`, `post-3-avantages.png`, `textes-des-posts.txt` | 3 posts 1080×1350 : présentation de la page, philosophie, avantages. Textes de publication dans le `.txt`. |
 | `reels/maman-friperie/` | `reel-elmes-teka-maman-friperie.mp4`, `legende-reel.txt`, `audio/` | Reel 31 s, 1080×1920, voix off FR + musique. 5 bénéfices pour une maman qui tient 3 points de vente de friperie. |
+| `evenements/s1`, `b1`, `p1` | `fiche.md` + couvertures | Fiches prêtes à recopier dans `/platform/evenements` pour les TEKA-Talk S1, B1 et P1, avec leurs couvertures (version recommandée + variante). |
 | `sources/higgsfield/` | Photos brutes Higgsfield | Fonds réutilisables pour de nouveaux visuels. `teka-talk-conference.png` est la version d'origine de `public/images/evenements/hero-teka-talk.webp`. |
 | `sources/gabarits/` | HTML + `shot.js` | Gabarits pour régénérer couverture, posts et calques texte du reel. |
 

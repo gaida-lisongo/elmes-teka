@@ -1,0 +1,303 @@
+{
+ "P01": {
+  "parcours": "Promotion TESTDOC20 : créer, retrouver, modifier, audience, archiver",
+  "statut": "prêt",
+  "shots": [
+   "P01-01-liste.png",
+   "P01-02-formulaire-vide-erreur.png",
+   "P01-03-formulaire-rempli.png",
+   "P01-04-dans-la-liste.png",
+   "P01-05-modification.png",
+   "P01-06-apres-modification.png",
+   "P01-07-audience.png"
+  ],
+  "notes": {
+   "envoi_vide": "Clients acheteurs\n9\n100% du total | Clients acheteurs | 9 | 100% du total | Sans achat\n0\nclients inactifs | Sans achat | 0 | clients inactifs | Tous les champs obligatoires doivent etre renseignes.",
+   "apres_creation_dialogue_ouvert": false,
+   "toast": "Clients acheteurs\n9\n100% du total | Clients acheteurs | 9 | 100% du total | Sans achat\n0\nclients inactifs | Sans achat | 0 | clients inactifs",
+   "carte": "TESTDOC20 / TEST-DOC Promotion / Active / Promotion de test pour la documentation / 20% / Réduction / 2 / Seuil produits / 0 / Crédits actifs / Voir les clients / Modifier",
+   "modif_titre": "Modifier la promotion",
+   "modif_champs": "Modifier la promotion / Le seuil correspond au nombre cumulé de produits achetés par le client. / Désignation / Code / Description / Réduction (%) / Produits achetés minimum / Active / Inactive / Enregistrer",
+   "carte_apres_modif": "TESTDOC20 / TEST-DOC Promotion modifiée / Active / Promotion de test pour la documentation / 25% / Réduction / 2 / Seuil produits / 0 / Crédits actifs / Voir les clients / Modifier",
+   "audience": "Dashboard / GESTION COMMERCIALE / Agents / Articles / Points de ventes / Clients / COMPTABILITÉ / Immobilisations / Stock / Liquidités / 2026 - 2026 / Créances / 2026 - 2026 / Fonds / Dettes / 2026 - 2026 / Journal / Clôture / INTELLIGENCE / Analyses / IA CONSEILLER / Conseiller IA / Claude Agent Tenant / PROMOTION TESTDOC20 / TEST-DOC Promotion modifiée / Promotion de test pour la documentation / Réduction / 20% / Seuil / 2 produits / Audience / 6 / Associés / 0 / Crédits SMS / 0 / SMS confirmés / 0 / Échecs / 0 / Diffusion de la promotion / Home / Diffusion de la promotion / Sélectionnez les clients éligibles puis envoyez un message personnalisé. / Sélectionner les résultats (6/50 max.) / Recharger / Message SMS / Variables : {{name}}, {{promotion}}, {{code}}, {{reduction}} / Envoyer à 0 client(s) / Retirer de tous les clients / Archiver / Entreprise BÂTI-KIN / +243812340004 · 8fdaf96d-1e4a-46b3-a970-e2e51f4c8086 / Inactif depuis 46 j / 3 produits / 1 ventes / 2 250 CDF / dernier achat 29/10/2026 / Éligible / SARL ELEC-CONGO / +243812340001 · 37180c26-87b3-4915-9e6c-4f5568bd0d49 / Inactif depuis 46 j / 3 produits / 2 ventes / 4 740 CDF / dernier achat 29/10/2026 / Éligible / Hôtel Grand Palace / +243812340008 · b442b794-92cf-471d-b12d-e58d16e62242 / Inactif depuis 46 j / 2 produits / 1 ventes / 2 040 CDF / dernier achat 29/10/2026 / Éligible / École Saint-Joseph / +243812340007 · 33de5a5f-741d-47b1-9322-8c90c8bbc22e / Inactif depuis 46 j / 2 produits / 1 ventes / 2 827 500 ",
+   "audience_boutons": "Liquidités | Créances | Dettes | Claude Agent Tenant | Sélectionner les résultats (6/50 max.) | Recharger | Envoyer à 0 client(s) | Retirer de tous les clients | Archiver | Précédent | Suivant",
+   "audience_champs": ""
+  }
+ },
+ "A01": {
+  "parcours": "Article TEST-DOC : créer (3 étapes), retrouver, modifier, exporter les ventes, archiver, supprimer",
+  "statut": "prêt",
+  "shots": [
+   "A01-01-liste.png",
+   "A01-02-etape1-vide-suivant.png",
+   "A01-03-etape1-rempli.png",
+   "A01-05-etape2-prix-usd.png",
+   "A01-06-etape3-description.png",
+   "A01-07-dans-la-liste.png",
+   "A01-08-modification.png",
+   "A01-09-apres-modification.png",
+   "A01-10-export-ventes.png",
+   "A01-11-apres-archivage.png"
+  ],
+  "notes": {
+   "etape1_vide_puis_suivant": "Ajouter un produit / Remplissez les informations du produit / Etape 2: Tarification / Montant / Devise / CDF / USD / Retour / Suivant: Presentation",
+   "etape2_defaut": "Ajouter un produit / Remplissez les informations du produit / Etape 2: Tarification / Montant / Devise / CDF / USD / Retour / Suivant: Presentation",
+   "boutons_etape2": " | Retour | Suivant: Presentation",
+   "dialogue_ouvert_apres_creation": false,
+   "message": "",
+   "carte": "TEST-DOC Article / CLAUDE-AGENT-TENANT-5EC1 - TEST-DOC / ACTIVE / 10 USD / Vendu: 0 / Stocks: 0 / Description / Modifier / Ventes / Archiver / Supprimer",
+   "modif_champs": "Modifier le produit / TEST-DOC Article / Designation / Categorie / Description / Montant / Devise / CDF / USD / Enregistrer",
+   "carte_apres_modif": "TEST-DOC Article modifié / CLAUDE-AGENT-TENANT-5EC1 - TEST-DOC / ACTIVE / 12 USD / Vendu: 0 / Stocks: 0 / Description / Modifier / Ventes / Archiver / Supprimer",
+   "export_ventes_article_test": "{\"fichier\":\"ventes-CLAUDE-AGENT-TENANT-5EC1-elmes-teka.xlsx\",\"octets\":7581,\"ms\":1179}",
+   "confirm_archiver": "",
+   "visible_apres_archivage": 1
+  }
+ },
+ "A01c": {
+  "parcours": "Article TEST-DOC : supprimer (nettoyage)",
+  "statut": "prêt",
+  "shots": [
+   "A01c-00-filtre-archives.png",
+   "A01c-01-confirmation-suppression.png",
+   "A01c-02-apres-suppression.png"
+  ],
+  "notes": {
+   "filtre_texte": "Dashboard / GESTION COMMERCIALE / Agents / Articles / Points de ventes / Clients / COMPTABILITÉ / Immobilisations / Stock / Liquidités / 2026 - 2026 / Créances / 2026 - 2026 / Fonds / Dettes / 2026 - 2026 / Journal / Clôture / INTELLIGENCE / Analyses / IA CONSEILLER / Conseiller IA / Claude Agent Tenant / Produits et services / Home / Produits et services / Gerer les produits et services commercialises / Total / 11 / Actifs / 10 / Inactifs / 0 / Plus vendu / Rame ",
+   "modale": "Confirmer la suppression / Etes-vous sur de vouloir supprimer ce produit ? / Annuler / Supprimer",
+   "restant": 0
+  }
+ },
+ "V01": {
+  "parcours": "Vendeur TEST-DOC : créer, retrouver, modifier, affecter, retirer, suspendre, supprimer",
+  "statut": "prêt",
+  "shots": [
+   "V01-01-liste.png",
+   "V01-02-recherche-ou-creation.png",
+   "V01-03-formulaire-vide-erreurs.png",
+   "V01-04-mot-de-passe-faible.png",
+   "V01-05-formulaire-rempli.png",
+   "V01-06-apres-creation.png",
+   "V01-07-dans-la-liste.png",
+   "V01-08-modification.png",
+   "V01-09-apres-modification.png",
+   "V01-10-affectation.png",
+   "V01-11-apres-affectation.png",
+   "V01-12-apres-retrait.png",
+   "V01-13-suspendu.png"
+  ],
+  "notes": {
+   "envoi_vide": "Creer un agent / Recherchez un utilisateur existant ou creez un nouveau compte. / Etape 1: Informations / Pseudo * / Le pseudo doit contenir au moins 2 caracteres. / Telephone * / Numero de telephone invalide. / Email * / Adresse e-mail invalide. / Mot de passe * / Le mot de passe doit contenir au moins 8 caracteres. / Champs invalides. / Retour / Creer l'agent",
+   "mot_de_passe_faible": " un agent / Recherchez un utilisateur existant ou creez un nouveau compte. / Etape 1: Informations / Pseudo * / Telephone * / Email * / Mot de passe * / Le mot de passe doit contenir au moins 8 caracteres. / Champs invalides. / Retour / Creer l'agent",
+   "apres_creation": "dialogue fermé",
+   "carte": "TEST-DOC Vendeur / SAL-2026-AF7EC833 / +243800000099 / test-doc-vendeur@elmes-test.dev / ACTIVE / Non affecte / Voir / Modifier / Affecter boutique / Suspendre / Supprimer",
+   "modif_champs": "Modifier l'agent / TEST-DOC Vendeur / Pseudo / Telephone / Email / Enregistrer",
+   "carte_apres_modif": "TEST-DOC Vendeur modifié / SAL-2026-AF7EC833 / +243800000099 / test-doc-vendeur@elmes-test.dev / ACTIVE / Non affecte / Voir / Modifier / Affecter boutique / Suspendre / Supprimer",
+   "options_boutique": "Selectionner une boutique | Agence Gombe | Boutique Agent Claude",
+   "carte_apres_affectation": "TEST-DOC Vendeur modifié / SAL-2026-AF7EC833 / +243800000099 / test-doc-vendeur@elmes-test.dev / ACTIVE / Agence Gombe / Voir / Modifier / Retirer boutique / Suspendre / Supprimer",
+   "confirm_retirer": "",
+   "carte_apres_retrait": "TEST-DOC Vendeur modifié / SAL-2026-AF7EC833 / +243800000099 / test-doc-vendeur@elmes-test.dev / ACTIVE / Non affecte / Voir / Modifier / Affecter boutique / Suspendre / Supprimer",
+   "apres_suspension": "TEST-DOC Vendeur modifié / SAL-2026-AF7EC833 / +243800000099 / test-doc-vendeur@elmes-test.dev / SUSPENDED / Non affecte / Voir / Modifier / Affecter boutique / Activer / Supprimer",
+   "apres_reactivation": "TEST-DOC Vendeur modifié / SAL-2026-AF7EC833 / +243800000099 / test-doc-vendeur@elmes-test.dev / ACTIVE / Non affecte / Voir / Modifier / Affecter boutique / Suspendre / Supprimer"
+  }
+ },
+ "T01": {
+  "parcours": "Liquidités : ajouter une entrée TEST-DOC (modifier/supprimer ?)",
+  "statut": "en erreur",
+  "shots": [
+   "T01-01-liste.png",
+   "T01-02-envoi-vide-erreur.png",
+   "T01-03-formulaire-rempli.png",
+   "T01-03b-refus-apres-enregistrer.png"
+  ],
+  "notes": {
+   "envoi_vide": "Champs invalides.",
+   "message_application": "Aucun abonnement actif pour cet exercice"
+  }
+ },
+ "T02": {
+  "parcours": "Créances : ajouter une créance TEST-DOC puis « Recouvrée »",
+  "statut": "en erreur",
+  "shots": [
+   "T02-01-liste.png",
+   "T02-02-envoi-vide-erreur.png",
+   "T02-03-formulaire-rempli.png",
+   "T02-03b-refus-apres-enregistrer.png"
+  ],
+  "notes": {
+   "envoi_vide": "Champs invalides.",
+   "options_client": "Sélectionnez un client | Entreprise BÂTI-KIN | Hôtel Grand Palace | Jean-Baptiste Mukendi | Marie-Claire Nsimba | Nathan | Patrick Lufungula | Pharmacie Centrale Kinshasa | SARL ELEC-CONGO | École Saint-Joseph | CDF | USD",
+   "message_application": "Aucun abonnement actif pour cet exercice"
+  }
+ },
+ "T03": {
+  "parcours": "Dettes : ajouter une dette TEST-DOC puis « Remboursée »",
+  "statut": "en erreur",
+  "shots": [
+   "T03-01-liste.png",
+   "T03-02-envoi-vide-erreur.png",
+   "T03-03-formulaire-rempli.png",
+   "T03-03b-refus-apres-enregistrer.png"
+  ],
+  "notes": {
+   "envoi_vide": "Champs invalides.",
+   "message_application": "Aucun abonnement actif pour cet exercice"
+  }
+ },
+ "T04": {
+  "parcours": "Fonds propres : ajouter un apport TEST-DOC",
+  "statut": "prêt",
+  "shots": [
+   "T04-01-liste.png",
+   "T04-02-envoi-vide-erreur.png",
+   "T04-03-formulaire-rempli.png",
+   "T04-04-dans-la-liste.png"
+  ],
+  "notes": {
+   "envoi_vide": "Champs invalides.",
+   "types": "APPORT | RETRAIT",
+   "ligne": "TEST-DOC Apport de fonds / FND-2026-750282 / \tAPPORT\t5\tUSD\t14/12/2026\tVALIDE",
+   "actions_ligne": "aucune action"
+  }
+ },
+ "I01": {
+  "parcours": "Immobilisation TEST-DOC : créer (2 étapes), modifier, supprimer",
+  "statut": "prêt",
+  "shots": [
+   "I01-01-liste.png",
+   "I01-02-etape1-vide-erreur.png",
+   "I01-03-etape1-rempli.png",
+   "I01-05-etape2-rempli.png",
+   "I01-06-dans-la-liste.png",
+   "I01-07-modification-etape1.png",
+   "I01-08-modification-etape2.png",
+   "I01-09-apres-modification.png",
+   "I01-10-apres-suppression.png"
+  ],
+  "notes": {
+   "etape1_vide_puis_suivant": "La désignation est obligatoire.",
+   "etape2_defaut": "Nouvelle immobilisation / Étape 2 / 2 — Détails financiers / Valeur d'achat * / Durée de vie (ans) * / Date d'acquisition * / Retour / Enregistrer",
+   "ligne": "TEST-DOC Immobilisation / IMM-2026-918341 / \tMATERIEL\t100\t5\t100\t14/12/2026\tACTIF\t",
+   "modif_titre": "Modifier l'immobilisation",
+   "statuts": "ACTIF | CEDE | AMORTI",
+   "ligne_apres_modif": "TEST-DOC Immobilisation modifiée / IMM-2026-918341 / \tMATERIEL\t150\t5\t150\t14/12/2026\tACTIF\t",
+   "confirm": "Supprimer cette immobilisation ?",
+   "restant": 0
+  },
+  "confirms": [
+   "Supprimer cette immobilisation ?"
+  ]
+ },
+ "I01c": {
+  "parcours": "Immobilisation TEST-DOC : supprimer les restes (nettoyage)",
+  "statut": "prêt",
+  "shots": [
+   "I01c-01-apres-nettoyage.png"
+  ],
+  "notes": {
+   "supprimes": 1,
+   "restant": 0
+  },
+  "confirms": [
+   "Supprimer cette immobilisation ?"
+  ]
+ },
+ "E01": {
+  "parcours": "Export Excel du journal (Exercices)",
+  "statut": "prêt",
+  "shots": [
+   "E01-01-exercices.png",
+   "E01-02-apres-clic-export.png"
+  ],
+  "notes": {
+   "bouton_2026_actif": true,
+   "bouton_2025_starter_actif": false,
+   "bouton_2025_infobulle": "Disponible avec Business ou Premium",
+   "telechargement": "{\"fichier\":\"journal-exercice-2026-elmes-teka.xlsx\",\"octets\":10333,\"ms\":2197}",
+   "message_ecran": "Cloturer | Supprimer | Supprimer | En attente | Relancer le paiement | Supprimer"
+  }
+ },
+ "E02": {
+  "parcours": "Export des ventes d'un article (Articles › Ventes)",
+  "statut": "prêt",
+  "shots": [
+   "E02-01-articles.png",
+   "E02-02-apres-clic-ventes.png"
+  ],
+  "notes": {
+   "telechargement": "{\"fichier\":\"ventes-PRD-2E6B2FFA-elmes-teka.xlsx\",\"octets\":7835,\"ms\":1100}"
+  }
+ },
+ "E03": {
+  "parcours": "Dossier de financement PDF (Journal › Dossier PDF)",
+  "statut": "en erreur",
+  "shots": [
+   "E03-01-journal.png",
+   "E03-02-apres-clic-dossier.png"
+  ],
+  "notes": {
+   "telechargement": "aucun téléchargement",
+   "message_ecran": "Cannot find module '#standard-fonts/HelveticaBold' Require stack: - /var/task/.next/server/chunks/6544.js | DEPENSE"
+  }
+ },
+ "F01": {
+  "parcours": "Profil : modifier le pseudo puis remettre la valeur d'origine",
+  "statut": "prêt",
+  "shots": [
+   "F01-01-profil.png",
+   "F01-02-pseudo-vide-erreur.png",
+   "F01-03-pseudo-modifie.png",
+   "F01-04-apres-enregistrement.png",
+   "F01-05-valeur-restauree.png"
+  ],
+  "notes": {
+   "pseudo_origine": "Claude Agent Tenant",
+   "champs": "",
+   "pseudo_vide": "",
+   "message_succes": "Modifications enregistrees.",
+   "pseudo_apres_rechargement": "Claude Agent Tenant TEST-DOC",
+   "pseudo_restaure": true
+  }
+ },
+ "P01a": {
+  "parcours": "Promotion TESTDOC20 : écran d'envoi du SMS (sans envoyer)",
+  "statut": "prêt",
+  "shots": [
+   "P01a-01-audience.png",
+   "P01a-02-un-client-selectionne-sans-envoi.png",
+   "P01a-03-liste-clients-eligibles.png"
+  ],
+  "notes": {
+   "compteurs": "EST-DOC Promotion modifiée / Promotion de test pour la documentation / Réduction / 20% / Seuil / 2 produits / Audience / 6 / Associés / 0 / Crédits SMS / 0 / SMS confirmés / 0 / Échecs / 0 / Diffusion de la promotion / Home / Diffusion de la promotion / Sélectionnez les clients éligibles puis envoyez un message personnalisé. / Sélectionner les résultats (6/50 max.) / ",
+   "bouton_envoi": "Envoyer à 1 client(s) | actif=true",
+   "message_par_defaut": "Bonjour {{name}}, profitez de la promotion {{promotion}} avec le code {{code}} et une reduction de {{reduction}}%."
+  }
+ },
+ "P01c": {
+  "parcours": "Promotion TESTDOC20 : archiver (nettoyage)",
+  "statut": "prêt",
+  "shots": [
+   "P01c-01-avant-archivage.png",
+   "P01c-02-apres-archivage.png"
+  ],
+  "notes": {
+   "confirm": "Archiver cette promotion ?",
+   "encore_visible": 0
+  },
+  "confirms": [
+   "Archiver cette promotion ?"
+  ]
+ },
+ "V01c": {
+  "parcours": "Vendeur TEST-DOC : supprimer (nettoyage)",
+  "statut": "prêt",
+  "shots": [
+   "V01c-01-confirmation-suppression.png",
+   "V01c-02-apres-suppression.png"
+  ],
+  "notes": {
+   "modale": "Confirmer la suppression / Etes-vous sur de vouloir supprimer cet agent ? Cette action est irreversible.",
+   "message": "",
+   "restant": 0
+  }
+ }
+}

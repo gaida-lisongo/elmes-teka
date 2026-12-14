@@ -8,7 +8,7 @@ import InvitationStickyCta from "@/components/events/InvitationStickyCta";
 import ScrollRevealInit from "@/components/marketing/ScrollRevealInit";
 import { EVENT_STATUS_LABELS, PACK_LABELS, elmesWhatsapp, formatEventDate, formatEventTime } from "@/lib/events/constants";
 import { getPublicEvent, getPublicEvents } from "@/lib/events/data";
-import { ArrowRightIcon, CheckCircleIcon, ChevronDownIcon } from "@/icons";
+import { ArrowRightIcon, CheckCircleIcon } from "@/icons";
 
 // Fiches statiques régénérées toutes les 5 minutes et à chaque modification de l'événement.
 // Un événement publié après le build est rendu à sa première visite puis mis en cache.
@@ -40,10 +40,6 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   const event = await getPublicEvent((await params).slug);
   if (!event) notFound();
 
-  const paragraphs = event.story.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
-  // Extrait : début du premier paragraphe ; le visiteur ouvre l'histoire complète s'il le souhaite.
-  const excerpt = paragraphs[0] && paragraphs[0].length > 240 ? `${paragraphs[0].slice(0, 240).replace(/\s+\S*$/, "")}…` : paragraphs[0] ?? "";
-  const storyHasMore = paragraphs.length > 1 || excerpt !== paragraphs[0];
   const ended = event.status === "DONE";
   const disrupted = event.status === "POSTPONED" || event.status === "CANCELLED";
   const hours = Math.floor(event.durationMinutes / 60);
@@ -121,27 +117,10 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
 
       <div className="mx-auto grid max-w-6xl gap-12 px-6 py-14 lg:grid-cols-[1fr_380px] lg:px-8">
         <article className="min-w-0 space-y-12">
-          {(event.summary || paragraphs.length > 0) && (
+          {/* L'histoire (event.story) n'est plus affichée : elle est racontée pendant la conférence. */}
+          {event.summary && (
             <section className="et-reveal">
-              {event.summary && <p className="text-lg font-medium leading-8" style={ink}>{event.summary}</p>}
-              {paragraphs.length > 0 && (
-                <details className="group mt-6 rounded-2xl p-6" style={{ background: "#F2F6FC" }}>
-                  <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-                    <span className="text-xs font-semibold uppercase tracking-[0.2em]" style={{ color: "#124A99" }}>L&apos;histoire</span>
-                    <p className="mt-3 text-base leading-7 group-open:hidden" style={muted}>{excerpt}</p>
-                    {storyHasMore && (
-                      <span className="mt-4 inline-flex items-center gap-2 text-sm font-semibold" style={{ color: "#124A99" }}>
-                        <span className="group-open:hidden">Lire l&apos;histoire complète</span>
-                        <span className="hidden group-open:inline">Réduire</span>
-                        <ChevronDownIcon className="h-4 w-4 transition-transform group-open:rotate-180" />
-                      </span>
-                    )}
-                  </summary>
-                  <div className="mt-3 space-y-4 text-base leading-7" style={muted}>
-                    {paragraphs.map((p, i) => <p key={i}>{p}</p>)}
-                  </div>
-                </details>
-              )}
+              <p className="text-lg font-medium leading-8" style={ink}>{event.summary}</p>
             </section>
           )}
 

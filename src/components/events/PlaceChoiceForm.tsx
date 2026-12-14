@@ -5,12 +5,24 @@ import { choosePlace } from "@/actions/events.actions";
 import Input from "@/components/form/input/InputField";
 import Label from "@/components/form/Label";
 import Button from "@/components/ui/button/Button";
-import { PLACE_LABELS } from "@/lib/events/constants";
+import { PLACE_LABELS, whatsappLink } from "@/lib/events/constants";
 import type { Place } from "@/lib/events/enums";
-import { CheckCircleIcon } from "@/icons";
+import { ChatIcon, CheckCircleIcon } from "@/icons";
 
 /** Valide la place choisie dans le catalogue : la demande passe à « Invité », l'équipe confirme et envoie le QR. */
-export default function PlaceChoiceForm({ slug, place, initialPhone }: { slug: string; place: Place; initialPhone: string }) {
+export default function PlaceChoiceForm({
+  slug,
+  title,
+  whatsapp,
+  place,
+  initialPhone,
+}: {
+  slug: string;
+  title: string;
+  whatsapp: string | null;
+  place: Place;
+  initialPhone: string;
+}) {
   const [phone, setPhone] = useState(initialPhone);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -36,13 +48,26 @@ export default function PlaceChoiceForm({ slug, place, initialPhone }: { slug: s
   }, []);
 
   if (done) {
+    // Message pré-rempli reconnu par l'agent IA WhatsApp, qui félicite l'invité.
+    const text = `Bonjour ELMES-TEKA, je suis ${done.firstName}. J'ai valide ma place ${PLACE_LABELS[place]} au TEKA-Talk « ${title} ».`;
     return (
-      <div className="space-y-3 text-center">
+      <div className="space-y-4 text-center">
         <CheckCircleIcon className="mx-auto h-10 w-10 text-success-500" />
-        <p className="text-lg font-semibold" style={{ color: "#0F172A" }}>Merci {done.firstName} !</p>
-        <p className="text-sm" style={{ color: "#334155" }}>
-          {done.message} Bon choix : place {PLACE_LABELS[place]}. L&apos;équipe ELMES confirme votre place et vous envoie votre QR code d&apos;entrée sur WhatsApp.
+        <p className="text-lg font-semibold" style={{ color: "#0F172A" }}>Merci {done.firstName}, votre place est générée !</p>
+        <p className="inline-block rounded-full px-4 py-1.5 text-sm font-semibold" style={{ background: "#ECFDF3", color: "#027A48" }}>
+          Place {PLACE_LABELS[place]}
         </p>
+        <p className="text-sm" style={{ color: "#334155" }}>
+          Retournez maintenant sur WhatsApp : l&apos;équipe ELMES vous y envoie votre invitation personnelle avec le QR code d&apos;entrée.
+        </p>
+        {whatsapp && (
+          <a
+            href={whatsappLink(whatsapp, text)}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-success-500 px-5 py-3 text-sm font-semibold text-white hover:bg-success-600"
+          >
+            <ChatIcon className="h-4 w-4" /> Retourner sur WhatsApp
+          </a>
+        )}
       </div>
     );
   }

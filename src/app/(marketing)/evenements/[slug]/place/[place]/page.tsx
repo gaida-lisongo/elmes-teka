@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import PlaceChoiceForm from "@/components/events/PlaceChoiceForm";
-import { PLACE_LABELS, formatEventDate, formatEventTime } from "@/lib/events/constants";
+import { PLACE_LABELS, elmesWhatsapp, formatEventDate, formatEventTime } from "@/lib/events/constants";
 import { getPublicEvent } from "@/lib/events/data";
 import { PLACES, type Place } from "@/lib/events/enums";
 
@@ -36,7 +36,7 @@ export default async function PlacePage({
         </div>
         <div className="px-7 py-6">
           {open ? (
-            <PlaceChoiceForm slug={event.slug} place={place} initialPhone={typeof tel === "string" ? tel : ""} />
+            <PlaceChoiceForm slug={event.slug} title={event.title} whatsapp={elmesWhatsapp()} place={place} initialPhone={typeof tel === "string" ? tel : ""} />
           ) : (
             <p className="text-sm" style={{ color: "#334155" }}>Les invitations sont fermées pour cet atelier.</p>
           )}

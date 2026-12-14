@@ -107,3 +107,36 @@ Script : `scripts/guide/test-tenant.js`. Compte de démonstration Premium. Aucun
 Ce que la passe 1 ne prouve pas : que les actions fonctionnent (créer, modifier, archiver, exporter). Passe 2 : données « TEST-DOC ».
 
 Constats : le menu dit « Articles » mais la page s'intitule « Produits et services » ; le menu Liquidités affiche l'année « 2026 - 2026 » ; le compte a 3 exercices (2026 Premium actif, 2025 Starter clôturé, 2020 Starter en attente avec paiement échoué) ; une erreur de console apparaît sur la création de promotion, l'audience et la création d'immobilisation (détail non lu).
+
+## 7. Résultat de la passe 2 : les actions (données « TEST-DOC »)
+
+Script : `scripts/guide/test-tenant-2.js`. Détail, messages exacts et preuves : `_tests/passe2/passe2.md` et `passe2.json` (80 captures). Aucun paiement, aucun SMS, aucun compte créé, exercice 2026 non clôturé.
+
+**12 parcours sur 17 passent.**
+
+| Parcours | Résultat |
+|---|---|
+| S9 Promotion : créer, modifier, archiver, écran d'audience avec un client coché (sans envoi) | prêt |
+| S4 Article : créer en 3 étapes, modifier, archiver, supprimer, export des ventes (Business+) | prêt, avec réserves de validation |
+| S5 Vendeur : créer, modifier, affecter, retirer, suspendre, réactiver, supprimer | prêt |
+| S11 Immobilisation : créer en 2 étapes, modifier, supprimer | prêt, avec réserve de validation |
+| S10 Fonds : créer un apport | incomplet : ni modification ni suppression dans l'interface |
+| S15 Profil : modifier le pseudo, remettre l'ancien | prêt, avec réserve de validation |
+| B2 Export du journal Excel (2026, 10 333 octets) ; export Excel grisé en Starter (2025) | prêt |
+| S10 Liquidités, Créances, Dettes : créer | **en erreur** |
+| B4 Dossier PDF | **en erreur** |
+
+### Deux bugs d'application à traiter avant toute ressource sur ces écrans
+1. **Trésorerie bloquée.** Créer une liquidité, une créance ou une dette renvoie « Aucun abonnement actif pour cet exercice ». Cause lue dans `src/lib/utils/transaction-quota.ts` : l'écriture exige un abonnement actif de la boutique pour l'exercice, et `subscribeStore` n'est appelée par aucun écran. Les pages écrivent sur la première boutique du compte, sans sélecteur. Non vérifié : si un nouveau gestionnaire réel est touché de la même façon (la création de boutique n'ajoute aucun abonnement, `createStoreStep1`). « Recouvrée » et « Remboursée » n'ont donc pas pu être testées.
+2. **Dossier PDF cassé en production.** Aucun téléchargement ; message affiché : « Cannot find module '#standard-fonts/HelveticaBold' ». Le code (`exports.actions.ts`, `pdfmake` avec Helvetica) ne trouve pas les polices dans le bundle serveur.
+
+### Validations absentes (à signaler, pas bloquant pour la rédaction)
+- Article : l'étape 1 vide avance sans erreur, un prix à 0 est accepté.
+- Immobilisation : « Enregistrer » à l'étape 2 sans rien saisir crée le bien (valeur 0, 1 an, date du jour).
+- Profil : un pseudo vide affiche « Modifications enregistrées » (conservation du vide non vérifiée).
+
+### Écarts avec `guide.ts` à corriger dans le guide
+Un seul prix par article (pas de prix USD et CDF sur le même article, pas de champ photo) ; le bouton d'audience s'appelle « Voir les clients » ; la variable `{{promotion}}` manque dans la liste ; l'affectation d'un vendeur est une action séparée, « Affecter boutique » ; l'immobilisation se saisit en 2 étapes ; le guide présente trésorerie et Dossier PDF comme fonctionnels alors qu'ils échouent.
+
+### Données de test restantes dans le compte de démonstration
+2 apports « TEST-DOC Apport de fonds » de 5 USD (FND-2026-A800B1, FND-2026-750282), non supprimables par l'interface, visibles dans Fonds et dans le Journal. La promotion TESTDOC20 est archivée, pas supprimée. Article, vendeur et immobilisation sont supprimés ; la disparition du compte utilisateur du vendeur n'a pas été vérifiée.

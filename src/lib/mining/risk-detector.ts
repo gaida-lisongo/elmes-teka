@@ -1,4 +1,5 @@
 import { Types } from "mongoose";
+import type { Currency } from "@/lib/utils/money";
 import connectToDb from "@/lib/utils/db";
 import Commande from "@/lib/models/Commande";
 import Depense from "@/lib/models/Depense";
@@ -27,6 +28,7 @@ export interface RiskAlert {
 export async function detectRisks(
   tenantId: string,
   anneeId: string,
+  currency: Currency,
 ): Promise<RiskAlert[]> {
   await connectToDb();
   const alerts: RiskAlert[] = [];
@@ -41,6 +43,7 @@ export async function detectRisks(
       $match: {
         tenantId: tid,
         anneeId: aid,
+        currency,
         status: { $in: ["CONFIRMED", "PAID", "DELIVERED"] },
         createdAt: { $gte: sevenDaysAgo },
       },
@@ -90,6 +93,7 @@ export async function detectRisks(
         $match: {
           tenantId: tid,
           anneeId: aid,
+          currency,
           status: { $in: ["CONFIRMED", "PAID", "DELIVERED"] },
         },
       },
@@ -100,6 +104,7 @@ export async function detectRisks(
         $match: {
           tenantId: tid,
           anneeId: aid,
+          currency,
           status: { $in: ["APPROVED", "PAID"] },
         },
       },
@@ -133,6 +138,7 @@ export async function detectRisks(
       $match: {
         tenantId: tid,
         anneeId: aid,
+        currency,
         status: { $in: ["CONFIRMED", "PAID", "DELIVERED"] },
       },
     },
@@ -170,6 +176,7 @@ export async function detectRisks(
       $match: {
         tenantId: tid,
         anneeId: aid,
+        currency,
         status: { $in: ["CONFIRMED", "PAID", "DELIVERED"] },
         createdAt: { $gte: eightWeeksAgo },
       },

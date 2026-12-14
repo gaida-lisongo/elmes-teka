@@ -1,4 +1,5 @@
 import { Types } from "mongoose";
+import type { Currency } from "@/lib/utils/money";
 import connectToDb from "@/lib/utils/db";
 import Commande from "@/lib/models/Commande";
 import Store from "@/lib/models/Store";
@@ -28,6 +29,7 @@ export interface StoreBenchmark {
 export async function benchmarkStores(
   tenantId: string,
   anneeId: string,
+  currency: Currency,
 ): Promise<StoreBenchmark[]> {
   await connectToDb();
 
@@ -52,6 +54,7 @@ export async function benchmarkStores(
       $match: {
         tenantId: new Types.ObjectId(tenantId),
         anneeId: new Types.ObjectId(anneeId),
+        currency,
         status: { $in: ["CONFIRMED", "PAID", "DELIVERED"] },
       },
     },
@@ -86,6 +89,7 @@ export async function benchmarkStores(
       $match: {
         tenantId: new Types.ObjectId(tenantId),
         anneeId: new Types.ObjectId(anneeId),
+        currency,
         status: { $in: ["CONFIRMED", "PAID", "DELIVERED"] },
         createdAt: { $gte: eightWeeksAgo },
       },

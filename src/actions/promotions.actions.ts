@@ -13,6 +13,7 @@ import { scheduleAdminNotification } from "@/lib/admin/notify";
 import { applyPromotionRecharge } from "@/lib/payments/flexpay-results";
 import { checkStatus, initiateCollection } from "@/lib/utils/payment.service";
 import connectToDb from "@/lib/utils/db";
+import { getCurrencyScope } from "@/lib/utils/currency-server";
 import { smsNotifier } from "@/lib/utils/sms";
 
 const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -20,6 +21,7 @@ const objectId = (value: string) => new Types.ObjectId(value);
 
 export async function getTenantPromotionWorkspace(page = 1, search = "") {
   const { tenantId } = await requireTenantSession();
+  const { match: currencyFilter } = await getCurrencyScope();
   const query: Record<string, unknown> = { tenantId: objectId(tenantId), status: { $ne: "ARCHIVED" } };
   if (search.trim()) {
     const regex = { $regex: escapeRegex(search.trim()), $options: "i" };
@@ -31,13 +33,13 @@ export async function getTenantPromotionWorkspace(page = 1, search = "") {
     Promotion.find(query).sort({ createdAt: -1 }).skip((Math.max(1, page) - 1) * limit).limit(limit).lean(),
     Promotion.countDocuments(query),
     Commande.aggregate([
-      { $match: { tenantId: objectId(tenantId), status: { $ne: "CANCELLED" } } },
+      { $match: { tenantId: objectId(tenantId), status: { $ne: "CANCELLED" }, ...currencyFilter } },
       { $group: { _id: "$clientId", orders: { $sum: 1 } } },
       { $group: { _id: null, buyingCustomers: { $sum: 1 }, orders: { $sum: "$orders" } } },
     ]),
     /* Ventes cumulées par devise d'origine : jamais additionnées entre devises. */
     Commande.aggregate([
-      { $match: { tenantId: objectId(tenantId), status: { $ne: "CANCELLED" } } },
+      { $match: { tenantId: objectId(tenantId), status: { $ne: "CANCELLED" }, ...currencyFilter } },
       { $group: { _id: "$currency", amount: { $sum: "$totalAmount" } } },
     ]),
   ]);
@@ -95,9 +97,11 @@ export async function archivePromotion(id: string) {
 
 export async function getPromotionAudience(code: string, page = 1, search = "") {
   const { tenantId } = await requireTenantSession();
+  const { match: currencyFilter } = await getCurrencyScope();
   const promotion = await Promotion.findOne({ tenantId, code: code.toUpperCase(), status: { $ne: "ARCHIVED" } }).lean();
   if (!promotion) return null;
-  const match: Record<string, unknown> = { tenantId: objectId(tenantId), status: { $in: ["CONFIRMED", "PAID", "DELIVERED"] } };
+  /* Seules les commandes de la devise choisie comptent (jamais de conversion) ; en « Toutes », les montants restent séparés par devise. */
+  const match: Record<string, unknown> = { tenantId: objectId(tenantId), status: { $in: ["CONFIRMED", "PAID", "DELIVERED"] }, ...currencyFilter };
   const pipeline: any[] = [
     { $match: match },
     { $project: { clientId: 1, lines: { $size: "$commandes" }, totalAmount: 1, currency: 1, createdAt: 1 } },
@@ -113,7 +117,7 @@ export async function getPromotionAudience(code: string, page = 1, search = "") 
   const [[audience], associatedClients, usage] = await Promise.all([
     Commande.aggregate(pipeline),
     Customer.countDocuments({ tenantId, promotions: promotion._id }),
-    Commande.aggregate([{ $match: { tenantId: objectId(tenantId), "promotion.promotionId": promotion._id, status: { $in: ["CONFIRMED", "PAID", "DELIVERED"] } } }, { $group: { _id: "$currency", orders: { $sum: 1 }, revenue: { $sum: "$totalAmount" }, discounts: { $sum: "$discountAmount" } } }]),
+    Commande.aggregate([{ $match: { tenantId: objectId(tenantId), "promotion.promotionId": promotion._id, status: { $in: ["CONFIRMED", "PAID", "DELIVERED"] }, ...currencyFilter } }, { $group: { _id: "$currency", orders: { $sum: 1 }, revenue: { $sum: "$totalAmount" }, discounts: { $sum: "$discountAmount" } } }]),
   ]);
   const total = audience?.meta?.[0]?.total ?? 0;
   return {
@@ -164,6 +168,7 @@ export async function removePromotionFromAllCustomers(promotionId: string) {
 export async function sendPromotionSmsToCustomers(input: { promotionId: string; customerIds: string[]; message: string }) {
   try {
     const { tenantId } = await requireTenantSession();
+    const { match: currencyFilter } = await getCurrencyScope();
     const ids = [...new Set(input.customerIds)].filter((id) => Types.ObjectId.isValid(id));
     if (!Types.ObjectId.isValid(input.promotionId) || !ids.length || ids.length > 50) return { success: false, message: "Sélection invalide ou supérieure à 50 clients." } as const;
     const template = input.message.trim();
@@ -171,7 +176,7 @@ export async function sendPromotionSmsToCustomers(input: { promotionId: string; 
     const [promotion, tenant] = await Promise.all([Promotion.findOne({ _id: input.promotionId, tenantId, status: "ACTIVE" }).lean(), Tenant.findById(tenantId).select("slug").lean()]);
     if (!promotion || !tenant?.slug) return { success: false, message: "Promotion active introuvable." } as const;
     const requestedIds = ids.map(objectId);
-    const eligibleRows = await Commande.aggregate([{ $match: { tenantId: objectId(tenantId), clientId: { $in: requestedIds }, status: { $in: ["CONFIRMED", "PAID", "DELIVERED"] } } }, { $project: { clientId: 1, lines: { $size: "$commandes" } } }, { $group: { _id: "$clientId", lines: { $sum: "$lines" } } }, { $match: { lines: { $gte: promotion.commandes ?? 1 } } }]);
+    const eligibleRows = await Commande.aggregate([{ $match: { tenantId: objectId(tenantId), clientId: { $in: requestedIds }, status: { $in: ["CONFIRMED", "PAID", "DELIVERED"] }, ...currencyFilter } }, { $project: { clientId: 1, lines: { $size: "$commandes" } } }, { $group: { _id: "$clientId", lines: { $sum: "$lines" } } }, { $match: { lines: { $gte: promotion.commandes ?? 1 } } }]);
     const customers = await Customer.find({ _id: { $in: eligibleRows.map((row) => row._id) }, tenantId }).select("name phone promotions").lean();
     const eligible = customers.filter((customer) => !(customer.promotions ?? []).some((id) => id.toString() === promotion._id.toString()));
     const alreadyAssociated = customers.length - eligible.length;

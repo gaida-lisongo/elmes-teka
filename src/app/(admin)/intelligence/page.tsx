@@ -13,6 +13,8 @@ import { benchmarkStores } from "@/lib/mining/store-benchmark";
 import { detectRisks } from "@/lib/mining/risk-detector";
 import { computeSolvabilityScore } from "@/lib/mining/financial-solver";
 import Money from "@/components/common/Money";
+import { getCurrencyScope } from "@/lib/utils/currency-server";
+import type { Currency } from "@/lib/utils/money";
 import { ArrowUpIcon, ArrowDownIcon } from "@/icons";
 
 export const metadata: Metadata = {
@@ -77,30 +79,64 @@ export default async function IntelligencePage() {
 
   const anneeId: string = anneeDoc._id.toString();
 
-  // Charger toutes les analyses en parallèle. Agrégats lourds : cache Redis de 5 minutes propre au tenant
-  // et à l'exercice, vidé à chaque vente, dépense ou mouvement de stock publié (publishTenantEvent).
-  // Un calcul en échec n'est jamais mis en cache.
-  const { analyses } = await cached(
-    tenantCacheKey(tenantId, "intelligence", anneeId),
-    300,
-    async () => {
-      let failed = false;
-      const guard = <T,>(promise: Promise<T>, fallback: T) =>
-        promise.catch(() => {
-          failed = true;
-          return fallback;
-        });
-      const analyses = await Promise.all([
-        guard(getProductVelocity(tenantId, anneeId), []),
-        guard(computeRFM(tenantId, anneeId), []),
-        guard(benchmarkStores(tenantId, anneeId), []),
-        guard(detectRisks(tenantId, anneeId), []),
-        guard(computeSolvabilityScore(tenantId, anneeId), null),
-      ]);
-      return { analyses, failed };
-    },
-    (result) => !result.failed,
+  // Une série d'analyses par devise : jamais de conversion ni de somme croisée. En « Toutes », une
+  // section par devise. Cache Redis de 5 minutes propre au tenant, à l'exercice et à la devise, vidé à chaque
+  // vente, dépense ou mouvement de stock publié (publishTenantEvent). Un calcul en échec n'est jamais mis en cache.
+  const { currencies } = await getCurrencyScope();
+  const blocks = await Promise.all(
+    currencies.map(async (currency) => {
+      const { analyses } = await cached(
+        tenantCacheKey(tenantId, "intelligence", anneeId, currency),
+        300,
+        async () => {
+          let failed = false;
+          const guard = <T,>(promise: Promise<T>, fallback: T) =>
+            promise.catch(() => {
+              failed = true;
+              return fallback;
+            });
+          const analyses = await Promise.all([
+            guard(getProductVelocity(tenantId, anneeId, currency), []),
+            guard(computeRFM(tenantId, anneeId, currency), []),
+            guard(benchmarkStores(tenantId, anneeId, currency), []),
+            guard(detectRisks(tenantId, anneeId, currency), []),
+            guard(computeSolvabilityScore(tenantId, anneeId, currency), null),
+          ]);
+          return { analyses, failed };
+        },
+        (result) => !result.failed,
+      );
+      return { currency, analyses };
+    }),
   );
+
+  return (
+    <div className="space-y-8">
+      <div>
+        <h1 className="text-page font-bold text-brand-800 dark:text-white">Analyses</h1>
+        <p className="mt-1 text-body text-gray-500">
+          Ce que disent vos ventes de l&apos;exercice {new Date(anneeDoc.debut).getFullYear()}–{new Date(anneeDoc.fin).getFullYear()}, et ce que vous pouvez en faire.
+          {currencies.length > 1
+            ? " Les ventes en USD et en CDF sont analysées séparément, sans conversion."
+            : ` Seules les ventes en ${currencies[0]} sont prises en compte.`}
+        </p>
+      </div>
+      {blocks.map(({ currency, analyses }) => (
+        <AnalysisBlock key={currency} currency={currency} analyses={analyses} showTitle={blocks.length > 1} />
+      ))}
+    </div>
+  );
+}
+
+type Analyses = [
+  Awaited<ReturnType<typeof getProductVelocity>>,
+  Awaited<ReturnType<typeof computeRFM>>,
+  Awaited<ReturnType<typeof benchmarkStores>>,
+  Awaited<ReturnType<typeof detectRisks>>,
+  Awaited<ReturnType<typeof computeSolvabilityScore>> | null,
+];
+
+function AnalysisBlock({ currency, analyses, showTitle }: { currency: Currency; analyses: Analyses; showTitle: boolean }) {
   const [velocities, rfmData, stores, risks, solvabilityScore] = analyses;
 
   const segmentAnalysis = compareSegments(rfmData);
@@ -119,13 +155,9 @@ export default async function IntelligencePage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-page font-bold text-brand-800 dark:text-white">Analyses</h1>
-        <p className="mt-1 text-body text-gray-500">
-          Ce que disent vos ventes de l&apos;exercice {new Date(anneeDoc.debut).getFullYear()}–{new Date(anneeDoc.fin).getFullYear()}, et ce que vous pouvez en faire.
-        </p>
-      </div>
-
+      {showTitle && (
+        <h2 className="text-page font-bold text-brand-800 dark:text-white">Ventes en {currency}</h2>
+      )}
       <Section title="Vos produits qui se vendent le mieux" subtitle="Les ventes des 8 dernières semaines, produit par produit.">
         {!bestProduct ? (
           <Empty text="Aucune vente sur les 8 dernières semaines. Dès que vous vendez, vos meilleurs produits apparaissent ici." />
@@ -135,7 +167,7 @@ export default async function IntelligencePage() {
               {topProducts.map((product, index) => (
                 <li key={product.productId} className="flex min-h-11 items-center justify-between gap-3 px-4 py-2 text-body">
                   <span className="text-gray-800 dark:text-white/90">{index + 1}. {product.name}</span>
-                  <span className="font-semibold tabular-nums text-brand-800 dark:text-white"><Money amount={totalOf(product.weeklySeries)} currency="CDF" /></span>
+                  <span className="font-semibold tabular-nums text-brand-800 dark:text-white"><Money amount={totalOf(product.weeklySeries)} currency={currency} /></span>
                 </li>
               ))}
             </ol>
@@ -146,9 +178,9 @@ export default async function IntelligencePage() {
             {forecast && (
               <div className="rounded-xl border border-gray-100 bg-gray-50 p-4 dark:border-gray-700 dark:bg-white/[0.02]">
                 <p className="text-body text-gray-500">Vente prévue la semaine prochaine pour {bestProduct.name}</p>
-                <p className="mt-1 text-section font-bold tabular-nums text-brand-800 dark:text-white"><Money amount={forecast.forecast} currency="CDF" /></p>
+                <p className="mt-1 text-section font-bold tabular-nums text-brand-800 dark:text-white"><Money amount={forecast.forecast} currency={currency} /></p>
                 <p className="mt-1 text-body text-gray-500">
-                  Entre <Money amount={forecast.low} currency="CDF" /> et <Money amount={forecast.high} currency="CDF" />.
+                  Entre <Money amount={forecast.low} currency={currency} /> et <Money amount={forecast.high} currency={currency} />.
                   {" "}À faire : préparez assez de stock pour couvrir le haut de cette fourchette.
                 </p>
               </div>
@@ -177,7 +209,7 @@ export default async function IntelligencePage() {
                       <li key={entry.clientId} className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 px-4 py-2 text-body">
                         <span className="text-gray-800 dark:text-white/90">{entry.name}</span>
                         <span className="tabular-nums text-gray-500">
-                          {entry.orderCount} achat(s), <Money amount={entry.totalRevenue} currency="CDF" />, dernier achat le {new Date(entry.lastOrderDate).toLocaleDateString("fr-FR")}
+                          {entry.orderCount} achat(s), <Money amount={entry.totalRevenue} currency={currency} />, dernier achat le {new Date(entry.lastOrderDate).toLocaleDateString("fr-FR")}
                         </span>
                       </li>
                     ))}
@@ -205,7 +237,7 @@ export default async function IntelligencePage() {
                       <tr key={seg.name}>
                         <td className="px-4 py-2.5 font-medium text-gray-800 dark:text-white/90">{seg.name}</td>
                         <td className="px-4 py-2.5 text-right tabular-nums text-gray-600 dark:text-gray-400">{seg.count}</td>
-                        <td className="px-4 py-2.5 text-right font-semibold tabular-nums text-brand-800 dark:text-white"><Money amount={seg.avgRevenue} currency="CDF" /></td>
+                        <td className="px-4 py-2.5 text-right font-semibold tabular-nums text-brand-800 dark:text-white"><Money amount={seg.avgRevenue} currency={currency} /></td>
                       </tr>
                     ))}
                   </tbody>
@@ -237,13 +269,13 @@ export default async function IntelligencePage() {
                   {stores.map((s) => (
                     <tr key={s.storeId}>
                       <td className="px-4 py-2.5 font-medium text-gray-800 dark:text-white/90">{s.designation}</td>
-                      <td className="px-4 py-2.5 text-right font-semibold tabular-nums text-brand-800 dark:text-white"><Money amount={s.caTotal} currency="CDF" /></td>
-                      <td className="px-4 py-2.5 text-right tabular-nums text-gray-600 dark:text-gray-400"><Money amount={s.caMoyenJour} currency="CDF" /></td>
+                      <td className="px-4 py-2.5 text-right font-semibold tabular-nums text-brand-800 dark:text-white"><Money amount={s.caTotal} currency={currency} /></td>
+                      <td className="px-4 py-2.5 text-right tabular-nums text-gray-600 dark:text-gray-400"><Money amount={s.caMoyenJour} currency={currency} /></td>
                       <td className="px-4 py-2.5 text-right">
                         <span className={`inline-flex items-center gap-1 font-medium tabular-nums ${s.tendance >= 0 ? "text-success-600 dark:text-success-400" : "text-error-600 dark:text-error-400"}`}>
                           {s.tendance >= 0 ? <ArrowUpIcon className="size-3.5" aria-hidden /> : <ArrowDownIcon className="size-3.5" aria-hidden />}
                           <span className="sr-only">{s.tendance >= 0 ? "Hausse de " : "Baisse de "}</span>
-                          <Money amount={Math.abs(s.tendance)} currency="CDF" />
+                          <Money amount={Math.abs(s.tendance)} currency={currency} />
                         </span>
                       </td>
                     </tr>
@@ -344,7 +376,7 @@ export default async function IntelligencePage() {
               <ul className="space-y-1 text-body text-gray-600 dark:text-gray-400">
                 <li>Produit analysé : {bestProduct.name}</li>
                 <li className="tabular-nums">R² : {(forecast.r2 * 100).toFixed(1)} % ({forecast.r2 >= 0.3 ? "modèle OLS retenu" : "moyenne mobile pondérée retenue"})</li>
-                <li>Erreur résiduelle (S) : <Money amount={forecast.rmse} currency="CDF" /></li>
+                <li>Erreur résiduelle (S) : <Money amount={forecast.rmse} currency={currency} /></li>
               </ul>
             </div>
           )}
@@ -516,7 +548,7 @@ export default async function IntelligencePage() {
                     {segmentAnalysis.segments.map((seg) => (
                       <tr key={seg.name}>
                         <td className="px-4 py-2.5 text-gray-800 dark:text-white/90">{seg.name}</td>
-                        <td className="px-4 py-2.5 text-right tabular-nums text-gray-600 dark:text-gray-400"><Money amount={seg.stdDevRevenue} currency="CDF" /></td>
+                        <td className="px-4 py-2.5 text-right tabular-nums text-gray-600 dark:text-gray-400"><Money amount={seg.stdDevRevenue} currency={currency} /></td>
                       </tr>
                     ))}
                   </tbody>

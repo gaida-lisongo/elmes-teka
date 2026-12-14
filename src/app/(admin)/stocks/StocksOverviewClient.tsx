@@ -9,6 +9,7 @@ import ResourcePageShell from "@/components/common/ResourcePageShell";
 import Label from "@/components/form/Label";
 import Select from "@/components/form/Select";
 import Badge from "@/components/ui/badge/Badge";
+import { useCurrency } from "@/context/CurrencyContext";
 import type { Currency } from "@/lib/utils/money";
 
 interface StockRow {
@@ -17,10 +18,8 @@ interface StockRow {
   productId: string;
   productDesignation: string;
   qte: number;
-  prixUnitaire: number | null;
-  /** Devise du prix ; null si aucun prix dans la devise choisie. */
-  currency: Currency | null;
-  valeurTotale: number | null;
+  /** Un prix par devise ; vide si aucun prix dans la devise choisie. */
+  prix: Array<{ currency: Currency; unitaire: number; total: number }>;
   seuilCritique: number;
 }
 
@@ -56,6 +55,7 @@ export default function StocksOverviewClient({
   anneeLabel,
   rows,
 }: Props) {
+  const { preference } = useCurrency();
   const stores = Array.from(
     new Map(rows.map((r) => [r.storeId, r.storeDesignation])).entries(),
   ).map(([id, name]) => ({ id, name }));
@@ -78,12 +78,9 @@ export default function StocksOverviewClient({
 
   const ruptures = filtered.filter((f) => f.level === "critical").length;
   const faibles = filtered.filter((f) => f.level === "warning").length;
-  const sansPrix = filtered.filter((f) => f.row.valeurTotale === null).length;
-  const valeurLines = filtered.flatMap((f) =>
-    f.row.valeurTotale !== null && f.row.currency
-      ? [{ amount: f.row.valeurTotale, currency: f.row.currency }]
-      : [],
-  );
+  const sansPrix = filtered.filter((f) => f.row.prix.length === 0).length;
+  const valeurLines = filtered.flatMap((f) => f.row.prix.map((p) => ({ amount: p.total, currency: p.currency })));
+  const sansPrixLabel = preference === "ALL" ? "Prix non renseigné" : `Pas de prix en ${preference}`;
 
   return (
     <ResourcePageShell
@@ -197,17 +194,21 @@ export default function StocksOverviewClient({
                       <LevelBadge qte={row.qte} level={level} />
                     </td>
                     <td className="px-4 py-3 text-right">
-                      {row.prixUnitaire === null ? (
-                        <span className="text-gray-500">Prix non renseigné</span>
+                      {row.prix.length === 0 ? (
+                        <span className="text-gray-500">{sansPrixLabel}</span>
                       ) : (
-                        <Money amount={row.prixUnitaire} currency={row.currency ?? "USD"} />
+                        row.prix.map((p) => (
+                          <div key={p.currency}><Money amount={p.unitaire} currency={p.currency} /></div>
+                        ))
                       )}
                     </td>
                     <td className="px-4 py-3 text-right font-medium">
-                      {row.valeurTotale === null ? (
+                      {row.prix.length === 0 ? (
                         <span className="text-gray-500">–</span>
                       ) : (
-                        <Money amount={row.valeurTotale} currency={row.currency ?? "USD"} />
+                        row.prix.map((p) => (
+                          <div key={p.currency}><Money amount={p.total} currency={p.currency} /></div>
+                        ))
                       )}
                     </td>
                   </tr>

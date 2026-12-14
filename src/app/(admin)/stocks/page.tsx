@@ -17,10 +17,8 @@ interface StockRow {
   productId: string;
   productDesignation: string;
   qte: number;
-  /** Devise du prix unitaire ; null si aucun prix dans la devise choisie. */
-  currency: Currency | null;
-  prixUnitaire: number | null;
-  valeurTotale: number | null;
+  /** Un prix par devise retenue par la préférence ; vide si aucun prix dans la devise choisie. */
+  prix: Array<{ currency: Currency; unitaire: number; total: number }>;
   seuilCritique: number;
 }
 
@@ -83,19 +81,21 @@ export default async function StocksOverviewPage() {
     .select("_id designation price seuilCritique")
     .lean();
 
-  // Le prix d'un article est une liste { montant, devise }. En USD ou CDF, on prend le prix dans
-  // cette devise (sinon « sans prix ») ; en « Toutes », le premier prix existant. Jamais de conversion.
-  const unitPrice = (
+  // Le prix d'un article est une liste { montant, devise }. On garde les prix des devises retenues par la
+  // préférence (une seule en USD ou CDF, les deux en « Toutes »), chacun dans sa devise. Jamais de conversion.
+  const unitPrices = (
     prices?: Array<{ amount: number; currency: string }>,
-  ): { amount: number; currency: Currency } | null => {
-    const found = prices?.find((price) => matchesPreference(price.currency, preferred));
-    return found && isCurrency(found.currency) ? { amount: found.amount, currency: found.currency } : null;
-  };
+  ): Array<{ amount: number; currency: Currency }> =>
+    (prices ?? []).flatMap((price) =>
+      matchesPreference(price.currency, preferred) && isCurrency(price.currency)
+        ? [{ amount: price.amount, currency: price.currency }]
+        : [],
+    );
 
   const productMap = new Map(
     products.map((p) => [
       p._id.toString(),
-      { designation: p.designation, price: unitPrice(p.price), seuilCritique: p.seuilCritique ?? 0 },
+      { designation: p.designation, prices: unitPrices(p.price), seuilCritique: p.seuilCritique ?? 0 },
     ])
   );
 
@@ -113,9 +113,7 @@ export default async function StocksOverviewPage() {
         productId: pid,
         productDesignation: prod.designation,
         qte: item.qte,
-        currency: prod.price?.currency ?? null,
-        prixUnitaire: prod.price?.amount ?? null,
-        valeurTotale: prod.price === null ? null : item.qte * prod.price.amount,
+        prix: prod.prices.map((price) => ({ currency: price.currency, unitaire: price.amount, total: item.qte * price.amount })),
         seuilCritique: prod.seuilCritique,
       });
     }

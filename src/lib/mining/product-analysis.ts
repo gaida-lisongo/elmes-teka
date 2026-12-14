@@ -1,4 +1,5 @@
 import { Types } from "mongoose";
+import type { Currency } from "@/lib/utils/money";
 import connectToDb from "@/lib/utils/db";
 import Commande from "@/lib/models/Commande";
 import Product from "@/lib/models/Product";
@@ -78,6 +79,7 @@ interface ProductVelocity {
 export async function getProductVelocity(
   tenantId: string,
   anneeId: string,
+  currency: Currency,
   shopId?: string,
 ): Promise<ProductVelocity[]> {
   await connectToDb();
@@ -88,6 +90,7 @@ export async function getProductVelocity(
   const match: Record<string, unknown> = {
     tenantId: new Types.ObjectId(tenantId),
     anneeId: new Types.ObjectId(anneeId),
+    currency,
     status: { $in: ["CONFIRMED", "PAID", "DELIVERED"] },
     createdAt: { $gte: eightWeeksAgo },
   };
@@ -154,6 +157,7 @@ interface BCGEntry {
 export async function getBCGMatrix(
   tenantId: string,
   anneeId: string,
+  currency: Currency,
 ): Promise<BCGEntry[]> {
   await connectToDb();
 
@@ -166,6 +170,7 @@ export async function getBCGMatrix(
       $match: {
         tenantId: new Types.ObjectId(tenantId),
         anneeId: new Types.ObjectId(anneeId),
+        currency,
         status: { $in: ["CONFIRMED", "PAID", "DELIVERED"] },
       },
     },

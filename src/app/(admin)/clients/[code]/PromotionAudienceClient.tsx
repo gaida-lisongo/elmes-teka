@@ -210,7 +210,7 @@ export default function PromotionAudienceClient({ initialData }: { initialData: 
           <div>
             <Label htmlFor="recharge-credits">Nombre de messages</Label>
             <Input id="recharge-credits" type="number" min="30" step={30} value={credits} onChange={(event) => setCredits(Number(event.target.value))} />
-            <p className="mt-1 text-body text-gray-500">Montant : <Money amount={(credits / 30) * 2} currency="USD" nativeOnly /> (par paquets de 30 messages)</p>
+            <p className="mt-1 text-body text-gray-500">Montant : <Money amount={(credits / 30) * 2} currency="USD" /> (par paquets de 30 messages)</p>
           </div>
           <div>
             <Label htmlFor="recharge-phone">Numéro Mobile Money</Label>

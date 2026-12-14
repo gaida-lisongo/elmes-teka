@@ -690,3 +690,15 @@ span.flatpickr-weekday,
   0% { transform: translateX(-100%); }
   100% { transform: translateX(300%); }
 }
+
+/* Cartes des demandes d'invitation (admin) : entrée en fondu, décalée par carte. */
+@keyframes request-card-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+.request-card-in {
+  animation: request-card-in 0.35s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .request-card-in { animation: none; }
+}

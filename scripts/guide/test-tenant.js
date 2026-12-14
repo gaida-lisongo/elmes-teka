@@ -18,7 +18,7 @@ const STEPS = [
   ['S15-profil', '/profile', null, ['Pseudo', 'Matricule']],
   ['S2-exercices', '/annees', null, ['Exercice']],
   ['S2-exercice-creer', '/annees', async (p) => { await btn(p, /Nouvel exercice/).click(); await dlg(p).waitFor(); }, ['Date de debut|Code promo']],
-  ['S2b-formule', '/annees', async (p) => { await btn(p, /Gérer la formule/).click(); await dlg(p).waitFor(); }, ['Business|Premium']],
+  ['S2b-formule', '/annees', async (p) => { await btn(p, /Gérer la formule|Changer de formule|Upgrade/i).click({ timeout: 4000 }); await dlg(p).waitFor(); }, ['Business|Premium']],
   ['S3-boutiques', '/stores', null, ['Point|boutique|Boutique']],
   ['S3-boutique-creer', '/stores', async (p) => { await btn(p, /Nouveau point de vente/).click(); await dlg(p).waitFor(); }, ['Designation']],
   ['S3-boutique-articles', '/stores', async (p) => { await btn(p, /Associer produits/).click(); await dlg(p).waitFor(); await p.waitForTimeout(1200); }, ['Produits|Exercice']],
@@ -61,7 +61,7 @@ const STEPS = [
           if (act) await act(page);
           const t = await bodyText(page);
           for (const e of expects) if (!new RegExp(e, 'i').test(t)) { status = 'incomplet'; note += `texte absent: ${e}; `; }
-          if (/Application error|Internal Server Error|404|This page could not be found/i.test(t)) { status = 'en erreur'; note += 'page d\'erreur; '; }
+          if (/Application error|Internal Server Error|This page could not be found|Something went wrong|Une erreur est survenue/i.test(t)) { status = 'en erreur'; note += 'page d\'erreur; '; }
           if (/Pack Business ou Premium requis|Fonctionnalité Premium/.test(t)) { status = 'absent'; note += 'verrou de pack affiché; '; }
           await page.screenshot({ path: `${OUT}/preuves/${id}.png` });
         }

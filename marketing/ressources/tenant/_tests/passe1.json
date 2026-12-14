@@ -1,0 +1,264 @@
+[
+ {
+  "id": "S1-inscription",
+  "url": "/signup",
+  "http": 200,
+  "status": "prêt",
+  "note": "",
+  "console": []
+ },
+ {
+  "id": "S1-connexion-oubli",
+  "url": "/recover",
+  "http": 200,
+  "status": "prêt",
+  "note": "",
+  "console": []
+ },
+ {
+  "id": "S16-onboarding",
+  "url": "/onboarding",
+  "http": 200,
+  "status": "prêt",
+  "note": "",
+  "console": []
+ },
+ {
+  "id": "S12-dashboard",
+  "url": "/dashboard",
+  "http": 200,
+  "status": "prêt",
+  "note": "",
+  "console": []
+ },
+ {
+  "id": "S15-profil",
+  "url": "/profile",
+  "http": 200,
+  "status": "prêt",
+  "note": "",
+  "console": []
+ },
+ {
+  "id": "S2-exercices",
+  "url": "/annees",
+  "http": 200,
+  "status": "prêt",
+  "note": "",
+  "console": []
+ },
+ {
+  "id": "S2-exercice-creer",
+  "url": "/annees",
+  "http": 200,
+  "status": "prêt",
+  "note": "",
+  "console": []
+ },
+ {
+  "id": "S2b-formule",
+  "url": "/annees",
+  "http": 200,
+  "status": "absent",
+  "note": "locator.click: Timeout 30000ms exceeded.",
+  "console": []
+ },
+ {
+  "id": "S3-boutiques",
+  "url": "/stores",
+  "http": 200,
+  "status": "prêt",
+  "note": "",
+  "console": []
+ },
+ {
+  "id": "S3-boutique-creer",
+  "url": "/stores",
+  "http": 200,
+  "status": "prêt",
+  "note": "",
+  "console": []
+ },
+ {
+  "id": "S3-boutique-articles",
+  "url": "/stores",
+  "http": 200,
+  "status": "prêt",
+  "note": "",
+  "console": []
+ },
+ {
+  "id": "S3-boutique-capital",
+  "url": "/stores",
+  "http": 200,
+  "status": "prêt",
+  "note": "",
+  "console": []
+ },
+ {
+  "id": "S3-boutique-fiche",
+  "url": "/stores",
+  "http": 200,
+  "status": "prêt",
+  "note": "",
+  "console": []
+ },
+ {
+  "id": "S4-articles",
+  "url": "/products",
+  "http": 200,
+  "status": "en erreur",
+  "note": "page d'erreur;",
+  "console": []
+ },
+ {
+  "id": "S4-article-creer",
+  "url": "/products",
+  "http": 200,
+  "status": "en erreur",
+  "note": "page d'erreur;",
+  "console": []
+ },
+ {
+  "id": "S5-agents",
+  "url": "/agents",
+  "http": 200,
+  "status": "prêt",
+  "note": "",
+  "console": []
+ },
+ {
+  "id": "S5-agent-creer",
+  "url": "/agents",
+  "http": 200,
+  "status": "prêt",
+  "note": "",
+  "console": []
+ },
+ {
+  "id": "S8-stocks",
+  "url": "/stocks",
+  "http": 200,
+  "status": "prêt",
+  "note": "",
+  "console": []
+ },
+ {
+  "id": "S9-clients",
+  "url": "/clients",
+  "http": 200,
+  "status": "prêt",
+  "note": "",
+  "console": []
+ },
+ {
+  "id": "S9-promotion-creer",
+  "url": "/clients",
+  "http": 200,
+  "status": "prêt",
+  "note": "",
+  "console": [
+   "pageerror: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-mi"
+  ]
+ },
+ {
+  "id": "S9-promotion-audience",
+  "url": "/clients",
+  "http": 200,
+  "status": "absent",
+  "note": "aucune promotion existante",
+  "console": [
+   "pageerror: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-mi"
+  ]
+ },
+ {
+  "id": "S10-liquidites",
+  "url": "/liquidites/2026",
+  "http": 200,
+  "status": "en erreur",
+  "note": "page d'erreur;",
+  "console": []
+ },
+ {
+  "id": "S10-liquidite-creer",
+  "url": "/liquidites/2026",
+  "http": 200,
+  "status": "en erreur",
+  "note": "page d'erreur;",
+  "console": []
+ },
+ {
+  "id": "S10-creances",
+  "url": "/creances/2026",
+  "http": 200,
+  "status": "prêt",
+  "note": "",
+  "console": []
+ },
+ {
+  "id": "S10-dettes",
+  "url": "/dettes/2026",
+  "http": 200,
+  "status": "prêt",
+  "note": "",
+  "console": []
+ },
+ {
+  "id": "S10-fonds",
+  "url": "/fonds",
+  "http": 200,
+  "status": "prêt",
+  "note": "",
+  "console": []
+ },
+ {
+  "id": "S11-immobilisations",
+  "url": "/immobilisations",
+  "http": 200,
+  "status": "prêt",
+  "note": "",
+  "console": []
+ },
+ {
+  "id": "S11-immobilisation-creer",
+  "url": "/immobilisations",
+  "http": 200,
+  "status": "prêt",
+  "note": "",
+  "console": [
+   "pageerror: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-mi"
+  ]
+ },
+ {
+  "id": "S13-journal",
+  "url": "/comptabilite/journal",
+  "http": 200,
+  "status": "prêt",
+  "note": "",
+  "console": []
+ },
+ {
+  "id": "S13-cloture",
+  "url": "/comptabilite/cloture",
+  "http": 200,
+  "status": "prêt",
+  "note": "",
+  "console": []
+ },
+ {
+  "id": "B5-analyses",
+  "url": "/intelligence",
+  "http": 200,
+  "status": "prêt",
+  "note": "",
+  "console": []
+ },
+ {
+  "id": "P2-conseiller-ia",
+  "url": "/advisor",
+  "http": 200,
+  "status": "prêt",
+  "note": "",
+  "console": []
+ }
+]

@@ -4,101 +4,41 @@ import React, { useMemo } from "react";
 
 import Money from "@/components/common/Money";
 import { useCurrency } from "@/context/CurrencyContext";
-import {
-  convertMoney,
-  formatAmount,
-  isCurrency,
-  isValidRate,
-  type Currency,
-} from "@/lib/utils/money";
+import { totalsByCurrency, type CurrencyLine } from "@/lib/utils/money";
 
-export interface AmountLine {
-  /** Montant signé : une sortie s'écrit en négatif. */
-  amount: number;
-  /** Devise d'origine de la ligne. */
-  currency: string;
-}
+export type AmountLine = CurrencyLine;
 
 /**
- * Total de lignes en devises mixtes. Chaque ligne est convertie vers la devise
- * préférée avant d'être additionnée. Sans taux utilisable, les devises ne sont
- * jamais mélangées : un total par devise est affiché.
+ * Un total PAR DEVISE présente dans les lignes, jamais une somme croisée.
+ * Si la préférence est USD ou CDF, seules les lignes de cette devise comptent
+ * (et un 0 est affiché si aucune ligne). En « Toutes », un total par devise
+ * présente, l'un sous l'autre.
  */
-export function MoneyTotal({
+export function MoneyTotals({
   lines,
-  rate,
   className = "",
+  emptyLabel = "Aucun montant",
 }: {
-  lines: AmountLine[];
-  /** Taux (CDF pour 1 USD) de l'exercice ; à défaut, celui du layout. */
-  rate?: number | null;
+  lines: readonly AmountLine[];
   className?: string;
+  emptyLabel?: string;
 }) {
-  const { currency: preferred, rate: layoutRate } = useCurrency();
-  const effectiveRate = isValidRate(rate) ? rate : layoutRate;
+  const { preference } = useCurrency();
+  const totals = useMemo(() => totalsByCurrency(lines, preference), [lines, preference]);
 
-  const result = useMemo(() => {
-    const known = lines.filter((line) => isCurrency(line.currency));
-    const ignored = lines.length - known.length;
-    const needsRate = known.some((line) => line.currency !== preferred);
-
-    if (!needsRate || isValidRate(effectiveRate)) {
-      let total = 0;
-      for (const line of known) {
-        total += convertMoney(
-          line.amount,
-          line.currency as Currency,
-          preferred,
-          effectiveRate,
-        ) ?? 0;
-      }
-      return { kind: "single" as const, total, converted: needsRate, ignored };
-    }
-
-    const byCurrency: Partial<Record<Currency, number>> = {};
-    for (const line of known) {
-      const currency = line.currency as Currency;
-      byCurrency[currency] = (byCurrency[currency] ?? 0) + line.amount;
-    }
-    return { kind: "split" as const, byCurrency, ignored };
-  }, [lines, preferred, effectiveRate]);
+  if (totals.length === 0) {
+    return preference === "ALL" ? (
+      <span className={className}>{emptyLabel}</span>
+    ) : (
+      <Money amount={0} currency={preference} className={className} />
+    );
+  }
 
   return (
-    <span className={`tabular-nums ${className}`}>
-      {result.kind === "single" ? (
-        <span
-          title={
-            result.converted
-              ? `Montants convertis au taux 1 USD = ${formatAmount(effectiveRate, "CDF")}.`
-              : undefined
-          }
-        >
-          {result.converted && <span aria-hidden="true">≈ </span>}
-          {result.converted && <span className="sr-only">Environ </span>}
-          <Money amount={result.total} currency={preferred} />
-        </span>
-      ) : (
-        <span className="flex flex-col">
-          {(Object.keys(result.byCurrency) as Currency[]).map((currency) => (
-            <Money
-              key={currency}
-              amount={result.byCurrency[currency] ?? 0}
-              currency={currency}
-              nativeOnly
-            />
-          ))}
-          <span className="mt-1 block text-body font-normal text-gray-500 dark:text-gray-400">
-            Aucun taux de change n&apos;est défini pour cet exercice : les
-            devises sont totalisées séparément.
-          </span>
-        </span>
-      )}
-      {result.ignored > 0 && (
-        <span className="mt-1 block text-body font-normal text-gray-500 dark:text-gray-400">
-          {result.ignored} ligne{result.ignored > 1 ? "s" : ""} dans une autre
-          devise non comptée{result.ignored > 1 ? "s" : ""}.
-        </span>
-      )}
+    <span className={`flex flex-col ${className}`}>
+      {totals.map((total) => (
+        <Money key={total.currency} amount={total.amount} currency={total.currency} />
+      ))}
     </span>
   );
 }

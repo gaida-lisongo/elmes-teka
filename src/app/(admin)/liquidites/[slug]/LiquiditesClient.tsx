@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import ArgentSummary, { MoneyTotal } from "@/components/common/ArgentSummary";
+import ArgentSummary, { MoneyTotals } from "@/components/common/ArgentSummary";
 import ArgentTabs from "@/components/common/ArgentTabs";
 import EmptyState from "@/components/common/EmptyState";
 import Money from "@/components/common/Money";
@@ -15,7 +15,7 @@ import Badge from "@/components/ui/badge/Badge";
 import { Drawer } from "@/components/ui/drawer";
 import { useCurrency } from "@/context/CurrencyContext";
 import { PlusIcon } from "@/icons";
-import { isCurrency, type Currency } from "@/lib/utils/money";
+import { isCurrency, type Currency, formCurrency } from "@/lib/utils/money";
 
 import { createLiquidite } from "@/actions/liquidites.actions";
 
@@ -66,14 +66,12 @@ export default function LiquiditesClient({
   shopId,
   anneeId,
   slug,
-  rate,
   initialData,
   role,
 }: {
   shopId: string;
   anneeId: string;
   slug: string;
-  rate: number;
   initialData: LiquiditesData | null;
   role: "TENANT" | "SALER";
 }) {
@@ -84,7 +82,7 @@ export default function LiquiditesClient({
     libelle: "",
     type: "ENTREE" as LiquiditeType,
     montant: "",
-    currency: preferred as Currency,
+    currency: formCurrency(preferred),
     dateOperation: today,
     description: "",
   });
@@ -175,15 +173,15 @@ export default function LiquiditesClient({
         metrics={
           <ArgentSummary
             label="Solde de trésorerie"
-            main={<MoneyTotal lines={soldeLines} rate={rate} />}
+            main={<MoneyTotals lines={soldeLines} />}
             details={[
               {
                 label: "Entrées validées",
-                value: <MoneyTotal lines={entreeLines} rate={rate} />,
+                value: <MoneyTotals lines={entreeLines} />,
               },
               {
                 label: "Sorties validées",
-                value: <MoneyTotal lines={sortieLines} rate={rate} />,
+                value: <MoneyTotals lines={sortieLines} />,
               },
               { label: "Opérations", value: items.length },
             ]}
@@ -289,8 +287,6 @@ export default function LiquiditesClient({
                           <Money
                             amount={item.montant}
                             currency={item.currency}
-                            rate={rate}
-                            showOriginal
                           />
                         ) : (
                           `${item.montant} ${item.currency}`

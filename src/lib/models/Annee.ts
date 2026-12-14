@@ -55,7 +55,7 @@ export interface IAnnee {
   provider: IAnneeProvider;
   /** Crédits IA — disponibles uniquement avec le pack Premium */
   aiCredits?: IAiCredits;
-  /** Taux de change facultatif : CDF pour 1 USD. Repli sur process.env.EXCHANGE. */
+  /** Obsolète : plus aucune conversion de devise. Propriété conservée pour les documents existants, non lue. */
   exchangeRate?: number | null;
   createdAt: Date;
   updatedAt: Date;

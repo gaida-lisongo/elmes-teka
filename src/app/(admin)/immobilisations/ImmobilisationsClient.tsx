@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import ArgentSummary, { MoneyTotal } from "@/components/common/ArgentSummary";
+import ArgentSummary, { MoneyTotals } from "@/components/common/ArgentSummary";
 import ArgentTabs from "@/components/common/ArgentTabs";
 import EmptyState from "@/components/common/EmptyState";
 import Money from "@/components/common/Money";
@@ -98,14 +98,12 @@ export default function ImmobilisationsClient({
   anneeId,
   slug,
   exerciceLabel,
-  rate,
   initialData,
 }: {
   shopId: string;
   anneeId: string;
   slug: string | null;
   exerciceLabel: string | null;
-  rate: number;
   initialData: IImmobilisationSerialized[] | null;
 }) {
   const router = useRouter();
@@ -258,18 +256,16 @@ export default function ImmobilisationsClient({
             <ArgentSummary
               label="Valeur nette des biens actifs"
               main={
-                <MoneyTotal
+                <MoneyTotals
                   lines={actifs.map((i) => ({ amount: i.valeurNette, currency: i.currency ?? "CDF" }))}
-                  rate={rate}
                 />
               }
               details={[
                 {
                   label: "Valeur d'achat des biens actifs",
                   value: (
-                    <MoneyTotal
+                    <MoneyTotals
                       lines={actifs.map((i) => ({ amount: i.valeurAchat, currency: i.currency ?? "CDF" }))}
-                      rate={rate}
                     />
                   ),
                 },
@@ -403,10 +399,10 @@ export default function ImmobilisationsClient({
                           {item.dureeVieAns} an{item.dureeVieAns > 1 ? "s" : ""}
                         </td>
                         <td className="px-4 py-3 text-right">
-                          <Money amount={item.valeurAchat} currency={item.currency ?? "CDF"} rate={rate} />
+                          <Money amount={item.valeurAchat} currency={item.currency ?? "CDF"} />
                         </td>
                         <td className="px-4 py-3 text-right font-medium">
-                          <Money amount={item.valeurNette} currency={item.currency ?? "CDF"} rate={rate} />
+                          <Money amount={item.valeurNette} currency={item.currency ?? "CDF"} />
                         </td>
                         <td className="px-4 py-3">
                           <Badge color={STATUS_COLOR[item.status]}>

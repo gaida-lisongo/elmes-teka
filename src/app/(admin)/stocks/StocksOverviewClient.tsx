@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import EmptyState from "@/components/common/EmptyState";
 import Money from "@/components/common/Money";
+import { MoneyTotals } from "@/components/common/ArgentSummary";
 import ResourcePageShell from "@/components/common/ResourcePageShell";
 import Label from "@/components/form/Label";
 import Select from "@/components/form/Select";
@@ -17,6 +18,8 @@ interface StockRow {
   productDesignation: string;
   qte: number;
   prixUnitaire: number | null;
+  /** Devise du prix ; null si aucun prix dans la devise choisie. */
+  currency: Currency | null;
   valeurTotale: number | null;
   seuilCritique: number;
 }
@@ -24,9 +27,6 @@ interface StockRow {
 interface Props {
   anneeLabel: string | null;
   rows: StockRow[];
-  totalValeur: number;
-  /** Devise d'affichage : les prix et valeurs sont déjà exprimés dans cette devise. */
-  currency: Currency;
 }
 
 type Level = "critical" | "warning" | "ok";
@@ -55,8 +55,6 @@ function LevelBadge({ qte, level }: { qte: number; level: Level }) {
 export default function StocksOverviewClient({
   anneeLabel,
   rows,
-  totalValeur,
-  currency,
 }: Props) {
   const stores = Array.from(
     new Map(rows.map((r) => [r.storeId, r.storeDesignation])).entries(),
@@ -81,10 +79,11 @@ export default function StocksOverviewClient({
   const ruptures = filtered.filter((f) => f.level === "critical").length;
   const faibles = filtered.filter((f) => f.level === "warning").length;
   const sansPrix = filtered.filter((f) => f.row.valeurTotale === null).length;
-  const filteredValeur =
-    selectedStore === "all"
-      ? totalValeur
-      : filtered.reduce((sum, f) => sum + (f.row.valeurTotale ?? 0), 0);
+  const valeurLines = filtered.flatMap((f) =>
+    f.row.valeurTotale !== null && f.row.currency
+      ? [{ amount: f.row.valeurTotale, currency: f.row.currency }]
+      : [],
+  );
 
   return (
     <ResourcePageShell
@@ -121,9 +120,8 @@ export default function StocksOverviewClient({
             )}
             <p className="text-body text-gray-600 dark:text-gray-400">
               Valeur du stock :{" "}
-              <Money
-                amount={filteredValeur}
-                currency={currency}
+              <MoneyTotals
+                lines={valeurLines}
                 className="text-section font-semibold text-brand-800 dark:text-white/90"
               />
               {sansPrix > 0 && (
@@ -202,14 +200,14 @@ export default function StocksOverviewClient({
                       {row.prixUnitaire === null ? (
                         <span className="text-gray-500">Prix non renseigné</span>
                       ) : (
-                        <Money amount={row.prixUnitaire} currency={currency} />
+                        <Money amount={row.prixUnitaire} currency={row.currency ?? "USD"} />
                       )}
                     </td>
                     <td className="px-4 py-3 text-right font-medium">
                       {row.valeurTotale === null ? (
                         <span className="text-gray-500">–</span>
                       ) : (
-                        <Money amount={row.valeurTotale} currency={currency} />
+                        <Money amount={row.valeurTotale} currency={row.currency ?? "USD"} />
                       )}
                     </td>
                   </tr>

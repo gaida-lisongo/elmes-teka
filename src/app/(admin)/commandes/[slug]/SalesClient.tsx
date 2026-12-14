@@ -57,8 +57,6 @@ interface Props {
   slug: string;
   header: any;
   initialSales: SalesData | null;
-  taux: number;
-  exchange: number;
 }
 
 /* ------------------------------------------------------------------ */
@@ -164,15 +162,12 @@ export default function SalesClient({
   slug,
   header,
   initialSales,
-  taux,
-  exchange,
 }: Props) {
 
   // Data
   const [data, setData] = useState<SalesData | null>(initialSales);
 
   // Metrics currency toggle
-  const [displayCurrency, setDisplayCurrency] = useState<"ORIGINAL" | "USD" | "CDF">("CDF");
 
   // Drawer
   const [open, setOpen] = useState(false);
@@ -215,19 +210,6 @@ export default function SalesClient({
     const r = await listSales(slug, 1, "", "");
     if (r.success) setData(r.data);
   }, [slug]);
-
-  /* ---- currency conversion ---- */
-  const convertAmount = useCallback(
-    (amount: number, currency: string): { amount: number; currency: string } => {
-      if (displayCurrency === "ORIGINAL") return { amount, currency };
-      if (displayCurrency === "USD" && currency === "CDF" && exchange > 0)
-        return { amount: Math.round((amount / exchange) * 100) / 100, currency: "USD" };
-      if (displayCurrency === "CDF" && currency === "USD" && taux > 0)
-        return { amount: Math.round(amount * taux), currency: "CDF" };
-      return { amount, currency };
-    },
-    [displayCurrency, taux, exchange],
-  );
 
   /* ---- actions ---- */
   const addProduct = useCallback(
@@ -305,12 +287,9 @@ export default function SalesClient({
     if (!r.success || !r.data) return;
 
     const d = r.data;
-    const toCDF = (amount: number, currency: string): number => {
-      if (currency === "CDF") return amount;
-      if (currency === "USD" && taux > 0) return Math.round(amount * taux);
-      return amount;
-    };
     const fmt = (n: number) => n.toLocaleString("fr-FR");
+    const money = (amount: number, currency: string): string =>
+      `${fmt(amount)} ${currency === "USD" ? "USD" : "FC"}`;
 
     const linesHtml = d.lines
       .map(
@@ -318,9 +297,9 @@ export default function SalesClient({
         <tr>
           <td>${l.designation}${l.code ? ` <span class="code">(${l.code})</span>` : ""}</td>
           <td class="center">${l.qte}</td>
-          <td class="right">${fmt(toCDF(l.unitPrice, l.currency))} FC</td>
+          <td class="right">${money(l.unitPrice, l.currency)}</td>
           <td class="center">${l.reduction}%</td>
-          <td class="right">${fmt(toCDF(l.total, l.currency))} FC</td>
+          <td class="right">${money(l.total, l.currency)}</td>
         </tr>`,
       )
       .join("");
@@ -400,9 +379,9 @@ export default function SalesClient({
     </tbody>
   </table>
   <div class="totals">
-    <div class="row"><span>Sous-total</span><span class="val">${fmt(toCDF(d.subtotal, d.currency))} FC</span></div>
-    <div class="row"><span>Réduction</span><span class="val">−${fmt(toCDF(d.discountAmount, d.currency))} FC</span></div>
-    <div class="row total"><span>Total</span><span class="val">${fmt(toCDF(d.totalAmount, d.currency))} FC</span></div>
+    <div class="row"><span>Sous-total</span><span class="val">${money(d.subtotal, d.currency)}</span></div>
+    <div class="row"><span>Réduction</span><span class="val">−${money(d.discountAmount, d.currency)}</span></div>
+    <div class="row total"><span>Total</span><span class="val">${money(d.totalAmount, d.currency)}</span></div>
   </div>
   <div class="footer">
     <p>Facture générée par <span class="brand">ELMES-TEKA</span></p>
@@ -439,18 +418,16 @@ export default function SalesClient({
     .filter((x) => x.currency === "CDF")
     .reduce((s, x) => s + x.totalAmount, 0);
 
-  // Revenue with conversion for unified display
-  const revenueConverted = confirmedItems.reduce((s, x) => {
-    const c = convertAmount(x.totalAmount, x.currency);
-    return s + c.amount;
-  }, 0);
-  const revenueCurrency =
-    displayCurrency !== "ORIGINAL"
-      ? displayCurrency
-      : confirmedItems[0]?.currency ?? "";
-  const avgBasket = confirmedItems.length
-    ? Math.round(revenueConverted / confirmedItems.length)
-    : 0;
+  // Panier moyen par devise : jamais de conversion entre devises.
+  const avgBasketIn = (cur: string) => {
+    const same = confirmedItems.filter((x) => x.currency === cur);
+    return same.length
+      ? formatCurrency(
+          Math.round(same.reduce((s, x) => s + x.totalAmount, 0) / same.length),
+          cur,
+        )
+      : "—";
+  };
 
   const linesTotal = lines.reduce((s, l) => s + l.quantity * l.price, 0);
   const linesCurrency = lines[0]?.currency ?? "";
@@ -468,26 +445,6 @@ export default function SalesClient({
                 {notice}
               </p>
             )}
-            {/* Currency toggle */}
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-gray-500">Monnaie :</span>
-              <div className="flex rounded-lg border border-gray-300 dark:border-gray-700">
-                {(["ORIGINAL", "USD", "CDF"] as const).map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => setDisplayCurrency(c)}
-                    className={`px-3 py-1 text-xs font-medium first:rounded-l-lg last:rounded-r-lg ${
-                      displayCurrency === c
-                        ? "bg-brand-500 text-white"
-                        : "bg-white text-gray-600 hover:bg-gray-50 dark:bg-gray-900 dark:text-gray-400"
-                    }`}
-                  >
-                    {c === "ORIGINAL" ? "Originale" : c}
-                  </button>
-                ))}
-              </div>
-            </div>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
               <Metric label="Transactions" value={confirmedItems.length} />
               <Metric label="Annulees" value={cancelledItems.length} />
@@ -499,14 +456,8 @@ export default function SalesClient({
                 label="CA (CDF)"
                 value={formatCurrency(revenueCDF, "CDF")}
               />
-              <Metric
-                label="Panier moyen"
-                value={
-                  confirmedItems.length
-                    ? formatCurrency(avgBasket, revenueCurrency)
-                    : "—"
-                }
-              />
+              <Metric label="Panier moyen (USD)" value={avgBasketIn("USD")} />
+              <Metric label="Panier moyen (CDF)" value={avgBasketIn("CDF")} />
             </div>
           </div>
         }
@@ -690,8 +641,6 @@ export default function SalesClient({
             {/* Product search */}
             <ProductSearch
               slug={slug}
-              taux={taux}
-              exchange={exchange}
               selectedIds={lines.map((l) => l.productId)}
               onAdd={addProduct}
             />

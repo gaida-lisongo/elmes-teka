@@ -6,7 +6,6 @@ import connectToDb from "@/lib/utils/db";
 import Annee from "@/lib/models/Annee";
 import Store from "@/lib/models/Store";
 import LiquiditesClient from "./LiquiditesClient";
-import { getExchangeRate } from "@/lib/utils/exchange-rate";
 
 import { getLiquidites } from "@/actions/liquidites.actions";
 
@@ -53,7 +52,6 @@ export default async function LiquiditesPage({
     storeDesignation = store.designation;
   }
 
-  const rate = await getExchangeRate(tenantId, anneeId);
 
   let initialData: any = null;
   try {
@@ -88,7 +86,6 @@ export default async function LiquiditesPage({
       shopId={shopId}
       anneeId={anneeId}
       slug={slug}
-      rate={rate}
       initialData={initialData}
       role={shell.account.type}
     />

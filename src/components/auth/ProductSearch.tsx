@@ -16,16 +16,12 @@ export interface ProductResult {
 
 interface ProductSearchProps {
   slug: string;
-  taux: number;
-  exchange: number;
   selectedIds: string[];
   onAdd: (product: ProductResult) => void;
 }
 
 export default function ProductSearch({
   slug,
-  taux,
-  exchange,
   selectedIds,
   onAdd,
 }: ProductSearchProps) {
@@ -33,7 +29,6 @@ export default function ProductSearch({
   const [results, setResults] = useState<ProductResult[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [message, setMessage] = useState("");
-  const [displayCurrency, setDisplayCurrency] = useState<"ORIGINAL" | "USD" | "CDF">("CDF");
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -56,19 +51,8 @@ export default function ProductSearch({
     return () => window.clearTimeout(timer);
   }, [query, slug, selectedIds]);
 
-  function convertPrice(price: { amount: number; currency: string }) {
-    if (displayCurrency === "ORIGINAL") return price;
-    if (displayCurrency === "USD" && price.currency === "CDF" && exchange > 0) {
-      return { amount: Math.round((price.amount / exchange) * 100) / 100, currency: "USD" };
-    }
-    if (displayCurrency === "CDF" && price.currency === "USD" && taux > 0) {
-      return { amount: Math.round(price.amount * taux), currency: "CDF" };
-    }
-    return price;
-  }
-
   function formatPrice(price: { amount: number; currency: string }) {
-    const p = convertPrice(price);
+    const p = price;
     if (p.currency === "USD") return `$${p.amount.toFixed(2)}`;
     return `${p.amount.toLocaleString("fr-FR")} FC`;
   }
@@ -89,30 +73,13 @@ export default function ProductSearch({
             </span>
           )}
         </div>
-        <div className="flex rounded-lg border border-gray-300 dark:border-gray-700">
-          {(["ORIGINAL", "USD", "CDF"] as const).map((c) => (
-            <button
-              key={c}
-              type="button"
-              onClick={() => setDisplayCurrency(c)}
-              className={`px-2 py-2 text-xs font-medium first:rounded-l-lg last:rounded-r-lg ${
-                displayCurrency === c
-                  ? "bg-brand-500 text-white"
-                  : "bg-white text-gray-600 hover:bg-gray-50 dark:bg-gray-900 dark:text-gray-400"
-              }`}
-            >
-              {c === "ORIGINAL" ? "Orig." : c}
-            </button>
-          ))}
-        </div>
       </div>
 
       {results.length > 0 && (
         <div className="max-h-80 space-y-1 overflow-y-auto rounded-xl border border-gray-200 dark:border-gray-700">
           {results.map((p) => {
             const price = p.price?.[0];
-            const converted = price ? convertPrice(price) : null;
-            return (
+                        return (
               <button
                 key={p.id}
                 type="button"
@@ -135,15 +102,12 @@ export default function ProductSearch({
                   </p>
                 </div>
                 <div className="text-right">
-                  {converted ? (
+                  {price ? (
                     <p className="text-sm font-semibold text-gray-800 dark:text-white/90">
                       {formatPrice(price!)}
                     </p>
                   ) : (
                     <p className="text-xs text-gray-400">—</p>
-                  )}
-                  {displayCurrency !== "ORIGINAL" && price && displayCurrency !== price.currency && (
-                    <p className="text-xs text-gray-400">converti</p>
                   )}
                 </div>
                 <PlusIcon className="text-brand-500" />

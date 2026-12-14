@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import ArgentSummary, { MoneyTotal } from "@/components/common/ArgentSummary";
+import ArgentSummary, { MoneyTotals } from "@/components/common/ArgentSummary";
 import ArgentTabs from "@/components/common/ArgentTabs";
 import EmptyState from "@/components/common/EmptyState";
 import Money from "@/components/common/Money";
@@ -15,7 +15,7 @@ import Badge from "@/components/ui/badge/Badge";
 import { Drawer } from "@/components/ui/drawer";
 import { useCurrency } from "@/context/CurrencyContext";
 import { PlusIcon } from "@/icons";
-import { isCurrency, type Currency } from "@/lib/utils/money";
+import { isCurrency, type Currency, formCurrency } from "@/lib/utils/money";
 
 import { createFonds } from "@/actions/fonds.actions";
 
@@ -60,14 +60,12 @@ export default function FondsClient({
   anneeId,
   slug,
   exerciceLabel,
-  rate,
   initialData,
 }: {
   shopId: string;
   anneeId: string;
   slug: string | null;
   exerciceLabel: string | null;
-  rate: number;
   initialData: IFondsSerialized[] | null;
 }) {
   const router = useRouter();
@@ -77,7 +75,7 @@ export default function FondsClient({
     libelle: "",
     type: "APPORT" as FondsType,
     montant: "",
-    currency: preferred as Currency,
+    currency: formCurrency(preferred),
     dateOperation: today,
     description: "",
   });
@@ -165,15 +163,15 @@ export default function FondsClient({
           anneeId ? (
             <ArgentSummary
               label="Fonds propres"
-              main={<MoneyTotal lines={soldeLines} rate={rate} />}
+              main={<MoneyTotals lines={soldeLines} />}
               details={[
                 {
                   label: "Apports validés",
-                  value: <MoneyTotal lines={apportLines} rate={rate} />,
+                  value: <MoneyTotals lines={apportLines} />,
                 },
                 {
                   label: "Retraits validés",
-                  value: <MoneyTotal lines={retraitLines} rate={rate} />,
+                  value: <MoneyTotals lines={retraitLines} />,
                 },
                 { label: "Opérations", value: items.length },
               ]}
@@ -290,8 +288,6 @@ export default function FondsClient({
                           <Money
                             amount={item.montant}
                             currency={item.currency}
-                            rate={rate}
-                            showOriginal
                           />
                         ) : (
                           `${item.montant} ${item.currency}`

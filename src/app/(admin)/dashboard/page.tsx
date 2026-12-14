@@ -12,7 +12,6 @@ import { getTenantSession } from "@/lib/auth/require-tenant";
 import { getSession } from "@/lib/auth/session";
 import EmptyState from "@/components/common/EmptyState";
 import { getPreferredCurrency } from "@/lib/utils/currency-server";
-import { getExchangeRate } from "@/lib/utils/exchange-rate";
 import { getDashboardData } from "@/lib/dashboard/data";
 import { getReferralSummary } from "@/lib/payments/pricing";
 import { appOrigin } from "@/lib/utils/app-url";
@@ -47,11 +46,7 @@ export default async function DashboardPage({
     : null;
   const session = await getSession();
   const tenantId = session?.tenantId;
-  const [preferred, rate, targetRate] = await Promise.all([
-    getPreferredCurrency(),
-    getExchangeRate(tenantId),
-    getExchangeRate(tenantId, data.selectedTargetExercise),
-  ]);
+  const preferred = await getPreferredCurrency();
   const today = new Date().toLocaleDateString("fr-FR", {
     weekday: "long",
     day: "numeric",
@@ -118,13 +113,13 @@ export default async function DashboardPage({
         </div>
       ) : (
         <div className="col-span-12">
-          <EcommerceMetrics today={data.today} preferred={preferred} rate={rate} />
+          <EcommerceMetrics today={data.today} preference={preferred} />
         </div>
       )}
 
       {isTenant && data.stores.length > 0 && (
         <div className="col-span-12">
-          <StoreSupervision stores={data.stores} preferred={preferred} rate={rate} />
+          <StoreSupervision stores={data.stores} />
         </div>
       )}
 
@@ -135,7 +130,6 @@ export default async function DashboardPage({
               balances={data.balances}
               exercises={data.exercises}
               selected={data.selectedTargetExercise}
-              rate={targetRate}
               ranking={data.ranking}
               scope={data.scope}
             />

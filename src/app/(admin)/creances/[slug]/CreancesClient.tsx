@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import ArgentSummary, { MoneyTotal } from "@/components/common/ArgentSummary";
+import ArgentSummary, { MoneyTotals } from "@/components/common/ArgentSummary";
 import ArgentTabs from "@/components/common/ArgentTabs";
 import EmptyState from "@/components/common/EmptyState";
 import Money from "@/components/common/Money";
@@ -16,7 +16,7 @@ import Badge from "@/components/ui/badge/Badge";
 import { Drawer } from "@/components/ui/drawer";
 import { useCurrency } from "@/context/CurrencyContext";
 import { CheckLineIcon, PlusIcon } from "@/icons";
-import { isCurrency, type Currency } from "@/lib/utils/money";
+import { isCurrency, type Currency, formCurrency } from "@/lib/utils/money";
 
 import { createCreance, marquerRecouvree } from "@/actions/creances.actions";
 
@@ -75,14 +75,12 @@ export default function CreancesClient({
   shopId,
   anneeId,
   slug,
-  rate,
   initialData,
   role,
 }: {
   shopId: string;
   anneeId: string;
   slug: string;
-  rate: number;
   initialData: CreancesData | null;
   role: "TENANT" | "SALER";
 }) {
@@ -91,7 +89,7 @@ export default function CreancesClient({
   const makeForm = () => ({
     clientId: "",
     montant: "",
-    currency: preferred as Currency,
+    currency: formCurrency(preferred),
     dateEcheance: "",
     description: "",
   });
@@ -187,18 +185,18 @@ export default function CreancesClient({
         metrics={
           <ArgentSummary
             label="Reste à recouvrer"
-            main={<MoneyTotal lines={toLines(enCours)} rate={rate} />}
+            main={<MoneyTotals lines={toLines(enCours)} />}
             details={[
               { label: "Créances en cours", value: enCours.length },
               {
                 label: "Déjà recouvrées",
-                value: <MoneyTotal lines={toLines(recouvrees)} rate={rate} />,
+                value: <MoneyTotals lines={toLines(recouvrees)} />,
               },
               ...(contentieux.length > 0
                 ? [
                     {
                       label: "En contentieux",
-                      value: <MoneyTotal lines={toLines(contentieux)} rate={rate} />,
+                      value: <MoneyTotals lines={toLines(contentieux)} />,
                     },
                   ]
                 : []),
@@ -301,8 +299,6 @@ export default function CreancesClient({
                               <Money
                                 amount={item.montant}
                                 currency={item.currency}
-                                rate={rate}
-                                showOriginal
                               />
                             ) : (
                               `${item.montant} ${item.currency}`

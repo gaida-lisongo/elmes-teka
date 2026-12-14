@@ -65,15 +65,7 @@ const EMPTY_FORM = {
   fin: "",
   phone: "",
   currency: "USD" as "USD" | "CDF",
-  /** Taux de change facultatif, saisi en texte (CDF pour 1 USD). */
-  exchangeRate: "",
 };
-
-/** Texte saisi -> nombre, ou null si vide (pas de taux propre à l'exercice). */
-function parseRateInput(value: string): number | null {
-  const trimmed = value.trim().replace(",", ".");
-  return trimmed === "" ? null : Number(trimmed);
-}
 
 function AnneeCard({
   annee,
@@ -310,7 +302,6 @@ export default function AnneesClient({
       fin: formData.fin,
       phone: formData.phone,
       currency: formData.currency,
-      exchangeRate: parseRateInput(formData.exchangeRate),
       promoCode,
       plan,
     });
@@ -342,7 +333,6 @@ export default function AnneesClient({
     const res = await updateAnnee(editId, {
       debut: formData.debut,
       fin: formData.fin,
-      exchangeRate: parseRateInput(formData.exchangeRate),
     });
     setActionLoading(false);
     if (res.success) {
@@ -516,7 +506,6 @@ export default function AnneesClient({
                       fin: new Date(a.fin).toISOString().split("T")[0],
                       phone: "",
                       currency: a.provider.currency,
-                      exchangeRate: a.exchangeRate != null ? String(a.exchangeRate) : "",
                     });
                     setEditLocked(a.status !== "PENDING" || a.provider.status === "PAID" || Boolean(a.provider.orderNumber));
                     setFormErrors({});
@@ -596,20 +585,6 @@ export default function AnneesClient({
               onChange={(e) => setFormData({ ...formData, fin: e.target.value })}
               error={!!formErrors.fin}
               hint={formErrors.fin}
-            />
-          </div>
-          <div>
-            <Label htmlFor="create-exchange-rate">Taux de change (CDF pour 1 USD)</Label>
-            <Input
-              id="create-exchange-rate"
-              type="number"
-              step={0.01}
-              min="0"
-              value={formData.exchangeRate}
-              onChange={(e) => setFormData({ ...formData, exchangeRate: e.target.value })}
-              placeholder="Facultatif, par exemple 2800"
-              error={!!formErrors.exchangeRate}
-              hint={formErrors.exchangeRate || "Facultatif. Sert à convertir les montants entre USD et CDF. Sans taux, le taux général de la plateforme s'applique."}
             />
           </div>
           <div>
@@ -710,7 +685,7 @@ export default function AnneesClient({
         isOpen={editDrawerOpen}
         onClose={() => setEditDrawerOpen(false)}
         title="Modifier l'exercice"
-        description={editLocked ? "Les dates de cet exercice sont verrouillées. Vous pouvez encore régler le taux de change." : "Modifiez les dates et le taux de change de l'exercice."}
+        description={editLocked ? "Les dates de cet exercice sont verrouillées. " : "Modifiez les dates de l'exercice."}
       >
         <div className="space-y-4">
           <div>
@@ -735,20 +710,6 @@ export default function AnneesClient({
               onChange={(e) => setFormData({ ...formData, fin: e.target.value })}
               error={!!formErrors.fin}
               hint={formErrors.fin}
-            />
-          </div>
-          <div>
-            <Label htmlFor="edit-exchange-rate">Taux de change (CDF pour 1 USD)</Label>
-            <Input
-              id="edit-exchange-rate"
-              type="number"
-              step={0.01}
-              min="0"
-              value={formData.exchangeRate}
-              onChange={(e) => setFormData({ ...formData, exchangeRate: e.target.value })}
-              placeholder="Facultatif, par exemple 2800"
-              error={!!formErrors.exchangeRate}
-              hint={formErrors.exchangeRate || "Facultatif. Sert à convertir les montants entre USD et CDF. Sans taux, le taux général de la plateforme s'applique."}
             />
           </div>
           {actionMessage && <p className="text-sm text-error-500">{actionMessage}</p>}

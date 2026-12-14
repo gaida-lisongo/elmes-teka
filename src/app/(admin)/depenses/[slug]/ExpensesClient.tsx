@@ -51,8 +51,6 @@ interface Props {
   slug: string;
   header: { store: { designation: string }; annee: { slug: string } };
   initialData: ExpensesData | null;
-  taux: number;
-  exchange: number;
 }
 
 /* ------------------------------------------------------------------ */
@@ -132,13 +130,8 @@ export default function ExpensesClient({
   slug,
   header,
   initialData,
-  taux,
-  exchange,
 }: Props) {
   const [data, setData] = useState<ExpensesData | null>(initialData);
-  const [displayCurrency, setDisplayCurrency] = useState<
-    "ORIGINAL" | "USD" | "CDF"
-  >("CDF");
 
   // Drawer
   const [open, setOpen] = useState(false);
@@ -154,22 +147,6 @@ export default function ExpensesClient({
     const r = await listExpenses(slug, 1, "", "");
     if (r.success) setData(r.data);
   }, [slug]);
-
-  /* ---- conversion ---- */
-  const convertAmount = useCallback(
-    (amount: number, currency: string) => {
-      if (displayCurrency === "ORIGINAL") return { amount, currency };
-      if (displayCurrency === "USD" && currency === "CDF" && exchange > 0)
-        return {
-          amount: Math.round((amount / exchange) * 100) / 100,
-          currency: "USD",
-        };
-      if (displayCurrency === "CDF" && currency === "USD" && taux > 0)
-        return { amount: Math.round(amount * taux), currency: "CDF" };
-      return { amount, currency };
-    },
-    [displayCurrency, taux, exchange],
-  );
 
   /* ---- actions ---- */
   const submit = async () => {
@@ -204,15 +181,6 @@ export default function ExpensesClient({
     .filter((x) => x.currency === "USD")
     .reduce((s, x) => s + x.totalAmount, 0);
 
-  const totalConverted = items.reduce((s, x) => {
-    const c = convertAmount(x.totalAmount, x.currency);
-    return s + c.amount;
-  }, 0);
-  const displayCur =
-    displayCurrency !== "ORIGINAL"
-      ? displayCurrency
-      : items[0]?.currency ?? "";
-
   const drawerTotal = lines.reduce((s, l) => s + (l.amount || 0), 0);
 
   /* ---- render ---- */
@@ -223,25 +191,6 @@ export default function ExpensesClient({
         description={`${header.store.designation} — Exercice ${header.annee.slug}`}
         metrics={
           <div className="space-y-3">
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-gray-500">Monnaie :</span>
-              <div className="flex rounded-lg border border-gray-300 dark:border-gray-700">
-                {(["ORIGINAL", "USD", "CDF"] as const).map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => setDisplayCurrency(c)}
-                    className={`px-3 py-1 text-xs font-medium first:rounded-l-lg last:rounded-r-lg ${
-                      displayCurrency === c
-                        ? "bg-brand-500 text-white"
-                        : "bg-white text-gray-600 hover:bg-gray-50 dark:bg-gray-900 dark:text-gray-400"
-                    }`}
-                  >
-                    {c === "ORIGINAL" ? "Originale" : c}
-                  </button>
-                ))}
-              </div>
-            </div>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
               <Metric label="Depenses" value={data?.total ?? 0} />
               <Metric

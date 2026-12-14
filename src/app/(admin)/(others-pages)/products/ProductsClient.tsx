@@ -19,7 +19,7 @@ import Input from "@/components/form/input/InputField";
 import Label from "@/components/form/Label";
 import Select from "@/components/form/Select";
 import { useCurrency } from "@/context/CurrencyContext";
-import { isCurrency, type Currency } from "@/lib/utils/money";
+import { formCurrency, isCurrency, type Currency } from "@/lib/utils/money";
 import { PencilIcon, BoxIcon } from "@/icons";
 
 interface ProductsClientProps {
@@ -88,7 +88,7 @@ function ProductCard({
   const status = STATUS_LABELS[product.status] ?? { label: product.status, color: "light" as const };
   const mainPhoto = product.photos?.[0]?.url;
   const prices: Array<{ amount: number; currency: string }> = product.price ?? [];
-  const mainPrice = prices.find((p) => p.currency === preferred) ?? prices[0];
+  const mainPrice = preferred === "ALL" ? prices[0] : prices.find((p) => p.currency === preferred);
 
   return (
     <div className="flex flex-col rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
@@ -115,6 +115,9 @@ function ProductCard({
                 currency={mainPrice.currency}
                 className="text-value font-semibold text-gray-800 dark:text-white/90"
               />
+            )}
+            {!mainPrice && preferred !== "ALL" && (
+              <span className="text-body text-gray-500 dark:text-gray-400">Pas de prix en {preferred}</span>
             )}
           </div>
           <p className="mt-2 text-body text-gray-500 dark:text-gray-400">
@@ -263,7 +266,7 @@ export default function ProductsClient({
 
   /* Create form */
   const [createStep, setCreateStep] = useState(1);
-  const [formData, setFormData] = useState<ProductFormData>(emptyForm(preferred));
+  const [formData, setFormData] = useState<ProductFormData>(emptyForm(formCurrency(preferred)));
   const [editId, setEditId] = useState<string | null>(null);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [actionLoading, setActionLoading] = useState(false);
@@ -291,7 +294,7 @@ export default function ProductsClient({
 
   const openCreate = () => {
     setCreateStep(1);
-    setFormData(emptyForm(preferred));
+    setFormData(emptyForm(formCurrency(preferred)));
     setFormErrors({});
     setActionMessage("");
     setCreateDrawerOpen(true);
@@ -323,7 +326,7 @@ export default function ProductsClient({
     if (res.success) {
       setCreateDrawerOpen(false);
       setCreateStep(1);
-      setFormData(emptyForm(preferred));
+      setFormData(emptyForm(formCurrency(preferred)));
       await refreshData();
     } else {
       if (res.errors) {

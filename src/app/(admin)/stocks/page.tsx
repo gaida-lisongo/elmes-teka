@@ -2,9 +2,8 @@ import { redirect } from "next/navigation";
 import { Types } from "mongoose";
 
 import { requireTenantSession } from "@/lib/auth/require-tenant";
-import { getExchangeRate } from "@/lib/utils/exchange-rate";
 import { getPreferredCurrency } from "@/lib/utils/currency-server";
-import { convertMoney, isCurrency, type Currency } from "@/lib/utils/money";
+import { isCurrency, matchesPreference, type Currency } from "@/lib/utils/money";
 import connectToDb from "@/lib/utils/db";
 import Annee from "@/lib/models/Annee";
 import Stock from "@/lib/models/Stock";
@@ -18,7 +17,8 @@ interface StockRow {
   productId: string;
   productDesignation: string;
   qte: number;
-  /** Prix unitaire dans la devise d'affichage ; null si aucun prix convertible. */
+  /** Devise du prix unitaire ; null si aucun prix dans la devise choisie. */
+  currency: Currency | null;
   prixUnitaire: number | null;
   valeurTotale: number | null;
   seuilCritique: number;
@@ -52,8 +52,6 @@ export default async function StocksOverviewPage() {
       <StocksOverviewClient
         anneeLabel={null}
         rows={[]}
-        totalValeur={0}
-        currency={preferred}
       />
     );
   }
@@ -85,16 +83,13 @@ export default async function StocksOverviewPage() {
     .select("_id designation price seuilCritique")
     .lean();
 
-  // Le prix d'un article est une liste { montant, devise } : on valorise dans la devise
-  // d'affichage (prix dans cette devise s'il existe, sinon prix converti au taux de l'exercice).
-  const exchange = await getExchangeRate(tenantId!, anneeActive._id.toString());
-  const unitPrice = (prices?: Array<{ amount: number; currency: string }>): number | null => {
-    const own = prices?.find((price) => price.currency === preferred);
-    if (own) return own.amount;
-    const other = prices?.find((price) => isCurrency(price.currency));
-    if (!other) return null;
-    const converted = convertMoney(other.amount, other.currency as Currency, preferred, exchange);
-    return converted === null ? null : Math.round(converted * 100) / 100;
+  // Le prix d'un article est une liste { montant, devise }. En USD ou CDF, on prend le prix dans
+  // cette devise (sinon « sans prix ») ; en « Toutes », le premier prix existant. Jamais de conversion.
+  const unitPrice = (
+    prices?: Array<{ amount: number; currency: string }>,
+  ): { amount: number; currency: Currency } | null => {
+    const found = prices?.find((price) => matchesPreference(price.currency, preferred));
+    return found && isCurrency(found.currency) ? { amount: found.amount, currency: found.currency } : null;
   };
 
   const productMap = new Map(
@@ -118,8 +113,9 @@ export default async function StocksOverviewPage() {
         productId: pid,
         productDesignation: prod.designation,
         qte: item.qte,
-        prixUnitaire: prod.price,
-        valeurTotale: prod.price === null ? null : item.qte * prod.price,
+        currency: prod.price?.currency ?? null,
+        prixUnitaire: prod.price?.amount ?? null,
+        valeurTotale: prod.price === null ? null : item.qte * prod.price.amount,
         seuilCritique: prod.seuilCritique,
       });
     }
@@ -130,16 +126,12 @@ export default async function StocksOverviewPage() {
     a.productDesignation.localeCompare(b.productDesignation)
   );
 
-  const totalValeur = rows.reduce((sum, r) => sum + (r.valeurTotale ?? 0), 0);
-
   const anneeLabel = `${new Date(anneeActive.debut).getFullYear()} - ${new Date(anneeActive.fin).getFullYear()}`;
 
   return (
     <StocksOverviewClient
       anneeLabel={anneeLabel}
       rows={rows}
-      totalValeur={totalValeur}
-      currency={preferred}
     />
   );
 }

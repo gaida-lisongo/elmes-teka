@@ -7,7 +7,7 @@ import { archivePromotion, initiatePromotionRecharge, removePromotionFromAllCust
 import Input from "@/components/form/input/InputField";
 import Label from "@/components/form/Label";
 import EmptyState from "@/components/common/EmptyState";
-import { MoneyTotal } from "@/components/common/ArgentSummary";
+import { MoneyTotals } from "@/components/common/ArgentSummary";
 import Money from "@/components/common/Money";
 import ResourcePageShell from "@/components/common/ResourcePageShell";
 import { Drawer } from "@/components/ui/drawer";
@@ -158,7 +158,7 @@ export default function PromotionAudienceClient({ initialData }: { initialData: 
                     </td>
                     <td className="px-4 py-2 text-right tabular-nums">{client.commandes}</td>
                     <td className="px-4 py-2 text-right tabular-nums">{client.ventes}</td>
-                    <td className="px-4 py-2 text-right font-medium tabular-nums"><MoneyTotal lines={client.chiffreAffaires ?? []} /></td>
+                    <td className="px-4 py-2 text-right font-medium tabular-nums"><MoneyTotals lines={client.chiffreAffaires ?? []} /></td>
                     <td className="px-4 py-2 tabular-nums text-gray-600 dark:text-gray-400">
                       {lastDate ? lastDate.toLocaleDateString("fr-FR") : "—"}
                       {daysInactive !== null && daysInactive > 30 && <span className="block text-warning-700 dark:text-warning-400">Inactif depuis {daysInactive} jours</span>}

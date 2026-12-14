@@ -46,8 +46,6 @@ interface Props {
   header: any;
   initialData: SupplyData | null;
   products: ProductResult[];
-  taux: number;
-  exchange: number;
 }
 
 /* ------------------------------------------------------------------ */
@@ -128,8 +126,6 @@ export default function StocksClient({
   header,
   initialData,
   products,
-  taux,
-  exchange,
 }: Props) {
   const [data, setData] = useState<SupplyData | null>(initialData);
 
@@ -202,14 +198,12 @@ export default function StocksClient({
   const items: SupplyItem[] = data?.items ?? [];
   const stock = data?.stock ?? [];
 
-  // Stock value in CDF and USD
+  // Valeur du stock par devise (prix existants dans la devise, jamais convertis)
   const stockValueCDF = products.reduce((sum, p) => {
     const s = stock.find((x) => x.productId === p.id);
     const price = p.price?.[0];
     if (!s || !price) return sum;
     if (price.currency === "CDF") return sum + s.qte * price.amount;
-    if (price.currency === "USD" && taux > 0)
-      return sum + s.qte * Math.round(price.amount * taux);
     return sum;
   }, 0);
 
@@ -218,8 +212,6 @@ export default function StocksClient({
     const price = p.price?.[0];
     if (!s || !price) return sum;
     if (price.currency === "USD") return sum + s.qte * price.amount;
-    if (price.currency === "CDF" && exchange > 0)
-      return sum + Math.round((s.qte * price.amount * 100) / exchange) / 100;
     return sum;
   }, 0);
 
@@ -317,8 +309,6 @@ export default function StocksClient({
                         const price = prod?.price?.[0];
                         if (!price) return sum;
                         if (price.currency === "CDF") return sum + p.qte * price.amount;
-                        if (price.currency === "USD" && taux > 0)
-                          return sum + p.qte * Math.round(price.amount * taux);
                         return sum;
                       }, 0);
                       return val > 0 ? (
@@ -377,8 +367,6 @@ export default function StocksClient({
           {/* Product search */}
           <ProductSearch
             slug={slug}
-            taux={taux}
-            exchange={exchange}
             selectedIds={lines.map((l) => l.productId)}
             onAdd={addProduct}
           />

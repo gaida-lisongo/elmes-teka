@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import ArgentSummary, { MoneyTotal } from "@/components/common/ArgentSummary";
+import ArgentSummary, { MoneyTotals } from "@/components/common/ArgentSummary";
 import ArgentTabs from "@/components/common/ArgentTabs";
 import EmptyState from "@/components/common/EmptyState";
 import Money from "@/components/common/Money";
@@ -15,7 +15,7 @@ import Badge from "@/components/ui/badge/Badge";
 import { Drawer } from "@/components/ui/drawer";
 import { useCurrency } from "@/context/CurrencyContext";
 import { CheckLineIcon, PlusIcon } from "@/icons";
-import { isCurrency, type Currency } from "@/lib/utils/money";
+import { isCurrency, type Currency, formCurrency } from "@/lib/utils/money";
 
 import { createDette, marquerRemboursee } from "@/actions/dettes.actions";
 
@@ -75,14 +75,12 @@ export default function DettesClient({
   shopId,
   anneeId,
   slug,
-  rate,
   initialData,
   role,
 }: {
   shopId: string;
   anneeId: string;
   slug: string;
-  rate: number;
   initialData: DettesData | null;
   role: "TENANT" | "SALER";
 }) {
@@ -93,7 +91,7 @@ export default function DettesClient({
     fournisseurTel: "",
     designation: "",
     montant: "",
-    currency: preferred as Currency,
+    currency: formCurrency(preferred),
     dateEcheance: "",
     description: "",
   });
@@ -202,18 +200,18 @@ export default function DettesClient({
         metrics={
           <ArgentSummary
             label="Reste à payer"
-            main={<MoneyTotal lines={toLines(enCours)} rate={rate} />}
+            main={<MoneyTotals lines={toLines(enCours)} />}
             details={[
               { label: "Dettes en cours", value: enCours.length },
               {
                 label: "Déjà remboursées",
-                value: <MoneyTotal lines={toLines(remboursees)} rate={rate} />,
+                value: <MoneyTotals lines={toLines(remboursees)} />,
               },
               ...(litigieuses.length > 0
                 ? [
                     {
                       label: "Litigieuses",
-                      value: <MoneyTotal lines={toLines(litigieuses)} rate={rate} />,
+                      value: <MoneyTotals lines={toLines(litigieuses)} />,
                     },
                   ]
                 : []),
@@ -320,8 +318,6 @@ export default function DettesClient({
                               <Money
                                 amount={item.montant}
                                 currency={item.currency}
-                                rate={rate}
-                                showOriginal
                               />
                             ) : (
                               `${item.montant} ${item.currency}`

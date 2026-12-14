@@ -6,74 +6,74 @@ import { useRouter } from "next/navigation";
 
 import {
   CURRENCY_COOKIE,
-  DEFAULT_CURRENCY,
-  isCurrency,
-  isValidRate,
+  DEFAULT_PREFERENCE,
+  currenciesFor,
+  isCurrencyPreference,
   type Currency,
+  type CurrencyPreference,
 } from "@/lib/utils/money";
 
 type CurrencyContextType = {
-  /** Devise d'affichage choisie. */
-  currency: Currency;
-  /** Taux par défaut (CDF pour 1 USD) fourni par le layout ; 0 si absent. */
-  rate: number;
-  setCurrency: (currency: Currency) => void;
-  toggleCurrency: () => void;
+  /** Monnaie de travail : "USD" | "CDF" | "ALL". */
+  preference: CurrencyPreference;
+  /** Devises couvertes : ["USD"], ["CDF"] ou ["USD", "CDF"]. */
+  currencies: Currency[];
+  setPreference: (preference: CurrencyPreference) => void;
+  /** Alias de `preference` (ancienne API). Peut valoir "ALL". */
+  currency: CurrencyPreference;
+  /** Alias de `setPreference` (ancienne API). */
+  setCurrency: (preference: CurrencyPreference) => void;
 };
 
 const CurrencyContext = createContext<CurrencyContextType | undefined>(undefined);
 
 const ONE_YEAR_SECONDS = 60 * 60 * 24 * 365;
 
-function readCookie(): Currency | null {
+function readCookie(): CurrencyPreference | null {
   if (typeof document === "undefined") return null;
   const match = document.cookie
     .split("; ")
     .find((part) => part.startsWith(`${CURRENCY_COOKIE}=`));
   const value = match?.split("=")[1];
-  return isCurrency(value) ? value : null;
+  return isCurrencyPreference(value) ? value : null;
 }
 
 export const CurrencyProvider: React.FC<{
   children: React.ReactNode;
   /** Valeur lue côté serveur dans le cookie : évite tout clignotement. */
-  initialCurrency?: Currency;
-  initialRate?: number;
-}> = ({ children, initialCurrency = DEFAULT_CURRENCY, initialRate = 0 }) => {
+  initialPreference?: CurrencyPreference;
+}> = ({ children, initialPreference = DEFAULT_PREFERENCE }) => {
   const router = useRouter();
-  const [currency, setCurrencyState] = useState<Currency>(initialCurrency);
+  const [preference, setPreferenceState] = useState<CurrencyPreference>(initialPreference);
 
   // Relit le cookie côté client au retour sur l'onglet (choix fait dans un autre onglet).
   useEffect(() => {
     const syncFromCookie = () => {
       const stored = readCookie();
-      if (stored) setCurrencyState(stored);
+      if (stored) setPreferenceState(stored);
     };
     window.addEventListener("focus", syncFromCookie);
     return () => window.removeEventListener("focus", syncFromCookie);
   }, []);
 
-  const setCurrency = useCallback(
-    (next: Currency) => {
-      setCurrencyState(next);
+  const setPreference = useCallback(
+    (next: CurrencyPreference) => {
+      setPreferenceState(next);
       document.cookie = `${CURRENCY_COOKIE}=${next}; path=/; max-age=${ONE_YEAR_SECONDS}; SameSite=Lax`;
-      // Les pages serveur relisent le cookie pour afficher la bonne devise.
+      // Les pages serveur relisent le cookie pour filtrer leurs données.
       router.refresh();
     },
     [router],
   );
 
-  const toggleCurrency = useCallback(() => {
-    setCurrency(currency === "USD" ? "CDF" : "USD");
-  }, [currency, setCurrency]);
-
   return (
     <CurrencyContext.Provider
       value={{
-        currency,
-        rate: isValidRate(initialRate) ? initialRate : 0,
-        setCurrency,
-        toggleCurrency,
+        preference,
+        currencies: currenciesFor(preference),
+        setPreference,
+        currency: preference,
+        setCurrency: setPreference,
       }}
     >
       {children}
@@ -82,12 +82,13 @@ export const CurrencyProvider: React.FC<{
 };
 
 const fallback: CurrencyContextType = {
-  currency: DEFAULT_CURRENCY,
-  rate: 0,
+  preference: DEFAULT_PREFERENCE,
+  currencies: currenciesFor(DEFAULT_PREFERENCE),
+  setPreference: () => {},
+  currency: DEFAULT_PREFERENCE,
   setCurrency: () => {},
-  toggleCurrency: () => {},
 };
 
-/** Hors `CurrencyProvider`, retourne la devise par défaut sans taux (pas d'erreur). */
+/** Hors `CurrencyProvider`, retourne « ALL » (pas d'erreur). */
 export const useCurrency = (): CurrencyContextType =>
   useContext(CurrencyContext) ?? fallback;

@@ -4,6 +4,7 @@ import type { ApexOptions } from "apexcharts";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, useTransition } from "react";
+import { MoneyTotals } from "@/components/common/ArgentSummary";
 import Money from "@/components/common/Money";
 import { useCurrency } from "@/context/CurrencyContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -12,8 +13,13 @@ import type {
   ExerciseOption,
   ProductRankingItem,
 } from "@/lib/dashboard/types";
-import { convertMoney, formatAmount, isCurrency } from "@/lib/utils/money";
-import { sumTotals } from "./sumTotals";
+import {
+  CURRENCIES,
+  formatAmount,
+  matchesPreference,
+  totalsByCurrency,
+  type Currency,
+} from "@/lib/utils/money";
 
 const ReactApexChart = dynamic(() => import("react-apexcharts"), { ssr: false });
 
@@ -25,22 +31,19 @@ export default function MonthlyTarget({
   balances,
   exercises,
   selected,
-  rate,
   ranking,
   scope,
 }: {
   balances: ExerciseBalance[];
   exercises: ExerciseOption[];
   selected: string | null;
-  /** Taux de l'exercice sélectionné (CDF pour 1 USD), 0 si aucun. */
-  rate: number;
   ranking: { items: ProductRankingItem[] };
   scope: "TENANT" | "SALER";
 }) {
   const router = useRouter();
   const query = useSearchParams();
   const [pending, startTransition] = useTransition();
-  const { currency: preferred } = useCurrency();
+  const { preference } = useCurrency();
   const { theme } = useTheme();
   const isDark = theme === "dark";
   const [reducedMotion] = useState(
@@ -49,36 +52,30 @@ export default function MonthlyTarget({
       window.matchMedia("(prefers-reduced-motion: reduce)").matches,
   );
 
-  /* ── Bilan : chaque devise est convertie avant d'être additionnée ── */
+  /* ── Bilan : un total par devise, jamais de somme croisée ── */
   const balance =
     balances.find((item) => item.anneeId === selected) ?? balances[0];
   const lines = balance?.currencies ?? [];
-  const revenue = sumTotals(
-    lines.map((c) => ({ currency: c.currency, amount: c.revenue })),
-    preferred,
-    rate,
-  );
-  const expenses = sumTotals(
-    lines.map((c) => ({ currency: c.currency, amount: c.expenses })),
-    preferred,
-    rate,
-  );
-  const resultTotal = revenue.total - expenses.total;
-  const hasUnconverted =
-    revenue.unconverted.length > 0 || expenses.unconverted.length > 0;
+  const revenueLines = lines.map((c) => ({ currency: c.currency, amount: c.revenue }));
+  const expenseLines = lines.map((c) => ({ currency: c.currency, amount: c.expenses }));
+  const resultLines = lines.map((c) => ({
+    currency: c.currency,
+    amount: c.revenue - c.expenses,
+  }));
 
-  /* ── Articles : montants convertis vers la devise choisie ── */
-  const topProducts = ranking.items
-    .map((p) => ({
-      name: p.designation,
-      value: isCurrency(p.currency)
-        ? convertMoney(p.revenue, p.currency, preferred, rate)
-        : null,
-    }))
-    .filter((p): p is { name: string; value: number } => p.value !== null)
-    .slice(0, 10);
+  /* ── Articles : classés par devise, dans la devise d'origine ── */
+  const topByCurrency = CURRENCIES.map((currency) => ({
+    currency,
+    items: ranking.items
+      .filter((p) => p.currency === currency && matchesPreference(currency, preference))
+      .map((p) => ({ name: p.designation, value: p.revenue }))
+      .slice(0, 10),
+  })).filter((group) => group.items.length > 0);
 
-  const barOptions: ApexOptions = {
+  const barOptionsFor = (
+    currency: Currency,
+    topProducts: { name: string; value: number }[],
+  ): ApexOptions => ({
     chart: {
       type: "bar",
       height: Math.max(220, topProducts.length * 44),
@@ -106,7 +103,7 @@ export default function MonthlyTarget({
         fontWeight: "600",
         colors: [isDark ? "#d1d5db" : "#374151"],
       },
-      formatter: (val: number) => formatAmount(val, preferred),
+      formatter: (val: number) => formatAmount(val, currency),
     },
     stroke: { show: false },
     xaxis: {
@@ -133,10 +130,10 @@ export default function MonthlyTarget({
     tooltip: {
       theme: isDark ? "dark" : "light",
       style: { fontSize: "14px" },
-      y: { formatter: (val: number) => formatAmount(val, preferred) },
+      y: { formatter: (val: number) => formatAmount(val, currency) },
     },
     legend: { show: false },
-  };
+  });
 
   const change = (value: string) => {
     const params = new URLSearchParams(query.toString());
@@ -163,7 +160,7 @@ export default function MonthlyTarget({
             Bilan de l&apos;exercice
           </h2>
           <p className="mt-0.5 text-body text-gray-600 dark:text-gray-400">
-            Recettes, charges et résultat en {preferred}.
+            Recettes, charges et résultat, séparés par devise.
           </p>
           {pending && (
             <p className="mt-0.5 text-body text-brand-500" role="status">
@@ -187,48 +184,40 @@ export default function MonthlyTarget({
 
       <dl className="grid grid-cols-1 divide-y divide-gray-100 border-b border-gray-100 dark:divide-gray-800 dark:border-gray-800 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
         <BudgetCell label="Recettes">
-          <Money amount={revenue.total} currency={preferred} />
+          <MoneyTotals lines={revenueLines} />
         </BudgetCell>
         <BudgetCell label="Charges">
-          <Money amount={expenses.total} currency={preferred} />
+          <MoneyTotals lines={expenseLines} />
         </BudgetCell>
-        <BudgetCell
-          label={resultTotal >= 0 ? "Bénéfice" : "Déficit"}
-          color={
-            resultTotal >= 0
-              ? "text-success-700 dark:text-success-400"
-              : "text-error-600 dark:text-error-400"
-          }
-        >
-          {resultTotal < 0 && "−"}
-          <Money amount={Math.abs(resultTotal)} currency={preferred} />
+        <BudgetCell label="Résultat">
+          <ResultTotals lines={resultLines} preference={preference} />
         </BudgetCell>
       </dl>
-      {hasUnconverted && (
-        <p className="border-b border-gray-100 px-5 py-3 text-body text-gray-600 dark:border-gray-800 dark:text-gray-400 sm:px-6">
-          Certains montants ne sont pas comptés : le taux de change de cet
-          exercice n&apos;est pas renseigné. Saisissez-le dans la page Exercices.
-        </p>
-      )}
-
       <div className="px-5 pb-2 pt-5 sm:px-6">
         <p className="mb-3 text-body font-semibold text-gray-800 dark:text-white/90">
           {chartTitle}
         </p>
-        {topProducts.length === 0 ? (
+        {topByCurrency.length === 0 ? (
           <p className="py-10 text-center text-body text-gray-600 dark:text-gray-400">
             Aucune vente enregistrée pour cet exercice.
           </p>
         ) : (
-          <div className="w-full overflow-x-auto">
-            <ReactApexChart
-              key={`${isDark}-${preferred}-${topProducts.length}`}
-              options={barOptions}
-              series={[{ name: "Chiffre d'affaires", data: topProducts.map((p) => p.value) }]}
-              type="bar"
-              height={Math.max(220, topProducts.length * 44)}
-            />
-          </div>
+          topByCurrency.map((group) => (
+            <div key={group.currency} className="w-full overflow-x-auto">
+              {topByCurrency.length > 1 && (
+                <p className="mt-2 text-body font-medium text-gray-600 dark:text-gray-400">
+                  Ventes en {group.currency}
+                </p>
+              )}
+              <ReactApexChart
+                key={`${isDark}-${group.currency}-${group.items.length}`}
+                options={barOptionsFor(group.currency, group.items)}
+                series={[{ name: "Chiffre d'affaires", data: group.items.map((p) => p.value) }]}
+                type="bar"
+                height={Math.max(220, group.items.length * 44)}
+              />
+            </div>
+          ))
         )}
       </div>
     </section>
@@ -249,5 +238,35 @@ function BudgetCell({
       <dt className="text-body text-gray-600 dark:text-gray-400">{label}</dt>
       <dd className={`mt-0.5 text-value font-semibold ${color}`}>{children}</dd>
     </div>
+  );
+}
+
+/** Résultat par devise : bénéfice ou déficit, chacun dans sa devise. */
+function ResultTotals({
+  lines,
+  preference,
+}: {
+  lines: { currency: string; amount: number }[];
+  preference: "USD" | "CDF" | "ALL";
+}) {
+  const totals = totalsByCurrency(lines, preference);
+  if (totals.length === 0) return <>Aucun montant</>;
+  return (
+    <span className="flex flex-col">
+      {totals.map((t) => (
+        <span
+          key={t.currency}
+          className={
+            t.amount >= 0
+              ? "text-success-700 dark:text-success-400"
+              : "text-error-600 dark:text-error-400"
+          }
+        >
+          {t.amount < 0 && "−"}
+          <Money amount={Math.abs(t.amount)} currency={t.currency} />
+          <span className="sr-only">{t.amount >= 0 ? " de bénéfice" : " de déficit"}</span>
+        </span>
+      ))}
+    </span>
   );
 }

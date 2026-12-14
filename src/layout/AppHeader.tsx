@@ -119,7 +119,7 @@ const AppHeader: React.FC = () => {
         >
           <div className="flex flex-wrap items-center gap-2 2xsm:gap-3">
             {isTenant && <ExerciceSelector />}
-            {isTenant && <CurrencyToggleButton />}
+            <CurrencyToggleButton />
             <ThemeToggleButton />
             <NotificationDropdown />
           </div>

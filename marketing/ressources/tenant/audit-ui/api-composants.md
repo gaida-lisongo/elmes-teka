@@ -8,66 +8,70 @@ Document de référence pour les agents des pages. Rien ici ne demande de modifi
 - Échelle typographique, 5 niveaux : `text-caption` 12 px (légendes non essentielles seulement), `text-body` 14 px (corps, plancher pour tout texte porteur d'information), `text-value` 16 px, `text-section` 20 px (titre de section), `text-page` 28 px (titre de page). Ajouter `tabular-nums` sur les chiffres.
 - `menu-item` et `menu-dropdown-item` ont désormais `min-h-11` (cible de 44 px).
 
-## Devise d'affichage et `Money`
+## Devises : JAMAIS de conversion (règle de `brief-devises.md`)
 
-La préférence « USD | CDF » est stockée dans le cookie `elmes-currency` (1 an), lu par le serveur et par le client. Défaut : `USD` (`DEFAULT_CURRENCY` dans `src/lib/utils/money.ts`). Le bouton de bascule est dans l'en-tête (gestionnaire uniquement). Le taux par défaut du gestionnaire (exercice actif) est fourni par le layout.
+Un montant garde sa devise d'origine (USD ou CDF) partout. Aucun taux, aucun « ≈ », aucune addition de devises différentes. `convertMoney`, `getExchangeRate`, `exchange-rate.ts`, `process.env.EXCHANGE` et `sumTotals` n'existent plus ; `Annee.exchangeRate` reste dans le schéma, inutilisé.
 
-### Dans un composant client ou serveur : `Money`
+La préférence de l'utilisateur (gestionnaire ET vendeur) est la **monnaie de travail** : `"USD"`, `"CDF"` ou `"ALL"` (« Toutes », défaut). Cookie `elmes-currency` (1 an), changé par le sélecteur à 3 choix de l'en-tête. Un ancien cookie `USD`/`CDF` reste valide ; toute autre valeur vaut `ALL`.
+- `USD` ou `CDF` : seules les transactions de cette devise comptent (chiffres, totaux, graphiques, listes, exports). Les autres sont absentes, pas converties.
+- `ALL` : tout est affiché, séparé par devise (un total USD et un total CDF), jamais un chiffre mélangé.
+
+### Côté serveur : `getCurrencyScope()` (à appeler dans chaque page/action de lecture financière)
+
+```ts
+import { getCurrencyScope } from "@/lib/utils/currency-server";
+
+const { preference, currencies, match } = await getCurrencyScope();
+// preference : "USD" | "CDF" | "ALL"   (cookie validé côté serveur)
+// currencies : ["USD"] | ["CDF"] | ["USD", "CDF"]
+// match      : {} | { currency: "USD" }  -> à fusionner dans tout find / $match
+
+const rows = await Liquidite.find({ tenantId, anneeId, ...match }).lean();
+
+// Agrégation : toujours grouper par devise, jamais de $sum croisé.
+await Vente.aggregate([
+  { $match: { tenantId, anneeId, ...match } },
+  { $group: { _id: "$currency", total: { $sum: "$totalAmount" } } },
+]);
+```
+Fonctions pures de `src/lib/utils/money.ts` (aussi réexportée : `currencyMatch` depuis `currency-server`) : `currencyMatch(pref)`, `currenciesFor(pref)`, `matchesPreference(currency, pref)`, `parsePreference(value)` (valide une valeur externe), `isCurrencyPreference`, `totalsByCurrency(lines, pref)` (`[{ currency, amount }]` dans l'ordre USD, CDF ; filtre par la préférence ; ignore les devises inconnues), `formCurrency(pref)` (devise à présélectionner dans un formulaire : la préférence, sinon USD), `formatAmount`, `formatMoneyText({ amount, currency })` (exports PDF/Excel). Les champs `currency` d'un modèle sans champ `currency` (ex. prix d'article : `Product.price[]`) se filtrent avec `matchesPreference` sur chaque entrée. Ne jamais faire confiance à une devise venue du client : passer par `getCurrencyScope()` / `parsePreference`. `getPreferredCurrency()` renvoie seulement la préférence.
+
+Exports : devise d'origine de chaque ligne ; si la préférence est USD ou CDF, ne contenir que cette devise.
+
+### Afficher un montant : `Money`
 
 ```tsx
 import Money from "@/components/common/Money";
 
-<Money amount={2300} currency="USD" />                    // préférence USD : « 2 300 USD »
-                                                          // préférence CDF : « ≈ 6 440 000 CDF » + info-bulle
-<Money amount={7600000} currency="CDF" showOriginal />    // converti : « ≈ 2 714,29 USD (7 600 000 CDF) »
-<Money amount={line.amount} currency={line.currency} nativeOnly />   // Journal, Clôture : jamais converti
-<Money amount={x} currency="USD" rate={annee.exchangeRate ?? undefined} className="text-value font-semibold" />
+<Money amount={2300} currency="USD" />                  // « 2 300 USD »
+<Money amount={7600000} currency="CDF" className="text-value font-semibold" />
 ```
+Props : `amount`, `currency` (devise d'origine, obligatoire), `className?`. `nativeOnly`, `rate`, `showOriginal` sont acceptés pour compatibilité mais ignorés : les supprimer des pages au passage. `Money` n'a plus d'état (utilisable dans une page serveur comme dans un composant client).
 
-Props : `amount`, `currency` (devise d'origine, obligatoire), `rate?` (CDF pour 1 USD ; défaut = taux du layout), `showOriginal?`, `nativeOnly?`, `className?`.
-Règles : devise d'origine = devise préférée, ou `nativeOnly` : montant tel quel. Sinon : « ≈ » + montant converti, `title` et texte `sr-only` donnant le taux et le montant d'origine. Taux absent ou invalide : devise d'origine affichée, sans erreur. `Money` est un composant client (il lit le contexte) mais s'importe sans problème dans une page serveur.
-
-Ne jamais additionner des montants de devises différentes. Pour un total qui suit la préférence : convertir chaque ligne vers `preferred` avec `convertMoney` (ignorer ou signaler les lignes sans taux), additionner, puis `<Money amount={total} currency={preferred} />` (même devise, donc sans « ≈ »). Pour un total par devise d'origine (Journal, Clôture) : un total par devise, chacun avec `nativeOnly`.
-
-### Fonctions pures (`src/lib/utils/money.ts`), serveur, client et exports
-
-```ts
-import { formatMoney, formatMoneyText, formatAmount, convertMoney, isValidRate } from "@/lib/utils/money";
-
-formatAmount(7600000, "CDF");                 // "7 600 000 CDF" (espaces insécables)
-convertMoney(2300, "USD", "CDF", 2800);       // 6440000 ; null si taux absent et devises différentes
-formatMoney({ amount: 2300, currency: "USD", preferred: "CDF", rate: 2800 });
-// { text: "≈ 6 440 000 CDF", original: "2 300 USD", converted: true, tooltip: "Montant d'origine : 2 300 USD. Taux : 1 USD = 2 800 CDF." }
-formatMoneyText({ amount, currency, preferred: "USD", nativeOnly: true });   // pour PDF / Excel : devise d'origine
-```
-
-Types et constantes : `Currency` (`"USD" | "CDF"`), `CURRENCIES`, `CURRENCY_COOKIE`, `isCurrency`.
-
-### Lire la préférence côté serveur
+### Totaux : `MoneyTotals` (remplace `MoneyTotal`)
 
 ```tsx
-import { getPreferredCurrency } from "@/lib/utils/currency-server";
+import ArgentSummary, { MoneyTotals } from "@/components/common/ArgentSummary";
 
-const preferred = await getPreferredCurrency();   // "USD" | "CDF", jamais d'erreur
+// lignes { amount, currency } (montant signé : une sortie en négatif)
+<MoneyTotals lines={items.map((i) => ({ amount: i.montant, currency: i.currency }))} />
+<ArgentSummary label="Solde" main={<MoneyTotals lines={soldeLines} />} details={[...]} />
+<MoneyTotals lines={rows} emptyLabel="Aucune vente" className="font-semibold" />
 ```
+Un total par devise présente, l'un sous l'autre. Composant client : il lit la préférence et ne garde que les lignes de cette devise si elle est USD/CDF (affiche alors `0` si aucune ligne, sinon `emptyLabel`, défaut « Aucun montant » en « Toutes »). Pour du texte ou un calcul (résultat = recettes moins charges, par devise) : `totalsByCurrency([...recettes, ...charges.map((l) => ({ ...l, amount: -l.amount }))], preference)`.
 
-### Lire / changer la préférence côté client
+### Préférence côté client
 
 ```tsx
 import { useCurrency } from "@/context/CurrencyContext";
 
-const { currency, rate, setCurrency, toggleCurrency } = useCurrency();
+const { preference, currencies, setPreference } = useCurrency();
 ```
-`setCurrency` écrit le cookie puis appelle `router.refresh()` : les pages serveur sont re-rendues avec la nouvelle devise. Hors provider, `useCurrency` renvoie la devise par défaut sans taux (pas d'erreur).
+`setPreference` écrit le cookie puis `router.refresh()` : les pages serveur relisent `getCurrencyScope()`. Alias de compatibilité : `currency` (= `preference`, **peut valoir `"ALL"`**, donc plus un `Currency`) et `setCurrency`. `toggleCurrency` et `rate` n'existent plus. Hors provider : `ALL`. Pour présélectionner une devise dans un formulaire : `formCurrency(preference)`. Types : `Currency` (`"USD" | "CDF"`), `CurrencyPreference`, `CURRENCIES`, `CURRENCY_PREFERENCES`, `DEFAULT_PREFERENCE` (`"ALL"`), `DEFAULT_CURRENCY` (`"USD"`, devise de saisie par défaut), `isCurrency`.
 
-## Taux de change : `getExchangeRate`
+### Prix d'article et stock
 
-```ts
-import { getExchangeRate } from "@/lib/utils/exchange-rate";
-
-const rate = await getExchangeRate(tenantId, anneeId);   // number, 0 si aucun taux
-```
-Serveur uniquement. Résolution : taux de l'exercice `anneeId` (vérifié comme appartenant au tenant) puis `process.env.EXCHANGE` ; sans `anneeId` : exercice actif du tenant, puis exercice actif le plus récent ayant un taux, puis `EXCHANGE`. `tenantId` peut être `undefined` (repli sur l'environnement). Ne plus lire `process.env.EXCHANGE` ailleurs. Le taux est saisi par le gestionnaire dans la page Exercices (champ facultatif « Taux de change (CDF pour 1 USD) », modifiable même après paiement). Champ du modèle : `Annee.exchangeRate?: number | null`, exposé dans `AnneeListItem.exchangeRate`. Aucune date de taux n'est stockée : l'info-bulle de `Money` indique le taux sans date.
+Un article a un prix par devise (`Product.price[]`). En USD/CDF : prix dans cette devise, sinon écrire « Pas de prix en USD » (jamais de conversion) ; en `ALL` : les prix existants avec leur devise. Valorisation du stock : somme par devise des prix existants dans cette devise ; lignes sans prix signalées et non comptées (voir `src/app/(admin)/stocks/page.tsx`).
 
 ## `EmptyState`
 

@@ -1,40 +1,28 @@
 import Money from "@/components/common/Money";
 import type { DashboardData } from "@/lib/dashboard/types";
-import type { Currency } from "@/lib/utils/money";
-import { sumTotals, type SummedTotals } from "./sumTotals";
+import { MoneyTotals } from "@/components/common/ArgentSummary";
+import { totalsByCurrency, type CurrencyPreference } from "@/lib/utils/money";
 
 function plural(count: number, one: string, many: string) {
   return count > 1 ? many : one;
 }
 
-function Unconverted({ items }: { items: SummedTotals["unconverted"] }) {
-  if (!items.length) return null;
-  return (
-    <p className="mt-1 text-body text-gray-500 dark:text-gray-400">
-      Non converti, taux de change manquant :{" "}
-      {items.map((item, i) => (
-        <span key={item.currency}>
-          {i > 0 && " + "}
-          <Money amount={item.amount} currency={item.currency} nativeOnly />
-        </span>
-      ))}
-    </p>
-  );
-}
-
 /** Chiffre du jour : les ventes dominent, dépenses et résultat restent en retrait. */
 export function EcommerceMetrics({
   today,
-  preferred,
-  rate,
+  preference,
 }: {
   today: DashboardData["today"];
-  preferred: Currency;
-  rate: number;
+  preference: CurrencyPreference;
 }) {
-  const revenue = sumTotals(today.revenue.totals, preferred, rate);
-  const expenses = sumTotals(today.expenses.totals, preferred, rate);
-  const net = revenue.total - expenses.total;
+  // Résultat par devise présente (recettes moins charges), jamais une somme croisée.
+  const net = totalsByCurrency(
+    [
+      ...today.revenue.totals,
+      ...today.expenses.totals.map((line) => ({ ...line, amount: -line.amount })),
+    ],
+    preference,
+  );
   const salesCount = today.revenue.transactionCount;
   const expenseCount = today.expenses.expenseCount;
 
@@ -52,14 +40,13 @@ export function EcommerceMetrics({
             Ventes du jour
           </h2>
           <p className="mt-2 text-page font-bold leading-tight text-brand-800 dark:text-white">
-            <Money amount={revenue.total} currency={preferred} />
+            <MoneyTotals lines={today.revenue.totals} />
           </p>
           <p className="mt-1 text-body tabular-nums text-gray-600 dark:text-gray-400">
             {salesCount === 0
               ? "Aucune vente enregistrée pour le moment."
               : `${salesCount} ${plural(salesCount, "vente enregistrée", "ventes enregistrées")} aujourd'hui`}
           </p>
-          <Unconverted items={revenue.unconverted} />
         </div>
 
         <dl className="grid grid-cols-1 gap-6 border-t border-gray-100 pt-5 dark:border-gray-800 sm:grid-cols-2 lg:gap-10 lg:border-l lg:border-t-0 lg:pl-10 lg:pt-0">
@@ -68,29 +55,37 @@ export function EcommerceMetrics({
               Dépenses du jour
             </dt>
             <dd className="mt-1 text-value font-semibold text-gray-800 dark:text-white/90">
-              <Money amount={expenses.total} currency={preferred} />
+              <MoneyTotals lines={today.expenses.totals} />
             </dd>
             <dd className="text-body tabular-nums text-gray-600 dark:text-gray-400">
               {expenseCount} {plural(expenseCount, "dépense", "dépenses")}
             </dd>
-            <Unconverted items={expenses.unconverted} />
           </div>
           <div>
             <dt className="text-body text-gray-600 dark:text-gray-400">
               Résultat du jour
             </dt>
-            <dd
-              className={`mt-1 text-value font-semibold ${
-                net >= 0
-                  ? "text-success-700 dark:text-success-400"
-                  : "text-error-600 dark:text-error-400"
-              }`}
-            >
-              {net < 0 && "−"}
-              <Money amount={Math.abs(net)} currency={preferred} />
+            <dd className="mt-1 flex flex-col text-value font-semibold">
+              {net.length === 0 && (
+                <span className="text-gray-800 dark:text-white/90">Aucun montant</span>
+              )}
+              {net.map((t) => (
+                <span
+                  key={t.currency}
+                  className={
+                    t.amount >= 0
+                      ? "text-success-700 dark:text-success-400"
+                      : "text-error-600 dark:text-error-400"
+                  }
+                >
+                  {t.amount < 0 && "−"}
+                  <Money amount={Math.abs(t.amount)} currency={t.currency} />
+                  <span className="sr-only">{t.amount >= 0 ? " de bénéfice" : " de déficit"}</span>
+                </span>
+              ))}
             </dd>
             <dd className="text-body text-gray-600 dark:text-gray-400">
-              {net >= 0 ? "Bénéfice" : "Déficit"}
+              Recettes moins charges
             </dd>
           </div>
         </dl>

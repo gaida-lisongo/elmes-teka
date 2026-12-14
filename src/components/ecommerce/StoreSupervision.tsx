@@ -1,17 +1,7 @@
-import Money from "@/components/common/Money";
+import { MoneyTotals } from "@/components/common/ArgentSummary";
 import type { StoreMetric } from "@/lib/dashboard/types";
-import type { Currency } from "@/lib/utils/money";
-import { sumTotals } from "./sumTotals";
 
-export function StoreSupervision({
-  stores,
-  preferred,
-  rate,
-}: {
-  stores: StoreMetric[];
-  preferred: Currency;
-  rate: number;
-}) {
+export function StoreSupervision({ stores }: { stores: StoreMetric[] }) {
   if (!stores.length) return null;
   return (
     <section
@@ -48,25 +38,13 @@ export function StoreSupervision({
           </thead>
           <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
             {stores.map((store) => {
-              const sum = sumTotals(store.todayRevenue, preferred, rate);
               return (
                 <tr key={store.storeId}>
                   <td className="min-h-11 px-5 py-3 font-medium text-gray-800 dark:text-white/90 sm:px-6">
                     {store.designation}
                   </td>
                   <td className="px-5 py-3 font-semibold text-gray-800 dark:text-white/90 sm:px-6">
-                    {store.todayRevenue.length === 0 ? (
-                      <span className="font-normal text-gray-500">Aucune vente</span>
-                    ) : (
-                      <>
-                        <Money amount={sum.total} currency={preferred} />
-                        {sum.unconverted.map((u) => (
-                          <span key={u.currency} className="ml-2 font-normal">
-                            + <Money amount={u.amount} currency={u.currency} nativeOnly />
-                          </span>
-                        ))}
-                      </>
-                    )}
+                    <MoneyTotals lines={store.todayRevenue} emptyLabel="Aucune vente" />
                   </td>
                   <td className="px-5 py-3 tabular-nums text-gray-700 dark:text-gray-300 sm:px-6">
                     {store.todayOrderCount}

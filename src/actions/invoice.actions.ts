@@ -31,7 +31,6 @@ export interface InvoiceData {
   discountAmount: number;
   totalAmount: number;
   currency: string;
-  taux: number;
   createdAt: string;
 }
 
@@ -63,8 +62,6 @@ export async function getInvoiceData(
       User.findById(context.userId).select("pseudo matricule").lean(),
     ]);
 
-    const taux = Number(process.env.TAUX) || 0;
-
     return {
       success: true,
       message: "Donnees facture.",
@@ -90,7 +87,6 @@ export async function getInvoiceData(
         discountAmount: sale.discountAmount,
         totalAmount: sale.totalAmount,
         currency: sale.currency,
-        taux,
         createdAt: sale.createdAt.toISOString(),
       },
     };

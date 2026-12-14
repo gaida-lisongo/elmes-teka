@@ -6,7 +6,6 @@ import connectToDb from "@/lib/utils/db";
 import Store from "@/lib/models/Store";
 import FondsClient from "./FondsClient";
 import { resolveExercice } from "@/lib/utils/exercice-param";
-import { getExchangeRate } from "@/lib/utils/exchange-rate";
 
 import { getFonds } from "@/actions/fonds.actions";
 
@@ -41,7 +40,6 @@ export default async function FondsPage({
 
   const anneeId = anneeActive?._id.toString() ?? "";
   const shopId = storeActive?._id.toString() ?? "";
-  const rate = await getExchangeRate(tenantId!, anneeId || undefined);
 
   let initialData: any[] | null = null;
   try {
@@ -78,7 +76,6 @@ export default async function FondsPage({
           ? `${anneeActive.debut.getFullYear()} – ${anneeActive.fin.getFullYear()}`
           : null
       }
-      rate={rate}
       initialData={initialData}
     />
   );

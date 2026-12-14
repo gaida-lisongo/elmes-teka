@@ -10,7 +10,6 @@ import AdminLayoutClient from "@/layout/AdminLayoutClient";
 import type { MenuAppSection, NavItem } from "@/layout/AppSidebar";
 import type { Plan } from "@/lib/payments/plans";
 import { getPreferredCurrency } from "@/lib/utils/currency-server";
-import { getExchangeRate } from "@/lib/utils/exchange-rate";
 
 function formatAnneeLabel(debut: Date, fin: Date): string {
   const from = debut.getFullYear();
@@ -256,19 +255,11 @@ export default async function AdminLayout({
       ? tenantMenuSections
       : [salerMenu, salerComptaMenu];
 
-  const [preferredCurrency, exchangeRate] = await Promise.all([
-    getPreferredCurrency(),
-    shell.account.type === "TENANT"
-      ? getExchangeRate(shell.account.tenantId, activeAnneeIdForShell)
-      : Promise.resolve(0),
-  ]);
+  const preferredCurrency = await getPreferredCurrency();
 
   return (
     <AdminShellProvider value={shell}>
-      <CurrencyProvider
-        initialCurrency={preferredCurrency}
-        initialRate={exchangeRate}
-      >
+      <CurrencyProvider initialPreference={preferredCurrency}>
         <AdminLayoutClient
           menuApp={menuApp}
           exercices={shell.account.type === "TENANT" ? exercices : []}

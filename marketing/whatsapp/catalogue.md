@@ -2,7 +2,7 @@
 
 Une fiche par place, pour que le prospect choisisse directement dans le catalogue. Prix : 0 (afficher « Gratuit » dans la description, WhatsApp n'accepte pas toujours un prix nul : dans ce cas, laisser le prix vide).
 
-Image commune : `marketing/evenements/s1/couverture-s1-quand-le-patron-sort.jpg` (une variante par place peut être faite plus tard).
+Images (1080 × 1080) : `marketing/whatsapp/catalogue/s1-01-place-gold.jpg`, `…-argent.jpg`, `…-bronze.jpg`. Source : `catalogue/src/build.py` (photo de salle de la campagne S1-01), rendu avec `node catalogue/src/shot.js`.
 
 ---
 
@@ -21,6 +21,8 @@ Gratuit, sur invitation. Pour les commerçants qui travaillent avec au moins un 
 
 **Code article** : S1-01-GOLD
 
+**Image** : `catalogue/s1-01-place-gold.jpg`
+
 ---
 
 ## Fiche 2 — TEKA-Talk 19/12 · Place Argent
@@ -38,6 +40,8 @@ Gratuit, sur invitation. Pour les commerçants qui travaillent avec au moins un 
 
 **Code article** : S1-01-ARGENT
 
+**Image** : `catalogue/s1-01-place-argent.jpg`
+
 ---
 
 ## Fiche 3 — TEKA-Talk 19/12 · Place Bronze
@@ -54,6 +58,8 @@ Gratuit, sur invitation. Pour les commerçants qui travaillent avec au moins un 
 **Lien** : https://elmes-teka.vercel.app/evenements/quand-le-patron-sort-la-caisse-maigrit?place=bronze&utm_source=whatsapp&utm_medium=catalogue&utm_campaign=s1-01
 
 **Code article** : S1-01-BRONZE
+
+**Image** : `catalogue/s1-01-place-bronze.jpg`
 
 ---
 

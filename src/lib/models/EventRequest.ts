@@ -2,7 +2,7 @@ import { model, models, Schema, type Model, type Types } from "mongoose";
 
 /* Demande d'invitation à un événement, puis suivi jusqu'à l'achat d'un pack. */
 
-import { REQUEST_STATUSES, type RequestStatus } from "@/lib/events/enums";
+import { PLACES, REQUEST_STATUSES, type Place, type RequestStatus } from "@/lib/events/enums";
 
 export { REQUEST_STATUSES, type RequestStatus };
 
@@ -17,6 +17,8 @@ export interface IEventRequest {
   sellers: string;
   stores: string;
   status: RequestStatus;
+  /** Place choisie dans le catalogue WhatsApp, saisie par l'administrateur à la confirmation. */
+  place: Place | null;
   /** Code personnel d'invitation (QR) : créé à l'invitation. */
   inviteCode: string | null;
   invitedAt: Date | null;
@@ -50,6 +52,7 @@ const EventRequestSchema = new Schema<IEventRequest>(
     sellers: { type: String, trim: true, default: "" },
     stores: { type: String, trim: true, default: "" },
     status: { type: String, enum: REQUEST_STATUSES, default: "REQUESTED" },
+    place: { type: String, enum: [...PLACES, null], default: null },
     inviteCode: { type: String, default: null },
     invitedAt: { type: Date, default: null },
     confirmedAt: { type: Date, default: null },

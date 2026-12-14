@@ -8,3 +8,7 @@ export type EventPack = (typeof EVENT_PACKS)[number];
 
 export const REQUEST_STATUSES = ["REQUESTED", "QUALIFIED", "INVITED", "CONFIRMED", "ATTENDED", "CUSTOMER", "DECLINED"] as const;
 export type RequestStatus = (typeof REQUEST_STATUSES)[number];
+
+/** Emplacement choisi par l'invité dans le catalogue WhatsApp (toutes les places sont gratuites). */
+export const PLACES = ["GOLD", "ARGENT", "BRONZE"] as const;
+export type Place = (typeof PLACES)[number];

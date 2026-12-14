@@ -8,7 +8,8 @@ import { Types } from "mongoose";
 
 import { getPlatformAdmin } from "@/lib/auth/platform-admin";
 import { invalidateCachePrefix } from "@/lib/cache/redis";
-import { KINSHASA_COMMUNES, SELLER_RANGES, STORE_RANGES, formatEventDate, formatEventTime, whatsappLink } from "@/lib/events/constants";
+import { KINSHASA_COMMUNES, PLACE_LABELS, SELLER_RANGES, STORE_RANGES, formatEventDate, formatEventTime, whatsappLink } from "@/lib/events/constants";
+import { PLACES, type Place } from "@/lib/events/enums";
 import { PUBLIC_EVENTS_CACHE_PREFIX } from "@/lib/events/data";
 import { generateInviteCode, invitationPath, normalizeInviteCode } from "@/lib/events/invitation";
 import { sendMetaEvent } from "@/lib/meta/capi";
@@ -257,7 +258,7 @@ export async function setRequestNote(id: string, note: string): Promise<ActionRe
 type InvitationPayload = { code: string; invitationUrl: string; message: string; whatsappUrl: string; phone: string };
 
 /** Attribue le code personnel (une seule fois) et prépare le message d'invitation. */
-async function prepareInvitation(id: string): Promise<ActionResult<InvitationPayload>> {
+async function prepareInvitation(id: string, place?: Place): Promise<ActionResult<InvitationPayload>> {
   if (!Types.ObjectId.isValid(id)) return { success: false, message: "Demande introuvable." };
   await connectToDb();
   const request = await EventRequest.findById(id).lean();
@@ -289,11 +290,15 @@ async function prepareInvitation(id: string): Promise<ActionResult<InvitationPay
   const invitationUrl = `${await appOrigin()}${invitationPath(code)}`;
   const firstName = request.fullName.split(/\s+/)[0];
   const when = `${formatEventDate(event.startsAt.toISOString())} a ${formatEventTime(event.startsAt.toISOString())}`;
-  const message =
-    `Bonjour ${firstName}, votre place au TEKA-Talk « ${event.title} » est reservee.\n` +
-    `${when}, commune de ${event.commune}.\n` +
-    `Votre invitation personnelle (adresse et QR code d'entree) : ${invitationUrl}\n` +
-    `Repondez OUI pour confirmer votre presence. Places limitees.\nELMES-TEKA`;
+  const message = place
+    ? `Bonjour ${firstName}, merci pour votre choix : votre place ${PLACE_LABELS[place]} au TEKA-Talk « ${event.title} » est confirmee.\n` +
+      `${when}, commune de ${event.commune}.\n` +
+      `Votre invitation personnelle (adresse et QR code d'entree) : ${invitationUrl}\n` +
+      `Presentez ce QR code a l'entree. A samedi !\nELMES-TEKA`
+    : `Bonjour ${firstName}, votre place au TEKA-Talk « ${event.title} » est reservee.\n` +
+      `${when}, commune de ${event.commune}.\n` +
+      `Votre invitation personnelle (adresse et QR code d'entree) : ${invitationUrl}\n` +
+      `Repondez OUI pour confirmer votre presence. Places limitees.\nELMES-TEKA`;
 
   revalidatePath("/platform/evenements");
   return {
@@ -301,6 +306,29 @@ async function prepareInvitation(id: string): Promise<ActionResult<InvitationPay
     message: "Invitation prete.",
     data: { code, invitationUrl, message, whatsappUrl: whatsappLink(request.phone, message), phone: request.phone },
   };
+}
+
+/**
+ * Parcours WhatsApp : l'invité choisit sa place (Gold, Argent, Bronze) dans le catalogue, l'administrateur la reporte ici.
+ * Une seule action : place enregistrée, code d'invitation créé si besoin, demande confirmée, message avec le QR prêt à envoyer.
+ */
+export async function confirmRequestPlace(id: string, place: Place): Promise<ActionResult<InvitationPayload>> {
+  if (!(await getPlatformAdmin())) return SESSION_EXPIRED;
+  if (!Types.ObjectId.isValid(id) || !PLACES.includes(place)) return { success: false, message: "Place invalide." };
+  await connectToDb();
+  const placed = await EventRequest.updateOne({ _id: id, status: { $ne: "DECLINED" } }, { $set: { place } });
+  if (!placed.matchedCount) return { success: false, message: "Demande introuvable ou refusee." };
+  const prepared = await prepareInvitation(id, place);
+  if (!prepared.success) return prepared;
+  const confirmed = await EventRequest.findOneAndUpdate(
+    { _id: id, status: "INVITED" },
+    { $set: { status: "CONFIRMED", confirmedAt: new Date() } },
+  )
+    .select("_id")
+    .lean();
+  if (confirmed) scheduleInviteStage({ requestId: id, stage: "CONFIRMED" });
+  revalidatePath(invitationPath(prepared.data.code));
+  return { ...prepared, message: `Place ${PLACE_LABELS[place]} confirmee.` };
 }
 
 /** Invitation par WhatsApp (sans API) : le navigateur de l'administrateur ouvre la discussion pré-remplie. */
@@ -364,6 +392,40 @@ export async function confirmInvitation(rawCode: string): Promise<ActionResult<n
   return { success: true, message: "Merci, votre presence est confirmee.", data: null };
 }
 
+/** Numéro congolais saisi librement (0812…, +243 812…) ramené au format stocké 243XXXXXXXXX ; null si invalide. */
+function toRequestPhone(raw: string | undefined): string | null {
+  const digits = (raw ?? "").replace(/\D/g, "");
+  const local = digits.startsWith("243") ? digits.slice(3) : digits.replace(/^0/, "");
+  return /^[89]\d{8}$/.test(local) ? `243${local}` : null;
+}
+
+/**
+ * Lien des fiches du catalogue WhatsApp (slug + place, numéro saisi ou passé dans le lien).
+ * Retrouve la demande par événement + numéro, enregistre la place et passe la demande à « Invité ».
+ * Le QR n'est pas affiché ici (n'importe qui peut taper un numéro) : l'équipe l'envoie sur WhatsApp en confirmant.
+ */
+export async function choosePlace(input: { eventSlug: string; place: string; phone: string }): Promise<ActionResult<{ firstName: string; place: Place }>> {
+  const place = (input.place ?? "").trim().toUpperCase() as Place;
+  if (!PLACES.includes(place)) return { success: false, message: "Choisissez une place Gold, Argent ou Bronze." };
+  const phone = toRequestPhone(input.phone);
+  if (!phone) return { success: false, message: "Numero WhatsApp congolais attendu, ex. 0812345678.", errors: { phone: "Numero WhatsApp congolais attendu, ex. 0812345678." } };
+  await connectToDb();
+  const event = await Event.findOne({ slug: (input.eventSlug ?? "").trim().toLowerCase(), status: { $in: ["OPEN", "SCHEDULED"] } }).select("_id slug").lean();
+  if (!event) return { success: false, message: "Les invitations sont fermees pour cet evenement." };
+  const request = await EventRequest.findOne({ eventId: event._id, phone }).select("_id fullName status place").lean();
+  if (!request) return { success: false, message: "Aucune demande avec ce numero. Remplissez d'abord le formulaire de l'atelier." };
+  const firstName = request.fullName.split(/\s+/)[0];
+  if (request.status === "DECLINED") return { success: false, message: "Cette demande n'a pas ete retenue. Ecrivez-nous sur WhatsApp." };
+  // Place figée une fois la demande confirmée par l'équipe.
+  if (["CONFIRMED", "ATTENDED", "CUSTOMER"].includes(request.status)) {
+    return { success: true, message: "Votre place est deja confirmee.", data: { firstName, place: request.place ?? place } };
+  }
+  await EventRequest.updateOne({ _id: request._id }, { $set: { place } });
+  const prepared = await prepareInvitation(String(request._id));
+  if (!prepared.success) return prepared;
+  return { success: true, message: `Place ${PLACE_LABELS[place]} enregistree.`, data: { firstName, place } };
+}
+
 export interface InvitationRequestInput {
   eventSlug: string;
   fullName: string;
@@ -383,20 +445,18 @@ const short = (value: unknown, max = 200) => (typeof value === "string" ? value.
 export async function requestInvitation(input: InvitationRequestInput): Promise<ActionResult<{ metaEventId: string; firstName: string }>> {
   const errors: Record<string, string> = {};
   const fullName = (input.fullName ?? "").trim().replace(/\s+/g, " ");
-  const digits = (input.phone ?? "").replace(/\D/g, "");
-  const local = digits.startsWith("243") ? digits.slice(3) : digits.replace(/^0/, "");
-  const phone = `243${local}`;
+  const phone = toRequestPhone(input.phone);
   const commune = (input.commune ?? "").trim();
   const metier = (input.metier ?? "").trim();
 
   if (fullName.length < 3 || fullName.length > 80) errors.fullName = "Indiquez votre nom (3 caracteres minimum).";
-  if (!/^[89]\d{8}$/.test(local)) errors.phone = "Numero WhatsApp congolais attendu, ex. 0812345678.";
+  if (!phone) errors.phone = "Numero WhatsApp congolais attendu, ex. 0812345678.";
   if (!(KINSHASA_COMMUNES as readonly string[]).includes(commune)) errors.commune = "Choisissez votre commune.";
   if (metier.length < 2 || metier.length > 80) errors.metier = "Indiquez votre activite.";
   if (!(SELLER_RANGES as readonly string[]).includes(input.sellers)) errors.sellers = "Choisissez une reponse.";
   if (!(STORE_RANGES as readonly string[]).includes(input.stores)) errors.stores = "Choisissez une reponse.";
   if (!input.consent) errors.consent = "Votre accord est necessaire pour vous recontacter.";
-  if (Object.keys(errors).length) return { success: false, message: "Verifiez les champs indiques.", errors };
+  if (!phone || Object.keys(errors).length) return { success: false, message: "Verifiez les champs indiques.", errors };
 
   const firstName = fullName.split(" ")[0];
   // Robot : on répond comme si tout allait bien, sans rien enregistrer.

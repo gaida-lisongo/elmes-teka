@@ -13,19 +13,22 @@
 
 L'agent Meta Business Agent de l'application répond à partir de ses connaissances (fichiers, liens, page Facebook, site, anciennes discussions). Il **ne peut pas** appeler la base ELMES-TEKA : il ne crée pas de demande, ne génère pas de QR et ne valide pas de présence. Ces actions passent par le site, via le lien qu'il envoie.
 
-Parcours retenu (en attente de validation du fondateur, voir la fin du fichier) :
+Parcours retenu (validé par le fondateur le 14/12/2026) :
 
-1. Le prospect écrit sur WhatsApp (souvent depuis une publicité).
-2. L'agent présente l'atelier et demande la place souhaitée : **Gold** (devant), **Argent** (milieu), **Bronze** (fond). Toutes sont gratuites.
-3. L'agent envoie le lien de la place choisie : `…/evenements/quand-le-patron-sort-la-caisse-maigrit?place=gold&utm_source=whatsapp` (puis `argent` ou `bronze`).
-4. Sur la page, le prospect confirme son numéro WhatsApp et répond aux 3 questions courtes (commune, métier, nombre de vendeurs).
-5. Le serveur enregistre la demande avec la place, émet aussitôt le code d'invitation et affiche la page d'invitation avec son QR. Le lien de cette page est envoyé aussi par WhatsApp.
-6. À l'entrée, l'équipe scanne le QR : la page d'invitation s'ouvre, « Accueil : marquer présent » retrouve la demande en base et enregistre la présence.
+1. Le prospect remplit le formulaire du site (depuis une publicité), puis appuie sur « Confirmer sur WhatsApp » : WhatsApp reçoit le message pré-rempli « Bonjour ELMES-TEKA, je suis … Je viens de demander mon invitation au TEKA-Talk … ».
+2. L'agent IA reconnaît ce message, remercie et félicite, puis demande au prospect de choisir son invitation dans le catalogue : Gold (devant), Argent (milieu) ou Bronze (fond), toutes gratuites.
+3. Le prospect ouvre le catalogue lui-même, choisit sa fiche et appuie sur son lien (`/evenements/{slug}/place/{gold|argent|bronze}`). Il indique son numéro WhatsApp (ou il est déjà dans le lien avec `?tel=`) : sa demande est retrouvée, la place enregistrée, le statut passe de « Demande » à « Invité ». C'est la qualification principale : formulaire, message, choix.
+4. L'agent reconnaît la fiche envoyée dans la discussion, remercie et félicite pour ce choix, annonce que l'équipe envoie l'invitation.
+5. Le fondateur ouvre `/platform/evenements` > l'événement : la colonne **Place** affiche le choix et un bouton **Confirmer**. En une action : demande « Confirmée », WhatsApp s'ouvre avec le message de confirmation et le lien du QR. (Si l'invité n'a pas utilisé le lien, choisir la place dans la liste fait la même chose.)
+6. À l'entrée, l'équipe scanne le QR : la page d'invitation affiche le nom et la place, « Accueil : marquer présent » valide la présence en base.
+
+Une personne qui écrit sans avoir rempli le formulaire n'existe pas en base : l'agent lui envoie d'abord le lien du formulaire.
 
 Pourquoi le QR porte un code d'invitation et non « numéro + titre de l'événement » : un lien construit avec le numéro serait devinable (n'importe qui connaissant un numéro pourrait fabriquer le QR) et afficherait le numéro en clair dans l'URL. Le code d'invitation existe déjà, il est aléatoire et il est relié en base au numéro et à l'événement : le scan retrouve exactement la même personne.
 
-## À développer (après validation)
+## Développé (14/12/2026)
 
-- Champ `place` (GOLD, ARGENT, BRONZE) sur la demande d'invitation, lu depuis le lien.
-- Invitation immédiate pour le parcours WhatsApp tant qu'il reste des places (50), le fondateur gardant la possibilité de refuser dans `/platform/evenements`.
-- Place affichée sur la page d'invitation, sur le QR et dans la liste de l'accueil.
+- Champ `place` (GOLD, ARGENT, BRONZE) sur la demande d'invitation (`src/lib/models/EventRequest.ts`).
+- Action `confirmRequestPlace` (`src/actions/events.actions.ts`) et colonne « Place » dans `/platform/evenements/[id]`.
+- Place affichée sur la page d'invitation (vue de l'accueil au scan).
+- Lien des fiches du catalogue `/evenements/[slug]/place/[place]` (action publique `choosePlace`) : valide la place et passe la demande à « Invité », sans afficher le QR.

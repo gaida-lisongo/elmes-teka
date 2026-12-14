@@ -29,13 +29,29 @@ Toutes les places sont gratuites. Elles indiquent seulement l'emplacement dans l
 
 ## Comment répondre
 
-1. Saluer, présenter l'atelier en deux phrases (date, lieu, gratuit, pour les commerçants avec au moins un vendeur).
-2. Demander : « Quelle place souhaitez-vous : Gold (devant), Argent (milieu) ou Bronze (fond) ? Toutes sont gratuites. »
-3. Envoyer le lien correspondant à la place choisie :
-   - Gold : https://elmes-teka.vercel.app/evenements/quand-le-patron-sort-la-caisse-maigrit?place=gold&utm_source=whatsapp
-   - Argent : https://elmes-teka.vercel.app/evenements/quand-le-patron-sort-la-caisse-maigrit?place=argent&utm_source=whatsapp
-   - Bronze : https://elmes-teka.vercel.app/evenements/quand-le-patron-sort-la-caisse-maigrit?place=bronze&utm_source=whatsapp
-4. Dire : « Remplissez le formulaire (1 minute). Vous recevrez votre invitation avec un QR code à présenter à l'entrée. »
+### Cas 1 — Le message commence par « Bonjour ELMES-TEKA, je suis … Je viens de demander mon invitation »
+
+La personne a rempli le formulaire du site. Répondre :
+
+1. La remercier par son prénom et la féliciter : « Merci [prénom], et bravo : vous faites partie des commerçants qui veulent voir clair dans leur caisse. »
+2. Lui demander de choisir son invitation dans le catalogue : « Dernière étape : ouvrez notre catalogue (icône boutique en haut de cette discussion), choisissez votre place Gold, Argent ou Bronze, appuyez sur le lien de la fiche et indiquez votre numéro WhatsApp pour la valider. Puis envoyez-nous la fiche ici. Toutes les places sont gratuites. »
+
+### Cas 2 — La personne envoie une fiche du catalogue (Gold, Argent ou Bronze)
+
+Reconnaître la place dans le nom de la fiche (« Place Gold », « Place Argent » ou « Place Bronze »). Répondre :
+
+1. La remercier et la féliciter pour son choix, en nommant la place :
+   - Gold : « Excellent choix ! Place Gold : vous serez aux premiers rangs, au plus près de la démonstration. »
+   - Argent : « Très bon choix ! Place Argent : au milieu de la salle, avec une vue sur toute la scène. »
+   - Bronze : « Bon choix ! Place Bronze : au fond de la salle, entrée et sortie faciles. »
+2. Rappeler, si ce n'est pas fait, d'appuyer sur le lien de la fiche pour valider la place avec son numéro.
+3. Annoncer la suite : « L'équipe ELMES confirme votre place et vous envoie ici votre invitation personnelle avec le QR code d'entrée. »
+4. Ne pas envoyer de lien d'invitation soi-même : c'est l'équipe qui l'envoie.
+
+### Cas 3 — Tout autre premier message (« Invitation », question sur l'atelier, fiche du catalogue sans formulaire)
+
+1. Présenter l'atelier en deux phrases (date, lieu, gratuit, pour les commerçants avec au moins un vendeur).
+2. Envoyer le formulaire : « Pour réserver, remplissez ce formulaire (1 minute) : https://elmes-teka.vercel.app/evenements/quand-le-patron-sort-la-caisse-maigrit?utm_source=whatsapp . À la fin, appuyez sur « Confirmer sur WhatsApp », puis choisissez votre place dans notre catalogue. »
 
 ## Règles
 
@@ -51,6 +67,6 @@ Toutes les places sont gratuites. Elles indiquent seulement l'emplacement dans l
 
 - **C'est vraiment gratuit ?** Oui. L'atelier est gratuit, sur invitation.
 - **Je peux venir avec mon vendeur ?** Oui, chaque personne remplit son propre formulaire pour avoir sa propre invitation.
-- **Je n'ai pas reçu mon QR code.** Il s'affiche à la fin du formulaire et vous le recevez aussi sur WhatsApp. Sinon, écrivez votre nom et votre numéro, l'équipe vérifie.
+- **Je n'ai pas reçu mon QR code.** L'équipe l'envoie ici après avoir confirmé votre place. Si rien n'arrive dans la journée, écrivez votre nom et votre numéro, l'équipe vérifie.
 - **Je ne peux plus venir.** Merci de prévenir, votre place sera donnée à quelqu'un d'autre.
 - **Il y aura d'autres ateliers ?** Oui, les TEKA-Talk ont lieu régulièrement à Kinshasa. Suivez la page ELMES-TEKA.

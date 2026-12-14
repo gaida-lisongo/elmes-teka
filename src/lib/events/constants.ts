@@ -1,4 +1,4 @@
-import type { EventPack, EventStatus, RequestStatus } from "@/lib/events/enums";
+import type { EventPack, EventStatus, Place, RequestStatus } from "@/lib/events/enums";
 
 /* Constantes partagées serveur / client du module Événements (aucun secret ici). */
 
@@ -34,6 +34,12 @@ export const REQUEST_STATUS_LABELS: Record<RequestStatus, string> = {
   ATTENDED: "Présente",
   CUSTOMER: "Cliente",
   DECLINED: "Refusée",
+};
+
+export const PLACE_LABELS: Record<Place, string> = {
+  GOLD: "Gold (devant)",
+  ARGENT: "Argent (milieu)",
+  BRONZE: "Bronze (fond)",
 };
 
 export const TZ = "Africa/Kinshasa";

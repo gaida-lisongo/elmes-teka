@@ -17,7 +17,7 @@ Place Gold : premiers rangs, au plus près de la démonstration.
 Gratuit, sur invitation. Pour les commerçants qui travaillent avec au moins un vendeur.
 ```
 
-**Lien** : https://elmes-teka.vercel.app/evenements/quand-le-patron-sort-la-caisse-maigrit?place=gold&utm_source=whatsapp&utm_medium=catalogue&utm_campaign=s1-01
+**Lien** : https://elmes-teka.vercel.app/evenements/quand-le-patron-sort-la-caisse-maigrit/place/gold
 
 **Code article** : S1-01-GOLD
 
@@ -36,7 +36,7 @@ Place Argent : rangs du milieu.
 Gratuit, sur invitation. Pour les commerçants qui travaillent avec au moins un vendeur.
 ```
 
-**Lien** : https://elmes-teka.vercel.app/evenements/quand-le-patron-sort-la-caisse-maigrit?place=argent&utm_source=whatsapp&utm_medium=catalogue&utm_campaign=s1-01
+**Lien** : https://elmes-teka.vercel.app/evenements/quand-le-patron-sort-la-caisse-maigrit/place/argent
 
 **Code article** : S1-01-ARGENT
 
@@ -55,7 +55,7 @@ Place Bronze : derniers rangs.
 Gratuit, sur invitation. Pour les commerçants qui travaillent avec au moins un vendeur.
 ```
 
-**Lien** : https://elmes-teka.vercel.app/evenements/quand-le-patron-sort-la-caisse-maigrit?place=bronze&utm_source=whatsapp&utm_medium=catalogue&utm_campaign=s1-01
+**Lien** : https://elmes-teka.vercel.app/evenements/quand-le-patron-sort-la-caisse-maigrit/place/bronze
 
 **Code article** : S1-01-BRONZE
 
@@ -63,4 +63,6 @@ Gratuit, sur invitation. Pour les commerçants qui travaillent avec au moins un 
 
 ---
 
-Tant que le champ `place` n'est pas développé, ces liens ouvrent la page actuelle de l'événement (le paramètre `place` est ignoré, la demande passe par le formulaire habituel).
+Le lien de chaque fiche **valide l'invitation** : il porte le slug de l'événement et la place. La page demande une seule chose, le numéro WhatsApp utilisé dans le formulaire (un lien de catalogue est le même pour tout le monde, il ne peut pas contenir le numéro de chaque personne). Le numéro peut aussi être ajouté au lien : `…/place/gold?tel=0812345678` valide sans saisie.
+
+Au clic : la demande est retrouvée (événement + numéro), la place est enregistrée et la demande passe de « Demande » à « Invité ». Le QR n'est pas affiché sur cette page (n'importe qui peut taper un numéro) : l'équipe l'envoie sur WhatsApp en confirmant dans `/platform/evenements` (bouton « Confirmer » de la colonne Place).

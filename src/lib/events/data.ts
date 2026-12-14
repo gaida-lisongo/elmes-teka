@@ -4,6 +4,7 @@ import { cached, publicCacheKey, withBuildFallback } from "@/lib/cache/redis";
 import Event, { type EventPack, type EventStatus, type IEvent } from "@/lib/models/Event";
 import EventRequest, { type IEventRequest, type RequestStatus } from "@/lib/models/EventRequest";
 import connectToDb from "@/lib/utils/db";
+import type { Place } from "@/lib/events/enums";
 import { normalizeInviteCode } from "@/lib/events/invitation";
 
 /* Lecture des événements. Les pages publiques ne reçoivent jamais l'adresse exacte. */
@@ -47,6 +48,7 @@ export interface AdminRequestRow {
   sellers: string;
   stores: string;
   status: RequestStatus;
+  place: Place | null;
   inviteCode: string | null;
   source: string;
   note: string;
@@ -180,6 +182,7 @@ export async function getAdminEvent(id: string): Promise<{ event: AdminEventRow;
       sellers: r.sellers ?? "",
       stores: r.stores ?? "",
       status: r.status,
+      place: r.place ?? null,
       inviteCode: r.inviteCode ?? null,
       source: requestSource(r),
       note: r.note ?? "",
@@ -194,6 +197,7 @@ export interface InvitationView {
   code: string;
   fullName: string;
   status: RequestStatus;
+  place: Place | null;
   checkedInAt: string | null;
   event: PublicEventRow & { venueName: string; venueAddress: string; promoCode: string | null };
 }
@@ -212,6 +216,7 @@ export async function getInvitation(rawCode: string): Promise<InvitationView | n
     code,
     fullName: request.fullName,
     status: request.status,
+    place: request.place ?? null,
     checkedInAt: request.checkedInAt ? request.checkedInAt.toISOString() : null,
     event: {
       ...toPublic(event),

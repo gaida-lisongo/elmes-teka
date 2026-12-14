@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import InvitationActions from "@/components/events/InvitationActions";
 import { getPlatformAdmin } from "@/lib/auth/platform-admin";
-import { PACK_LABELS, REQUEST_STATUS_LABELS, formatEventDate, formatEventTime } from "@/lib/events/constants";
+import { PACK_LABELS, PLACE_LABELS, REQUEST_STATUS_LABELS, formatEventDate, formatEventTime } from "@/lib/events/constants";
 import { getInvitation } from "@/lib/events/data";
 import { invitationPath, invitationQrSvg } from "@/lib/events/invitation";
 import { appOrigin } from "@/lib/utils/app-url";
@@ -59,6 +59,12 @@ export default async function InvitationPage({ params }: { params: Promise<{ cod
                 <dt className="text-xs uppercase tracking-wider" style={{ color: "#64748B" }}>Statut</dt>
                 <dd className="mt-0.5 font-medium" style={{ color: "#0F172A" }}>{REQUEST_STATUS_LABELS[invitation.status]}</dd>
               </div>
+              {invitation.place && (
+                <div>
+                  <dt className="text-xs uppercase tracking-wider" style={{ color: "#64748B" }}>Place</dt>
+                  <dd className="mt-0.5 font-medium" style={{ color: "#0F172A" }}>{PLACE_LABELS[invitation.place]}</dd>
+                </div>
+              )}
             </dl>
           )}
 

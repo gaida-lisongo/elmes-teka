@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import {
+  confirmRequestPlace,
   deleteEvent,
   deleteRequest,
   inviteRequest,
@@ -20,10 +21,10 @@ import Badge from "@/components/ui/badge/Badge";
 import Button from "@/components/ui/button/Button";
 import { Drawer } from "@/components/ui/drawer";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
-import { ChatIcon, CopyIcon, EyeIcon, PaperPlaneIcon, PencilIcon, TrashBinIcon } from "@/icons";
-import { EVENT_STATUS_LABELS, PACK_LABELS, REQUEST_STATUS_LABELS, TZ, whatsappLink } from "@/lib/events/constants";
+import { ChatIcon, CheckCircleIcon, CopyIcon, EyeIcon, PaperPlaneIcon, PencilIcon, TrashBinIcon } from "@/icons";
+import { EVENT_STATUS_LABELS, PACK_LABELS, PLACE_LABELS, REQUEST_STATUS_LABELS, TZ, whatsappLink } from "@/lib/events/constants";
 import type { AdminEventRow, AdminRequestRow } from "@/lib/events/data";
-import { EVENT_STATUSES, REQUEST_STATUSES, type EventStatus, type RequestStatus } from "@/lib/events/enums";
+import { EVENT_STATUSES, PLACES, REQUEST_STATUSES, type EventStatus, type Place, type RequestStatus } from "@/lib/events/enums";
 import ConfirmDeleteModal from "../ConfirmDeleteModal";
 import EventFormDrawer from "../EventFormDrawer";
 import { deleteEventText, statusColor } from "../EventsClient";
@@ -79,10 +80,10 @@ export default function EventDetailClient({ event, requests, hasWhatsapp }: { ev
     if (res.success) setStatusTarget(null);
   };
 
-  const inviteWhatsapp = async (r: AdminRequestRow) => {
+  const inviteWhatsapp = async (r: AdminRequestRow, place?: Place) => {
     // Fenêtre ouverte tout de suite (sinon bloquée par le navigateur), puis dirigée vers WhatsApp.
     const tab = window.open("", "_blank");
-    const res = await run(r.id, () => inviteRequest(r.id));
+    const res = await run(r.id, () => (place ? confirmRequestPlace(r.id, place) : inviteRequest(r.id)));
     if (res.success && res.data && "whatsappUrl" in (res.data as object)) {
       const url = (res.data as { whatsappUrl: string }).whatsappUrl;
       if (tab) tab.location.href = url;
@@ -215,7 +216,7 @@ export default function EventDetailClient({ event, requests, hasWhatsapp }: { ev
           <Table>
             <TableHeader className="border-b border-gray-100 dark:border-gray-800">
               <TableRow>
-                {["Personne", "Commerce", "Source", "Recue", "Statut", "Actions"].map((h) => (
+                {["Personne", "Commerce", "Source", "Recue", "Place", "Statut", "Actions"].map((h) => (
                   <TableCell key={h} isHeader className="px-4 py-3 text-left text-xs font-medium text-gray-500">{h}</TableCell>
                 ))}
               </TableRow>
@@ -241,6 +242,30 @@ export default function EventDetailClient({ event, requests, hasWhatsapp }: { ev
                   </TableCell>
                   <TableCell className="px-4 py-3 text-xs text-gray-500">{r.source}</TableCell>
                   <TableCell className="whitespace-nowrap px-4 py-3 text-xs text-gray-500">{showDate(r.createdAt)}</TableCell>
+                  <TableCell className="px-4 py-3">
+                    {/* Choix fait par l'invité dans le catalogue WhatsApp : confirme la demande et ouvre WhatsApp avec le QR. */}
+                    <select
+                      className={selectClass}
+                      value={r.place ?? ""}
+                      disabled={busy === r.id || r.status === "DECLINED"}
+                      title="Place choisie dans le catalogue WhatsApp : confirme la demande et envoie le QR"
+                      onChange={(e) => e.target.value && inviteWhatsapp(r, e.target.value as Place)}
+                    >
+                      <option value="">Choisir…</option>
+                      {PLACES.map((p) => <option key={p} value={p}>{PLACE_LABELS[p]}</option>)}
+                    </select>
+                    {/* Place validée par l'invité depuis le lien du catalogue : il reste à confirmer et envoyer le QR. */}
+                    {r.place && ["REQUESTED", "QUALIFIED", "INVITED"].includes(r.status) && (
+                      <button
+                        disabled={busy === r.id}
+                        onClick={() => r.place && inviteWhatsapp(r, r.place)}
+                        className="mt-1.5 inline-flex items-center gap-1 rounded-lg bg-success-500 px-2.5 py-1.5 text-xs font-medium text-white disabled:opacity-40"
+                        title="Confirme la demande et ouvre WhatsApp avec le QR"
+                      >
+                        <CheckCircleIcon className="h-3.5 w-3.5" /> Confirmer
+                      </button>
+                    )}
+                  </TableCell>
                   <TableCell className="px-4 py-3">
                     <select className={selectClass} value={r.status} disabled={busy === r.id} onChange={(e) => run(r.id, () => setRequestStatus(r.id, e.target.value as RequestStatus))}>
                       {REQUEST_STATUSES.map((s) => <option key={s} value={s}>{REQUEST_STATUS_LABELS[s]}</option>)}

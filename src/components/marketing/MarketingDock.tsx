@@ -17,7 +17,7 @@ export default function MarketingDock() {
     <div className="et-dock-nav">
       <nav className={`et-dock-pill${scrolled ? " et-dock-scrolled" : ""}`}>
         {/* Logo */}
-        <Link href="/" className="et-dock-link gap-2 pr-3 pl-2" style={{ color: "#fff" }}>
+        <Link href="/" className="et-dock-link gap-2 pr-3 pl-2" style={{ color: "#fff" }} aria-label="ELMES-TEKA, accueil">
           <Image
             src="/images/logo/logo-icon.svg"
             alt=""
@@ -49,7 +49,7 @@ export default function MarketingDock() {
           Qui sommes-nous
         </Link>
         <Link href="/contact" className="et-dock-link hidden md:flex">
-          Nous Contacter
+          Nous contacter
         </Link>
 
         <div className="et-dock-sep hidden md:block" />

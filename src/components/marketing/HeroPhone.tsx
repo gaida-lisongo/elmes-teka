@@ -31,6 +31,7 @@ export default function HeroPhone() {
   return (
     <div
       className="et-phone relative mx-auto"
+      aria-hidden="true"
       style={{ maxWidth: 280, userSelect: "none" }}
     >
       {/* Phone frame */}

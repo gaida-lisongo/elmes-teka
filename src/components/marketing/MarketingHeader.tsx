@@ -18,7 +18,7 @@ export default function MarketingHeader() {
       className={`et-header ${scrolled ? "et-header-scrolled" : "et-header-transparent"}`}
     >
       <div className="max-w-7xl mx-auto px-6 lg:px-8 flex h-16 items-center justify-between">
-        <Link href="/" className="flex-shrink-0 flex items-center gap-2.5">
+        <Link href="/" className="flex-shrink-0 flex min-h-11 items-center gap-2.5" aria-label="ELMES-TEKA, accueil">
           <Image
             src="/images/logo/logo-icon.svg"
             alt=""
@@ -37,19 +37,19 @@ export default function MarketingHeader() {
         <nav className="hidden md:flex items-center gap-8">
           <Link
             href="/#benefices"
-            className="text-sm font-medium text-white/70 hover:text-white transition-colors"
+            className="inline-flex min-h-11 items-center text-sm font-medium text-white/80 hover:text-white transition-colors"
           >
             Bénéfices
           </Link>
           <Link
             href="/#pricing"
-            className="text-sm font-medium text-white/70 hover:text-white transition-colors"
+            className="inline-flex min-h-11 items-center text-sm font-medium text-white/80 hover:text-white transition-colors"
           >
             Packs et tarifs
           </Link>
           <Link
             href="/about"
-            className="text-sm font-medium text-white/70 hover:text-white transition-colors"
+            className="inline-flex min-h-11 items-center text-sm font-medium text-white/80 hover:text-white transition-colors"
           >
             À propos
           </Link>
@@ -58,13 +58,13 @@ export default function MarketingHeader() {
         <div className="flex items-center gap-3">
           <Link
             href="/signin"
-            className="text-sm font-medium text-white/80 hover:text-white transition-colors hidden sm:block"
+            className="min-h-11 items-center text-sm font-medium text-white/80 hover:text-white transition-colors hidden sm:inline-flex"
           >
             Connexion
           </Link>
           <Link
             href="/signup"
-            className="et-badge-shine rounded-xl px-4 py-2 text-sm font-semibold text-white transition-all"
+            className="et-badge-shine inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-semibold text-white transition-all"
             style={{
               background: "linear-gradient(135deg, #F59E0B, #D97706)",
               boxShadow: "0 0 0 1px rgba(245,158,11,0.4)",

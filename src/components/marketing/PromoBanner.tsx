@@ -12,7 +12,7 @@ export default async function PromoBanner() {
   if (!promos.length) return null;
 
   return (
-    <section style={{ background: "#22C55E" }} className="py-4">
+    <section style={{ background: "#15803D" }} className="py-4">
       <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 sm:px-6">
         {promos.map((promo) => (
           <div key={promo.code} className="flex flex-col items-center justify-between gap-3 text-center sm:flex-row sm:text-left">
@@ -23,7 +23,7 @@ export default async function PromoBanner() {
             </p>
             <Link
               href={`/signup?code=${encodeURIComponent(promo.code)}`}
-              className="shrink-0 rounded-lg bg-white px-4 py-2 text-sm font-semibold"
+              className="inline-flex min-h-11 shrink-0 items-center rounded-lg bg-white px-4 text-sm font-semibold"
               style={{ color: "#1C2B4B" }}
             >
               J&apos;en profite

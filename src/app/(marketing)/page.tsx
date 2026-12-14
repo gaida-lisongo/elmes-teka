@@ -143,7 +143,7 @@ export default function HomePage() {
             {doublePills.map((pill, i) => (
               <span
                 key={pill + i}
-                className="flex-shrink-0 flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-semibold"
+                className="flex-shrink-0 flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold"
                 style={{
                   background: "rgba(70,95,255,0.08)",
                   border: "1px solid rgba(70,95,255,0.18)",
@@ -178,7 +178,7 @@ export default function HomePage() {
                   {s.label}
                 </p>
                 {s.source && (
-                  <p className="mt-1 text-xs italic" style={{ color: "rgba(255,255,255,0.22)" }}>
+                  <p className="mt-1 text-sm italic" style={{ color: "rgba(255,255,255,0.22)" }}>
                     {s.source}
                   </p>
                 )}
@@ -192,7 +192,7 @@ export default function HomePage() {
       <section id="benefices" className="py-20 lg:py-28" style={{ background: "#FFFFFF" }}>
         <div className="max-w-7xl mx-auto px-6 lg:px-8">
           <div className="text-center mb-16 et-reveal">
-            <p className="text-xs font-semibold uppercase tracking-widest mb-3" style={{ color: "#124A99" }}>
+            <p className="text-sm font-semibold uppercase tracking-widest mb-3" style={{ color: "#124A99" }}>
               Pourquoi ELMES-TEKA
             </p>
             <h2 className="text-3xl lg:text-4xl font-bold tracking-tight" style={{ color: "#0A0B1A" }}>
@@ -216,7 +216,7 @@ export default function HomePage() {
               >
                 {/* Tag */}
                 <span
-                  className="inline-block text-xs font-bold uppercase tracking-widest mb-5 rounded-full px-3 py-1"
+                  className="inline-block text-sm font-bold uppercase tracking-widest mb-5 rounded-full px-3 py-1"
                   style={{
                     background: tagColor + "14",
                     color: tagColor,
@@ -258,7 +258,7 @@ export default function HomePage() {
       <section id="comment" className="py-20 lg:py-24" style={{ background: "#F8FAFC" }}>
         <div className="max-w-7xl mx-auto px-6 lg:px-8">
           <div className="text-center mb-14 et-reveal">
-            <p className="text-xs font-semibold uppercase tracking-widest mb-3" style={{ color: "#124A99" }}>
+            <p className="text-sm font-semibold uppercase tracking-widest mb-3" style={{ color: "#124A99" }}>
               Démarrage
             </p>
             <h2 className="text-3xl lg:text-4xl font-bold tracking-tight" style={{ color: "#0A0B1A" }}>
@@ -295,7 +295,7 @@ export default function HomePage() {
                   {icon}
                 </div>
                 <div
-                  className="text-xs font-bold mb-2"
+                  className="text-sm font-bold mb-2"
                   style={{ color: "#124A99", fontFeatureSettings: "'tnum'" }}
                 >
                   {n}
@@ -314,7 +314,7 @@ export default function HomePage() {
 
           {/* Header */}
           <div className="mx-auto mb-14 max-w-2xl text-center">
-            <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-brand-300">Nos packs</p>
+            <p className="mb-3 text-sm font-semibold uppercase tracking-widest text-brand-300">Nos packs</p>
             <h2 id="pricing-heading" className="mb-4 text-3xl font-bold text-white lg:text-4xl">
               Une formule pour chaque étape de votre activité
             </h2>
@@ -360,7 +360,7 @@ export default function HomePage() {
             {/* Business — featured, first on mobile */}
             <article className="relative flex flex-1 flex-col rounded-2xl border-2 border-brand-300 bg-gradient-to-br from-brand-50/10 to-brand-400/5 p-7 shadow-xl shadow-brand-900/30 md:order-2 md:-mt-4 md:-mb-4 lg:p-8">
               <div className="absolute -top-3.5 left-1/2 -translate-x-1/2">
-                <span className="rounded-full bg-brand-400 px-4 py-1 text-xs font-bold text-white shadow-md">
+                <span className="rounded-full bg-brand-400 px-4 py-1 text-sm font-bold text-white shadow-md">
                   Le plus populaire
                 </span>
               </div>
@@ -397,7 +397,7 @@ export default function HomePage() {
             <article className="flex flex-1 flex-col rounded-2xl bg-gradient-to-br from-brand-900 to-brand-800 p-7 ring-1 ring-white/10 md:order-3 lg:p-8">
               <div>
                 <h3 className="text-xl font-bold text-white">Premium</h3>
-                <p className="mt-1.5 text-sm leading-6 text-white/65">Business + IA Conseiller intégré.</p>
+                <p className="mt-1.5 text-sm leading-6 text-white/65">Business, puis l’assistant IA quand il sera ouvert.</p>
                 <p className="mt-5 mb-6">
                   <strong className="text-4xl font-extrabold text-white">{PLANS.PREMIUM.annualUsd} $</strong>
                   <span className="ml-2 text-sm text-white/60">/ exercice</span>
@@ -407,10 +407,10 @@ export default function HomePage() {
                 {[
                   "Tout Business",
                   "Boutiques illimitées",
-                  "IA Conseiller (chatbot)",
-                  "Recommandations automatiques",
-                  "Dossier financement enrichi",
-                  "Crédits IA rechargeables via Mobile Money",
+                  "Assistant IA (à venir)",
+                  "Recommandations IA (à venir)",
+                  "Préparation du financement (à venir)",
+                  "Crédits IA rechargeables (à venir)",
                 ].map((f) => (
                   <li key={f} className="flex items-start gap-3 text-sm leading-6 text-white/80">
                     <CheckLineIcon aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-brand-300" />
@@ -447,8 +447,8 @@ export default function HomePage() {
                   a: "Oui. L’upgrade est proraté au jour près selon la durée restante de votre exercice. Vous payez uniquement la différence.",
                 },
                 {
-                  q: "Comment fonctionnent les crédits IA ?",
-                  a: "Le Conseiller IA est réservé au pack Premium. Il consomme des crédits liés à l’exercice, pas au compte, que vous rechargez à tout moment par Mobile Money via FlexPay.",
+                  q: "L’assistant IA est-il disponible ?",
+                  a: "Pas encore. Il est prévu dans le pack Premium. Ses conditions, dont les crédits, seront annoncées à son ouverture.",
                 },
               ].map(({ q, a }) => (
                 <div key={q} className="rounded-xl border border-white/10 bg-white/5 px-6 py-4">
@@ -466,7 +466,7 @@ export default function HomePage() {
       <section className="et-cta-bg py-20 lg:py-28">
         <div className="relative z-10 max-w-3xl mx-auto px-6 lg:px-8 text-center et-reveal">
           <div
-            className="inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-semibold tracking-widest uppercase mb-8"
+            className="inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold tracking-widest uppercase mb-8"
             style={{
               background: "rgba(255,255,255,0.12)",
               border: "1px solid rgba(255,255,255,0.25)",
@@ -488,7 +488,7 @@ export default function HomePage() {
           <div className="mt-10 flex flex-col sm:flex-row gap-4 justify-center">
             <Link
               href="/signup"
-              className="inline-flex items-center justify-center rounded-xl px-10 py-4 text-base font-bold transition-all hover:scale-[1.01]"
+              className="inline-flex min-h-11 items-center justify-center rounded-xl px-10 py-4 text-base font-bold transition-all hover:scale-[1.01]"
               style={{
                 background: "white",
                 color: "#124A99",
@@ -499,7 +499,7 @@ export default function HomePage() {
             </Link>
             <Link
               href="/signin"
-              className="inline-flex items-center justify-center rounded-xl px-10 py-4 text-base font-semibold text-white transition-colors"
+              className="inline-flex min-h-11 items-center justify-center rounded-xl px-10 py-4 text-base font-semibold text-white transition-colors"
               style={{
                 border: "1px solid rgba(255,255,255,0.35)",
                 background: "rgba(255,255,255,0.1)",

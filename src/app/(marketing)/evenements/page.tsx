@@ -48,7 +48,7 @@ function EventCard({ event }: { event: PublicEventRow }) {
     >
       <div className="relative aspect-[16/9] w-full overflow-hidden" style={{ background: "#102B50" }}>
         {event.coverUrl ? (
-          <Image src={event.coverUrl} alt="" fill sizes="(min-width: 1024px) 380px, 100vw" className="et-zoom object-cover" />
+          <Image src={event.coverUrl} alt={`Couverture de l’événement ${event.title}`} fill sizes="(min-width: 1024px) 380px, 100vw" className="et-zoom object-cover" />
         ) : (
           <div className="flex h-full items-end p-5">
             <span className="text-3xl font-bold tracking-tight text-white/90">{event.edition || "TEKA-Talk"}</span>
@@ -56,7 +56,7 @@ function EventCard({ event }: { event: PublicEventRow }) {
         )}
       </div>
       <div className="flex flex-1 flex-col p-5">
-        <div className="flex flex-wrap items-center gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-medium" style={{ background: style.bg, color: style.fg }}>
             {event.status === "OPEN" && <span className="et-live-dot" aria-hidden />}
             {EVENT_STATUS_LABELS[event.status]}
@@ -89,13 +89,13 @@ export default async function EventsPage() {
     <>
       <ScrollRevealInit />
       <section className="relative overflow-hidden pb-20 pt-32 lg:pb-28 lg:pt-44" style={{ background: "#102B50" }}>
-        <Image src="/images/evenements/hero-teka-talk.webp" alt="" fill priority sizes="100vw" className="et-kenburns object-cover object-[70%_center]" />
+        <Image src="/images/evenements/hero-teka-talk.webp" alt="Atelier TEKA-Talk : photographie de couverture" fill priority sizes="100vw" className="et-kenburns object-cover object-[70%_center]" />
         <div
           className="absolute inset-0"
           style={{ background: "linear-gradient(90deg, rgba(16,43,80,0.96) 0%, rgba(16,43,80,0.88) 45%, rgba(16,43,80,0.35) 75%, rgba(16,43,80,0.15) 100%)" }}
         />
         <div className="relative mx-auto max-w-6xl px-6 lg:px-8">
-          <p className="et-enter text-xs font-semibold uppercase tracking-[0.25em]" style={{ color: "#4ADE80" }}>TEKA-Talk</p>
+          <p className="et-enter text-sm font-semibold uppercase tracking-[0.25em]" style={{ color: "#4ADE80" }}>TEKA-Talk</p>
           <h1 className="et-enter mt-4 max-w-3xl text-4xl font-bold leading-tight text-white lg:text-5xl" style={{ "--d": "0.1s" } as CSSProperties}>
             90 minutes pour voir clair dans votre commerce.
           </h1>
@@ -129,7 +129,7 @@ export default async function EventsPage() {
               ["Venez avec votre QR code", "Il est scanné à l'entrée. Les participants profitent d'une offre réservée à l'édition."],
             ].map(([title, text], index) => (
               <li key={title} className={`et-reveal et-delay-${index + 1} rounded-2xl bg-white p-6`} style={{ border: "1px solid #E2E8F0" }}>
-                <span className="text-sm font-bold" style={{ color: "#22C55E" }}>0{index + 1}</span>
+                <span className="text-sm font-bold" style={{ color: "#15803D" }}>0{index + 1}</span>
                 <h3 className="mt-2 font-semibold" style={{ color: "#0F172A" }}>{title}</h3>
                 <p className="mt-2 text-sm leading-6" style={{ color: "#64748B" }}>{text}</p>
               </li>

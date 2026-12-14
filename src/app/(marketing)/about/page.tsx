@@ -49,7 +49,7 @@ export default function AboutPage() {
           {/* Badge */}
           <div className="et-reveal inline-flex items-center gap-2 mb-6">
             <span
-              className="px-4 py-1.5 rounded-full text-xs font-semibold tracking-wide uppercase"
+              className="px-4 py-1.5 rounded-full text-sm font-semibold tracking-wide uppercase"
               style={{
                 background: "rgba(57,136,255,0.15)",
                 border: "1px solid rgba(57,136,255,0.30)",
@@ -76,7 +76,7 @@ export default function AboutPage() {
           <div className="et-reveal et-delay-3 mt-10">
             <Link
               href="#elmes"
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-semibold text-sm transition-all"
+              className="inline-flex min-h-11 items-center gap-2 px-6 py-3 rounded-xl font-semibold text-sm transition-all"
               style={{
                 background: "rgba(255,255,255,0.10)",
                 border: "1px solid rgba(255,255,255,0.20)",
@@ -97,7 +97,7 @@ export default function AboutPage() {
             {/* Colonne gauche — texte */}
             <div>
               <p
-                className="et-reveal text-xs font-semibold tracking-widest uppercase mb-3"
+                className="et-reveal text-sm font-semibold tracking-widest uppercase mb-3"
                 style={{ color: "#3988FF" }}
               >
                 Pourquoi nous existons
@@ -179,7 +179,7 @@ export default function AboutPage() {
           {/* En-tête section */}
           <div className="max-w-2xl mb-14">
             <p
-              className="et-reveal text-xs font-semibold tracking-widest uppercase mb-3"
+              className="et-reveal text-sm font-semibold tracking-widest uppercase mb-3"
               style={{ color: "#3988FF" }}
             >
               Notre entreprise
@@ -237,7 +237,7 @@ export default function AboutPage() {
                       <CheckCircleIcon className="w-3 h-3" style={{ color: "#fff" }} />
                     </span>
                     <div>
-                      <span className="text-xs font-semibold uppercase tracking-wide" style={{ color: "#3988FF" }}>
+                      <span className="text-sm font-semibold uppercase tracking-wide" style={{ color: "#3988FF" }}>
                         {label}
                       </span>
                       <p className="text-sm mt-0.5" style={{ color: "#3a4a5c" }}>
@@ -282,7 +282,7 @@ export default function AboutPage() {
 
               {/* Badge Made in Congo */}
               <span
-                className="relative z-10 inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold mb-6"
+                className="relative z-10 inline-flex items-center px-3 py-1 rounded-full text-sm font-semibold mb-6"
                 style={{
                   background: "rgba(57,136,255,0.20)",
                   border: "1px solid rgba(57,136,255,0.35)",
@@ -317,7 +317,7 @@ export default function AboutPage() {
           {/* En-tête */}
           <div className="max-w-2xl mb-12">
             <p
-              className="et-reveal text-xs font-semibold tracking-widest uppercase mb-3"
+              className="et-reveal text-sm font-semibold tracking-widest uppercase mb-3"
               style={{ color: "#3988FF" }}
             >
               Tarification
@@ -346,7 +346,7 @@ export default function AboutPage() {
           <div className="et-reveal et-delay-2 mt-10 text-center">
             <Link
               href="/#pricing"
-              className="inline-flex items-center gap-2 px-8 py-4 rounded-xl font-bold text-base text-white transition-all"
+              className="inline-flex min-h-11 items-center gap-2 px-8 py-4 rounded-xl font-bold text-base text-white transition-all"
               style={{
                 background: "linear-gradient(135deg, #3988FF 0%, #124A99 100%)",
                 boxShadow: "0 4px 20px rgba(57,136,255,0.35)",
@@ -374,7 +374,7 @@ export default function AboutPage() {
           <div className="et-reveal et-delay-2 mt-10 flex flex-col sm:flex-row items-center justify-center gap-4">
             <Link
               href="/signup"
-              className="inline-flex items-center gap-2 px-8 py-4 rounded-xl font-bold text-base text-white transition-all"
+              className="inline-flex min-h-11 items-center gap-2 px-8 py-4 rounded-xl font-bold text-base text-white transition-all"
               style={{
                 background: "linear-gradient(135deg, #3988FF 0%, #124A99 100%)",
                 boxShadow: "0 4px 20px rgba(57,136,255,0.40)",
@@ -385,7 +385,7 @@ export default function AboutPage() {
             </Link>
             <Link
               href="/contact"
-              className="text-base font-semibold transition-colors"
+              className="inline-flex min-h-11 items-center text-base font-semibold transition-colors"
               style={{ color: "rgba(255,255,255,0.70)" }}
             >
               Nous contacter

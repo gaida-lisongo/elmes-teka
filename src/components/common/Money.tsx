@@ -6,12 +6,6 @@ interface MoneyProps {
   amount: number;
   /** Devise d'origine du montant stocké : c'est celle qui est affichée. */
   currency: Currency;
-  /** Accepté pour compatibilité, sans effet (aucune conversion n'existe). */
-  nativeOnly?: boolean;
-  /** Accepté pour compatibilité, sans effet. */
-  rate?: unknown;
-  /** Accepté pour compatibilité, sans effet. */
-  showOriginal?: boolean;
   className?: string;
 }
 

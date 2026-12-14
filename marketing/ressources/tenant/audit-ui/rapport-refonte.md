@@ -79,3 +79,28 @@ Contrôles faits sans correction nécessaire :
 | ESLint `src` : problèmes (erreurs) | 229 (197) | 198 (174) ; aucun nouveau |
 | `pnpm lint` (dépôt entier) | environ 205 erreurs | 208 problèmes (182 erreurs, 26 avertissements) |
 | `pnpm build` | non lancé | vert |
+
+## 6. Devises séparées (règle : aucune conversion)
+
+Cette section remplace toute mention antérieure de conversion, de taux de change ou de « ≈ » dans ce rapport (§1 à §5 : Money, MoneyTotal, `getExchangeRate`, décisions 1 et 4, ligne 8).
+
+### Fait
+- Préférence USD | CDF | Toutes (cookie `elmes-currency`, défaut Toutes), bouton dans l'en-tête, gestionnaire et vendeur. Lecture serveur unique (`getCurrencyScope`, valeur validée), jamais une devise du client sans validation.
+- `EXCHANGE`, `getExchangeRate`, `convertMoney`, champ « Taux de change » de l'exercice et mentions de taux dans l'interface et le guide : supprimés. `Annee.exchangeRate` reste optionnel dans le schéma, non lu. Le prix des packs (`pricing.ts`, `TAUX`) est inchangé.
+- Argent, Bilan, Journal, Clôture, exports, Analyses (solveur financier filtré par devise), Clients, Promotions, Stocks, tableau de bord et espace vendeur : filtrés par la devise choisie ; en Toutes, un total par devise. Aucun `$sum` ne mélange les devises.
+- Caisse vendeur : devise de la vente choisie et validée côté serveur ; prix absent dans cette devise = vente refusée, jamais de conversion.
+- Onboarding : activité enregistrée, formule pré-sélectionnée, paiement en attente avec Vérifier / Relancer, reprise.
+- `initiateAnneePayment` : une demande « en attente » est d'abord interrogée chez l'opérateur ; payée = appliquée, sinon relance permise après 5 minutes (évite un double prélèvement).
+- Nettoyage : props `nativeOnly`, `rate`, `showOriginal` retirées de `Money` ; phrase sur le taux retirée du guide ; 4 erreurs `any` de lint introduites puis corrigées.
+
+### Limites
+- Un article sans prix dans la devise choisie est signalé (« Pas de prix en USD ») et exclu de la valorisation.
+- Relance d'un paiement : si l'ancienne demande est payée après 5 minutes puis relancée, le premier paiement n'est pas rattaché ; à surveiller côté FlexPay.
+- Bloc commenté de `stores.actions.ts` (ancien paiement de boutique) mentionne encore `TAUX` : code mort non modifié.
+- `pnpm test` toujours inutilisable dans ce bac à sable.
+
+### À voir à l'écran
+- Bascule USD / CDF / Toutes sur Argent, Bilan, Analyses, Stocks, Clients, tableau de bord, côté gestionnaire et vendeur.
+- Dossier PDF et Excel : une seule devise quand la préférence est USD ou CDF.
+- Parcours inscription, onboarding, paiement en attente, relance, exercice actif.
+- Mobile : en-tête avec le bouton de devise.

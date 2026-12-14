@@ -98,7 +98,7 @@ export const GUIDE_TOPICS: GuideTopic[] = [
       },
       {
         title: "Créer l'exercice",
-        text: "Cliquez sur « Nouvel exercice ». Saisissez une date de début dans l'année voulue et une date de fin : l'exercice va toujours du 1er janvier au 31 décembre de l'année de la date de début. Choisissez la devise de paiement, votre pack et saisissez votre numéro Mobile Money. Ajoutez un code promo si vous en avez un : le prix réduit s'affiche immédiatement. Le taux de change (CDF pour 1 USD) est facultatif : il sert à convertir vos montants quand vous changez de devise d'affichage, et reste modifiable après le paiement.",
+        text: "Cliquez sur « Nouvel exercice ». Saisissez une date de début dans l'année voulue et une date de fin : l'exercice va toujours du 1er janvier au 31 décembre de l'année de la date de début. Choisissez la devise de paiement, votre pack et saisissez votre numéro Mobile Money. Ajoutez un code promo si vous en avez un : le prix réduit s'affiche immédiatement. Vos ventes et dépenses restent toujours dans la devise où elles ont été saisies : elles ne sont jamais converties.",
         shot: "tenant-annees-create",
         tip: "Choisissez Starter à 50 USD, Business à 120 USD ou Premium à 200 USD par exercice (ou l'équivalent en CDF). Le parrainage et les codes promo réduisent le tarif. L'upgrade est calculé au prorata du temps restant.",
       },

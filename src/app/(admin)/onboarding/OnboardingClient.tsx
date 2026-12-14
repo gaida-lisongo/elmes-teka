@@ -820,7 +820,7 @@ export default function OnboardingClient({
       });
       if (res.success) {
         setPendingInfo({ ...pendingInfo, status: "PENDING" });
-        setFeedback({ tone: "info", text: "Nouvelle demande envoyée. Validez-la sur votre téléphone, puis vérifiez le paiement." });
+        setFeedback({ tone: "info", text: `${res.message} Puis vérifiez le paiement.` });
       } else {
         setFeedback({ tone: "error", text: res.message });
       }

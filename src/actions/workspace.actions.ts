@@ -416,7 +416,7 @@ export async function listSales(
       anneeId: oid(annee.id),
       ...currencyFilter,
     };
-    const match: any = { ...base };
+    const match: Record<string, unknown> = { ...base };
     if (status) match.status = status;
     if (search)
       match.reference = { $regex: escapeRegex(search), $options: "i" };
@@ -450,10 +450,10 @@ export async function listSales(
       message: "Ventes chargees.",
       data: {
         summary: {
-          confirmedCount: confirmed.reduce((s: number, g: any) => s + g.count, 0),
+          confirmedCount: confirmed.reduce((s, g) => s + g.count, 0),
           cancelledCount: grouped
             .filter((g) => g._id.cancelled)
-            .reduce((s: number, g: any) => s + g.count, 0),
+            .reduce((s, g) => s + g.count, 0),
           byCurrency: confirmed.map((g) => ({
             currency: g._id.currency as string,
             count: g.count as number,
@@ -558,7 +558,7 @@ export async function listExpenses(
       anneeId: oid(annee.id),
       ...currencyFilter,
     };
-    const match: any = { ...base };
+    const match: Record<string, unknown> = { ...base };
     if (status) match.status = status;
     if (search)
       match.reference = { $regex: escapeRegex(search), $options: "i" };
@@ -591,10 +591,10 @@ export async function listExpenses(
         summary: {
           pendingCount: grouped
             .filter((g) => g._id.status === "PENDING")
-            .reduce((s: number, g: any) => s + g.count, 0),
+            .reduce((s, g) => s + g.count, 0),
           approvedCount: grouped
             .filter((g) => g._id.status === "APPROVED")
-            .reduce((s: number, g: any) => s + g.count, 0),
+            .reduce((s, g) => s + g.count, 0),
           byCurrency: grouped.map((g) => ({
             currency: g._id.currency as string,
             amount: g.amount as number,

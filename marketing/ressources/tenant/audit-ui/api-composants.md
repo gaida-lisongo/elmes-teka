@@ -46,7 +46,7 @@ import Money from "@/components/common/Money";
 <Money amount={2300} currency="USD" />                  // « 2 300 USD »
 <Money amount={7600000} currency="CDF" className="text-value font-semibold" />
 ```
-Props : `amount`, `currency` (devise d'origine, obligatoire), `className?`. `nativeOnly`, `rate`, `showOriginal` sont acceptés pour compatibilité mais ignorés : les supprimer des pages au passage. `Money` n'a plus d'état (utilisable dans une page serveur comme dans un composant client).
+Props : `amount`, `currency` (devise d'origine, obligatoire), `className?`. `Money` n'a plus d'état (utilisable dans une page serveur comme dans un composant client).
 
 ### Totaux : `MoneyTotals` (remplace `MoneyTotal`)
 

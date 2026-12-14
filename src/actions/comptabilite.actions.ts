@@ -160,7 +160,7 @@ export async function getJournalOperations(
 
     return {
       success: true,
-      message: "Journal charge.",
+      message: "Journal chargé.",
       data: entries,
     };
   } catch (error: any) {
@@ -221,7 +221,7 @@ export async function getClosureData(
 
     return {
       success: true,
-      message: "Donnees de cloture chargees.",
+      message: "Données de clôture chargées.",
       data: {
         commandesEnAttente,
         depensesNonValidees,

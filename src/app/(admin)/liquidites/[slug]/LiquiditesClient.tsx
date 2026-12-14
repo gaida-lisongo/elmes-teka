@@ -3,11 +3,19 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import ArgentSummary, { MoneyTotal } from "@/components/common/ArgentSummary";
+import ArgentTabs from "@/components/common/ArgentTabs";
+import EmptyState from "@/components/common/EmptyState";
+import Money from "@/components/common/Money";
+import PageBreadcrumb from "@/components/common/PageBreadCrumb";
 import ResourcePageShell from "@/components/common/ResourcePageShell";
-import { Drawer } from "@/components/ui/drawer";
 import Input from "@/components/form/input/InputField";
 import Label from "@/components/form/Label";
+import Badge from "@/components/ui/badge/Badge";
+import { Drawer } from "@/components/ui/drawer";
+import { useCurrency } from "@/context/CurrencyContext";
 import { PlusIcon } from "@/icons";
+import { isCurrency, type Currency } from "@/lib/utils/money";
 
 import { createLiquidite } from "@/actions/liquidites.actions";
 
@@ -38,55 +46,103 @@ interface LiquiditesData {
   storeDesignation?: string;
 }
 
-/* ── Composant ────────────────────────────────────────────── */
-
-const emptyForm = {
-  libelle: "",
-  type: "ENTREE" as LiquiditeType,
-  montant: 0,
-  currency: "CDF",
-  dateOperation: new Date().toISOString().split("T")[0],
-  description: "",
+const TYPE_LABEL: Record<LiquiditeType, string> = {
+  ENTREE: "Entrée",
+  SORTIE: "Sortie",
 };
+const STATUS_LABEL: Record<LiquiditeStatus, string> = {
+  VALIDE: "Validée",
+  ANNULE: "Annulée",
+};
+
+const btnPrimary =
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-brand-500 px-4 text-body font-medium text-white hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:opacity-50";
+const fieldClass =
+  "h-11 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-body text-gray-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90";
+
+/* ── Composant ────────────────────────────────────────────── */
 
 export default function LiquiditesClient({
   shopId,
   anneeId,
+  slug,
+  rate,
   initialData,
   role,
 }: {
   shopId: string;
   anneeId: string;
+  slug: string;
+  rate: number;
   initialData: LiquiditesData | null;
   role: "TENANT" | "SALER";
 }) {
   const router = useRouter();
+  const { currency: preferred } = useCurrency();
+  const today = new Date().toISOString().split("T")[0];
+  const makeForm = () => ({
+    libelle: "",
+    type: "ENTREE" as LiquiditeType,
+    montant: "",
+    currency: preferred as Currency,
+    dateOperation: today,
+    description: "",
+  });
+
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState<typeof emptyForm>(emptyForm);
+  const [form, setForm] = useState(makeForm);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
+  const [typeFilter, setTypeFilter] = useState<"" | LiquiditeType>("");
+  const [statusFilter, setStatusFilter] = useState<"" | LiquiditeStatus>("");
 
   const items: ILiquiditeSerialized[] = initialData?.items ?? [];
 
-  const totalEntrees = items
-    .filter((i) => i.type === "ENTREE" && i.status === "VALIDE")
-    .reduce((s, i) => s + i.montant, 0);
+  const valid = items.filter((i) => i.status === "VALIDE");
+  const entrees = valid.filter((i) => i.type === "ENTREE");
+  const sorties = valid.filter((i) => i.type === "SORTIE");
 
-  const totalSorties = items
-    .filter((i) => i.type === "SORTIE" && i.status === "VALIDE")
-    .reduce((s, i) => s + i.montant, 0);
+  const entreeLines = entrees.map((i) => ({ amount: i.montant, currency: i.currency }));
+  const sortieLines = sorties.map((i) => ({ amount: i.montant, currency: i.currency }));
+  const soldeLines = [
+    ...entreeLines,
+    ...sortieLines.map((l) => ({ ...l, amount: -l.amount })),
+  ];
 
-  const solde = totalEntrees - totalSorties;
+  const visible = items.filter(
+    (i) =>
+      (!typeFilter || i.type === typeFilter) &&
+      (!statusFilter || i.status === statusFilter),
+  );
 
   const submit = async () => {
+    const montant = Number(form.montant.replace(",", "."));
+    if (!form.libelle.trim()) {
+      setMessage("Indiquez un libellé pour cette opération.");
+      return;
+    }
+    if (!Number.isFinite(montant) || montant <= 0) {
+      setMessage("Le montant doit être supérieur à 0.");
+      return;
+    }
+    if (!form.dateOperation) {
+      setMessage("Indiquez la date de l'opération.");
+      return;
+    }
     setLoading(true);
     setMessage("");
     try {
-      const result = await createLiquidite({ ...form, shopId, anneeId });
-      setMessage(result.message);
+      const result = await createLiquidite({
+        ...form,
+        montant,
+        shopId,
+        anneeId,
+      });
       if (result.success) {
         setOpen(false);
         router.refresh();
+      } else {
+        setMessage(result.message);
       }
     } catch {
       setMessage("Une erreur inattendue s'est produite.");
@@ -95,14 +151,10 @@ export default function LiquiditesClient({
     }
   };
 
-  const typeColor: Record<LiquiditeType, string> = {
-    ENTREE: "bg-success-50 text-success-700 dark:bg-success-500/15 dark:text-success-400",
-    SORTIE: "bg-error-50 text-error-700 dark:bg-error-500/15 dark:text-error-400",
-  };
-
-  const statusColor: Record<LiquiditeStatus, string> = {
-    VALIDE: "bg-success-50 text-success-700 dark:bg-success-500/15 dark:text-success-400",
-    ANNULE: "bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-400",
+  const openForm = () => {
+    setForm(makeForm());
+    setMessage("");
+    setOpen(true);
   };
 
   return (
@@ -114,85 +166,135 @@ export default function LiquiditesClient({
             ? `Exercice ${initialData.anneeLabel}${initialData.storeDesignation ? ` — ${initialData.storeDesignation}` : ""}`
             : "Mouvements de trésorerie"
         }
+        breadcrumbs={
+          <>
+            <PageBreadcrumb pageTitle="Liquidités" />
+            {role === "TENANT" && <ArgentTabs slug={slug} />}
+          </>
+        }
         metrics={
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Metric label="Entrées (VALIDE)" value={totalEntrees.toLocaleString()} />
-            <Metric label="Sorties (VALIDE)" value={totalSorties.toLocaleString()} />
-            <Metric
-              label="Solde"
-              value={solde.toLocaleString()}
-              highlight={solde >= 0 ? "success" : "error"}
-            />
-            <Metric label="Total opérations" value={items.length} />
-          </div>
+          <ArgentSummary
+            label="Solde de trésorerie"
+            main={<MoneyTotal lines={soldeLines} rate={rate} />}
+            details={[
+              {
+                label: "Entrées validées",
+                value: <MoneyTotal lines={entreeLines} rate={rate} />,
+              },
+              {
+                label: "Sorties validées",
+                value: <MoneyTotal lines={sortieLines} rate={rate} />,
+              },
+              { label: "Opérations", value: items.length },
+            ]}
+          />
         }
         toolbar={
           <div className="flex items-center justify-end">
-            <button
-              onClick={() => {
-                setForm(emptyForm);
-                setMessage("");
-                setOpen(true);
-              }}
-              className="inline-flex items-center gap-2 rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-600"
-            >
-              <PlusIcon />
-              Ajouter
+            <button type="button" onClick={openForm} className={btnPrimary}>
+              <PlusIcon aria-hidden="true" />
+              Ajouter une opération
             </button>
           </div>
         }
+        filters={
+          items.length > 0 ? (
+            <div className="flex flex-wrap items-end gap-3">
+              <div>
+                <Label htmlFor="liq-filtre-type">Type</Label>
+                <select
+                  id="liq-filtre-type"
+                  value={typeFilter}
+                  onChange={(e) => setTypeFilter(e.target.value as "" | LiquiditeType)}
+                  className={`${fieldClass} min-w-40`}
+                >
+                  <option value="">Toutes</option>
+                  <option value="ENTREE">Entrées</option>
+                  <option value="SORTIE">Sorties</option>
+                </select>
+              </div>
+              <div>
+                <Label htmlFor="liq-filtre-statut">Statut</Label>
+                <select
+                  id="liq-filtre-statut"
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value as "" | LiquiditeStatus)}
+                  className={`${fieldClass} min-w-40`}
+                >
+                  <option value="">Tous</option>
+                  <option value="VALIDE">Validées</option>
+                  <option value="ANNULE">Annulées</option>
+                </select>
+              </div>
+              <p className="pb-3 text-body text-gray-600 dark:text-gray-400">
+                {visible.length} opération{visible.length > 1 ? "s" : ""}
+              </p>
+            </div>
+          ) : undefined
+        }
         content={
           items.length === 0 ? (
-            <div className="rounded-xl border border-gray-200 p-12 text-center text-sm text-gray-500 dark:border-gray-800">
-              Aucune opération de liquidité enregistrée.
+            <div className="rounded-xl border border-gray-200 dark:border-gray-800">
+              <EmptyState
+                title="Aucune opération de trésorerie"
+                description="Enregistrez chaque entrée ou sortie d'argent pour suivre votre solde."
+                action={{ label: "Ajouter une opération", onClick: openForm }}
+              />
+            </div>
+          ) : visible.length === 0 ? (
+            <div className="rounded-xl border border-gray-200 p-8 text-center text-body text-gray-600 dark:border-gray-800 dark:text-gray-400">
+              Aucune opération ne correspond à ces filtres.
             </div>
           ) : (
             <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
-              <table className="w-full text-sm">
-                <thead className="bg-gray-50 text-left text-xs font-medium uppercase text-gray-500 dark:bg-gray-800 dark:text-gray-400">
+              <table className="w-full min-w-[640px] text-body">
+                <thead className="bg-gray-50 text-left font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">
                   <tr>
-                    <th className="px-4 py-3">Libellé</th>
-                    <th className="px-4 py-3">Type</th>
-                    <th className="px-4 py-3 text-right">Montant</th>
-                    <th className="px-4 py-3">Devise</th>
-                    <th className="px-4 py-3">Date</th>
-                    <th className="px-4 py-3">Statut</th>
+                    <th scope="col" className="px-4 py-3">Libellé</th>
+                    <th scope="col" className="px-4 py-3">Type</th>
+                    <th scope="col" className="px-4 py-3">Date</th>
+                    <th scope="col" className="px-4 py-3">Statut</th>
+                    <th scope="col" className="px-4 py-3 text-right">Montant</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-                  {items.map((item) => (
+                  {visible.map((item) => (
                     <tr
                       key={item._id}
-                      className="bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800"
+                      className="bg-white hover:bg-gray-50 dark:bg-gray-900 dark:hover:bg-gray-800"
                     >
                       <td className="px-4 py-3">
                         <div className="font-medium text-gray-900 dark:text-white">
                           {item.libelle}
                         </div>
-                        <div className="text-xs text-gray-400">{item.reference}</div>
+                        <div className="text-body text-gray-500 dark:text-gray-400">
+                          {item.reference}
+                        </div>
                       </td>
                       <td className="px-4 py-3">
-                        <span
-                          className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${typeColor[item.type]}`}
-                        >
-                          {item.type}
-                        </span>
+                        <Badge color={item.type === "ENTREE" ? "success" : "error"}>
+                          {TYPE_LABEL[item.type]}
+                        </Badge>
                       </td>
-                      <td className="px-4 py-3 text-right tabular-nums font-medium">
-                        {item.montant.toLocaleString()}
-                      </td>
-                      <td className="px-4 py-3 text-gray-600 dark:text-gray-300">
-                        {item.currency}
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        {new Date(item.dateOperation).toLocaleDateString("fr-FR")}
                       </td>
                       <td className="px-4 py-3">
-                        {new Date(item.dateOperation).toLocaleDateString("fr-CD")}
+                        <Badge color={item.status === "VALIDE" ? "success" : "light"}>
+                          {STATUS_LABEL[item.status]}
+                        </Badge>
                       </td>
-                      <td className="px-4 py-3">
-                        <span
-                          className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${statusColor[item.status]}`}
-                        >
-                          {item.status}
-                        </span>
+                      <td className="px-4 py-3 text-right font-medium">
+                        {isCurrency(item.currency) ? (
+                          <Money
+                            amount={item.montant}
+                            currency={item.currency}
+                            rate={rate}
+                            showOriginal
+                          />
+                        ) : (
+                          `${item.montant} ${item.currency}`
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -208,37 +310,43 @@ export default function LiquiditesClient({
         isOpen={open}
         onClose={() => setOpen(false)}
         title="Nouvelle opération"
-        description="Enregistrez une entrée ou une sortie de liquidité."
+        description="Enregistrez une entrée ou une sortie d'argent."
       >
         <div className="space-y-4">
           <div>
-            <Label>Libellé *</Label>
+            <Label htmlFor="liq-libelle">Libellé *</Label>
             <Input
+              id="liq-libelle"
+              required
               value={form.libelle}
               onChange={(e) => setForm({ ...form, libelle: e.target.value })}
-              placeholder="ex : Vente marchandise"
+              placeholder="Par exemple : vente du jour"
             />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <Label>Type *</Label>
+              <Label htmlFor="liq-type">Type *</Label>
               <select
+                id="liq-type"
                 value={form.type}
                 onChange={(e) =>
                   setForm({ ...form, type: e.target.value as LiquiditeType })
                 }
-                className="h-11 w-full rounded-lg border border-gray-300 px-3 text-sm dark:border-gray-700 dark:bg-gray-900"
+                className={fieldClass}
               >
-                <option value="ENTREE">ENTRÉE</option>
-                <option value="SORTIE">SORTIE</option>
+                <option value="ENTREE">Entrée d&apos;argent</option>
+                <option value="SORTIE">Sortie d&apos;argent</option>
               </select>
             </div>
             <div>
-              <Label>Devise *</Label>
+              <Label htmlFor="liq-devise">Devise *</Label>
               <select
+                id="liq-devise"
                 value={form.currency}
-                onChange={(e) => setForm({ ...form, currency: e.target.value })}
-                className="h-11 w-full rounded-lg border border-gray-300 px-3 text-sm dark:border-gray-700 dark:bg-gray-900"
+                onChange={(e) =>
+                  setForm({ ...form, currency: e.target.value as Currency })
+                }
+                className={fieldClass}
               >
                 <option value="CDF">CDF</option>
                 <option value="USD">USD</option>
@@ -247,20 +355,23 @@ export default function LiquiditesClient({
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <Label>Montant *</Label>
+              <Label htmlFor="liq-montant">Montant *</Label>
               <Input
+                id="liq-montant"
                 type="number"
                 min="0"
+                step={0.01}
+                required
                 value={form.montant}
-                onChange={(e) =>
-                  setForm({ ...form, montant: Number(e.target.value) })
-                }
+                onChange={(e) => setForm({ ...form, montant: e.target.value })}
               />
             </div>
             <div>
-              <Label>Date de l'opération *</Label>
+              <Label htmlFor="liq-date">Date de l&apos;opération *</Label>
               <Input
+                id="liq-date"
                 type="date"
+                required
                 value={form.dateOperation}
                 onChange={(e) =>
                   setForm({ ...form, dateOperation: e.target.value })
@@ -269,48 +380,30 @@ export default function LiquiditesClient({
             </div>
           </div>
           <div>
-            <Label>Description</Label>
+            <Label htmlFor="liq-description">Description</Label>
             <textarea
+              id="liq-description"
               rows={3}
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
-              className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm dark:border-gray-700 dark:bg-gray-900"
+              className="w-full rounded-lg border border-gray-300 bg-transparent px-4 py-3 text-body focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 dark:border-gray-700 dark:bg-gray-900"
             />
           </div>
-          {message && <p className="text-sm text-error-500">{message}</p>}
+          {message && (
+            <p role="alert" className="text-body text-error-600 dark:text-error-400">
+              {message}
+            </p>
+          )}
           <button
+            type="button"
             disabled={loading}
             onClick={submit}
-            className="w-full rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-50"
+            className={`${btnPrimary} w-full`}
           >
-            {loading ? "Enregistrement..." : "Enregistrer"}
+            {loading ? "Enregistrement…" : "Enregistrer"}
           </button>
         </div>
       </Drawer>
     </>
-  );
-}
-
-function Metric({
-  label,
-  value,
-  highlight,
-}: {
-  label: string;
-  value: string | number;
-  highlight?: "success" | "error";
-}) {
-  const textClass =
-    highlight === "success"
-      ? "text-success-600 dark:text-success-400"
-      : highlight === "error"
-      ? "text-error-600 dark:text-error-400"
-      : "text-gray-900 dark:text-white";
-
-  return (
-    <div className="rounded-xl border border-gray-100 p-3 dark:border-gray-800">
-      <small className="text-gray-500">{label}</small>
-      <strong className={`block ${textClass}`}>{value}</strong>
-    </div>
   );
 }

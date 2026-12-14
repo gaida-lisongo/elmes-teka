@@ -3,7 +3,15 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, useTransition } from "react";
 
+import EmptyState from "@/components/common/EmptyState";
+import Money from "@/components/common/Money";
+import PageBreadcrumb from "@/components/common/PageBreadCrumb";
 import ResourcePageShell from "@/components/common/ResourcePageShell";
+import Label from "@/components/form/Label";
+import Badge from "@/components/ui/badge/Badge";
+import { DownloadIcon } from "@/icons";
+import { isCurrency } from "@/lib/utils/money";
+
 import { exportDossierFinancement } from "@/actions/exports.actions";
 
 /* ── Types locaux ─────────────────────────────────────────── */
@@ -35,6 +43,16 @@ interface JournalData {
   totalPages: number;
 }
 
+const TYPE_LABEL: Record<OperationType, string> = {
+  COMMANDE: "Commande",
+  DEPENSE: "Dépense",
+  LIQUIDITE: "Liquidité",
+  CREANCE: "Créance",
+  DETTE: "Dette",
+  FONDS: "Fonds",
+  IMMOBILISATION: "Immobilisation",
+};
+
 const TYPE_OPTIONS: Array<{ value: string; label: string }> = [
   { value: "", label: "Tous les types" },
   { value: "COMMANDE", label: "Commandes" },
@@ -46,24 +64,23 @@ const TYPE_OPTIONS: Array<{ value: string; label: string }> = [
   { value: "IMMOBILISATION", label: "Immobilisations" },
 ];
 
-const typeColor: Record<OperationType, string> = {
-  COMMANDE: "bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-400",
-  DEPENSE: "bg-error-50 text-error-700 dark:bg-error-500/15 dark:text-error-400",
-  LIQUIDITE: "bg-success-50 text-success-700 dark:bg-success-500/15 dark:text-success-400",
-  CREANCE: "bg-warning-50 text-warning-700 dark:bg-warning-500/15 dark:text-warning-400",
-  DETTE: "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-400",
-  FONDS: "bg-purple-50 text-purple-700 dark:bg-purple-500/15 dark:text-purple-400",
-  IMMOBILISATION: "bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300",
-};
+const fieldClass =
+  "h-11 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-body text-gray-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90";
+const btnSecondary =
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-gray-300 px-4 text-body font-medium text-gray-700 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800";
 
 /* ── Composant ────────────────────────────────────────────── */
 
 export default function JournalClient({
   initialData,
   anneeId,
+  exerciceSlug,
+  exerciceLabel,
 }: {
   initialData: JournalData | null;
   anneeId: string | null;
+  exerciceSlug: string | null;
+  exerciceLabel: string | null;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -77,8 +94,13 @@ export default function JournalClient({
     setPdfError(null);
     try {
       const result = await exportDossierFinancement(anneeId);
-      if (!result.success) { setPdfError(result.message); return; }
-      const blob = new Blob([new Uint8Array(result.data.buffer)], { type: "application/pdf" });
+      if (!result.success) {
+        setPdfError(result.message);
+        return;
+      }
+      const blob = new Blob([new Uint8Array(result.data.buffer)], {
+        type: "application/pdf",
+      });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -86,7 +108,7 @@ export default function JournalClient({
       a.click();
       URL.revokeObjectURL(url);
     } catch {
-      setPdfError("Erreur lors de la génération du PDF.");
+      setPdfError("Le dossier PDF n'a pas pu être généré. Réessayez dans un instant.");
     } finally {
       setPdfLoading(false);
     }
@@ -100,6 +122,7 @@ export default function JournalClient({
 
   const navigate = (type: string, page: number) => {
     const params = new URLSearchParams();
+    if (exerciceSlug) params.set("exercice", exerciceSlug);
     if (type) params.set("type", type);
     if (page > 1) params.set("page", String(page));
     startTransition(() => {
@@ -110,85 +133,107 @@ export default function JournalClient({
   return (
     <ResourcePageShell
       title="Journal comptable"
-      description="Vue chronologique de toutes les opérations financières."
+      breadcrumbs={<PageBreadcrumb pageTitle="Journal comptable" />}
+      description={`${exerciceLabel ? `Exercice ${exerciceLabel}. ` : ""}Toutes les opérations, dans l'ordre. Chaque montant est affiché dans la devise où il a été saisi, sans conversion.`}
       filters={
-        <div className="flex flex-wrap items-center gap-3">
-          <label className="text-sm text-gray-500">Filtrer :</label>
-          <select
-            value={currentType}
-            onChange={(e) => navigate(e.target.value, 1)}
-            className="h-9 rounded-lg border border-gray-300 px-3 text-sm dark:border-gray-700 dark:bg-gray-900"
-          >
-            {TYPE_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="min-w-48 flex-1 sm:flex-none">
+            <Label htmlFor="journal-type">Type d&apos;opération</Label>
+            <select
+              id="journal-type"
+              value={currentType}
+              onChange={(e) => navigate(e.target.value, 1)}
+              className={fieldClass}
+            >
+              {TYPE_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
           {initialData && (
-            <span className="text-xs text-gray-400">
+            <p className="pb-3 text-body text-gray-600 dark:text-gray-400">
               {initialData.total} opération{initialData.total !== 1 ? "s" : ""}
-            </span>
+            </p>
           )}
           {anneeId && (
             <button
+              type="button"
               onClick={handlePdfExport}
               disabled={pdfLoading}
-              className="ml-auto rounded-lg border border-gray-300 px-4 py-1.5 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+              className={`${btnSecondary} sm:ml-auto`}
             >
-              {pdfLoading ? "Génération..." : "Dossier PDF"}
+              <DownloadIcon aria-hidden="true" />
+              {pdfLoading ? "Génération du PDF…" : "Dossier PDF"}
             </button>
           )}
-          {pdfError && <span className="text-xs text-error-500">{pdfError}</span>}
+          {pdfError && (
+            <p role="alert" className="w-full text-body text-error-600 dark:text-error-400">
+              {pdfError}
+            </p>
+          )}
         </div>
       }
       content={
         items.length === 0 ? (
-          <div className="rounded-xl border border-gray-200 p-12 text-center text-sm text-gray-500 dark:border-gray-800">
-            Aucune opération dans le journal.
+          <div className="rounded-xl border border-gray-200 dark:border-gray-800">
+            <EmptyState
+              title={currentType ? "Aucune opération de ce type" : "Le journal est vide"}
+              description={
+                currentType
+                  ? "Choisissez un autre type, ou affichez toutes les opérations."
+                  : "Les ventes, dépenses et opérations d'argent de cet exercice apparaîtront ici dès qu'elles seront enregistrées."
+              }
+              action={
+                currentType
+                  ? { label: "Voir toutes les opérations", onClick: () => navigate("", 1) }
+                  : { label: "Aller aux liquidités", href: exerciceSlug ? `/liquidites/${exerciceSlug}` : "/dashboard" }
+              }
+            />
           </div>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
-            <table className="w-full text-sm">
-              <thead className="bg-gray-50 text-left text-xs font-medium uppercase text-gray-500 dark:bg-gray-800 dark:text-gray-400">
+          <div className="max-w-full overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
+            <table className="w-full min-w-[760px] text-body">
+              <thead className="bg-gray-50 text-left font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">
                 <tr>
-                  <th className="px-4 py-3">Date</th>
-                  <th className="px-4 py-3">Type</th>
-                  <th className="px-4 py-3">Libellé / Désignation</th>
-                  <th className="px-4 py-3 text-right">Montant</th>
-                  <th className="px-4 py-3">Devise</th>
-                  <th className="px-4 py-3">Référence</th>
-                  <th className="px-4 py-3">Boutique</th>
+                  <th scope="col" className="px-4 py-3">Date</th>
+                  <th scope="col" className="px-4 py-3">Type</th>
+                  <th scope="col" className="px-4 py-3">Libellé</th>
+                  <th scope="col" className="px-4 py-3">Boutique</th>
+                  <th scope="col" className="px-4 py-3">Référence</th>
+                  <th scope="col" className="px-4 py-3 text-right">Montant (devise d&apos;origine)</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
                 {items.map((entry) => (
                   <tr
                     key={entry._id}
-                    className="bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800"
+                    className="bg-white hover:bg-gray-50 dark:bg-gray-900 dark:hover:bg-gray-800"
                   >
-                    <td className="px-4 py-3 text-gray-500">
-                      {new Date(entry.date).toLocaleDateString("fr-CD")}
+                    <td className="px-4 py-3 whitespace-nowrap text-gray-600 dark:text-gray-300">
+                      {new Date(entry.date).toLocaleDateString("fr-FR")}
                     </td>
                     <td className="px-4 py-3">
-                      <span
-                        className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${typeColor[entry.type] ?? ""}`}
-                      >
-                        {entry.type}
-                      </span>
+                      <Badge color="light">
+                        {TYPE_LABEL[entry.type] ?? entry.type}
+                      </Badge>
                     </td>
                     <td className="px-4 py-3 font-medium text-gray-900 dark:text-white">
                       {entry.libelle}
                     </td>
-                    <td className="px-4 py-3 text-right tabular-nums">
-                      {entry.montant.toLocaleString()}
+                    <td className="px-4 py-3 text-gray-600 dark:text-gray-300">
+                      {entry.shopDesignation ?? "—"}
                     </td>
-                    <td className="px-4 py-3">{entry.currency}</td>
-                    <td className="px-4 py-3 text-xs text-gray-400">
+                    <td className="px-4 py-3 whitespace-nowrap text-gray-500 dark:text-gray-400">
                       {entry.reference}
                     </td>
-                    <td className="px-4 py-3 text-gray-500">
-                      {entry.shopDesignation ?? "—"}
+                    <td className="px-4 py-3 text-right font-medium">
+                      {isCurrency(entry.currency) ? (
+                        <Money amount={entry.montant} currency={entry.currency} nativeOnly />
+                      ) : (
+                        `${entry.montant} ${entry.currency}`
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -199,21 +244,23 @@ export default function JournalClient({
       }
       pagination={
         totalPages > 1 ? (
-          <div className="flex items-center justify-center gap-2">
+          <div className="flex items-center justify-center gap-3">
             <button
+              type="button"
               disabled={currentPage <= 1}
               onClick={() => navigate(currentType, currentPage - 1)}
-              className="rounded-lg border px-3 py-1.5 text-sm disabled:opacity-40 dark:border-gray-700"
+              className={`${btnSecondary} disabled:opacity-40`}
             >
               Précédent
             </button>
-            <span className="text-sm text-gray-500">
-              {currentPage} / {totalPages}
+            <span className="text-body text-gray-600 dark:text-gray-400">
+              Page {currentPage} sur {totalPages}
             </span>
             <button
+              type="button"
               disabled={currentPage >= totalPages}
               onClick={() => navigate(currentType, currentPage + 1)}
-              className="rounded-lg border px-3 py-1.5 text-sm disabled:opacity-40 dark:border-gray-700"
+              className={`${btnSecondary} disabled:opacity-40`}
             >
               Suivant
             </button>

@@ -7,6 +7,7 @@ import Annee from "@/lib/models/Annee";
 import Store from "@/lib/models/Store";
 import Customer from "@/lib/models/Customer";
 import CreancesClient from "./CreancesClient";
+import { getExchangeRate } from "@/lib/utils/exchange-rate";
 
 import { getCreances } from "@/actions/creances.actions";
 
@@ -65,6 +66,8 @@ export default async function CreancesPage({
     nom: c.name,
   }));
 
+  const rate = await getExchangeRate(tenantId, anneeId);
+
   let initialData: any = null;
   try {
     const result = await getCreances(anneeId, shopId);
@@ -99,6 +102,8 @@ export default async function CreancesPage({
     <CreancesClient
       shopId={shopId}
       anneeId={anneeId}
+      slug={slug}
+      rate={rate}
       initialData={initialData}
       role={shell.account.type}
     />

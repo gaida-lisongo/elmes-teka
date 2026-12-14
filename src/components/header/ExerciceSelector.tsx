@@ -1,24 +1,51 @@
 "use client";
 
-import React from "react";
-import { useRouter } from "next/navigation";
+import React, { Suspense } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { useExercice } from "@/context/ExerciceContext";
 import { ChevronDownIcon } from "@/icons";
 
+/** Pages qui lisent l'exercice dans `?exercice=slug` (adresse sans slug). */
+const QUERY_PAGES = [
+  "/fonds",
+  "/immobilisations",
+  "/comptabilite/journal",
+  "/comptabilite/cloture",
+];
+
 /**
  * Exercice dans l'en-tête. Sur une page par exercice (Liquidités, Créances,
- * Dettes), choisir un exercice ouvre la même page pour cet exercice. Ailleurs,
- * l'exercice actif est seulement rappelé.
+ * Dettes), choisir un exercice ouvre la même page pour cet exercice. Sur
+ * Fonds, Immobilisations, Journal et Clôture, le choix est porté par
+ * `?exercice=slug`. Ailleurs, l'exercice actif est seulement rappelé.
  */
 export default function ExerciceSelector() {
+  return (
+    <Suspense fallback={null}>
+      <ExerciceSelectorInner />
+    </Suspense>
+  );
+}
+
+function ExerciceSelectorInner() {
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const { exercices, current, currentSlug, pathBase } = useExercice();
 
   if (exercices.length === 0) return null;
 
-  const interactive = Boolean(pathBase) && exercices.length > 1;
-  const label = current?.label ?? "Exercice";
+  const queryPage = QUERY_PAGES.includes(pathname);
+  const querySlug = searchParams.get("exercice");
+  const selectedSlug =
+    queryPage && querySlug && exercices.some((e) => e.slug === querySlug)
+      ? querySlug
+      : currentSlug;
+  const selected = exercices.find((e) => e.slug === selectedSlug) ?? current;
+
+  const interactive = (Boolean(pathBase) || queryPage) && exercices.length > 1;
+  const label = selected?.label ?? "Exercice";
 
   if (!interactive) {
     return (
@@ -35,8 +62,14 @@ export default function ExerciceSelector() {
     <div className="relative">
       <select
         aria-label="Exercice affiché"
-        value={currentSlug ?? ""}
-        onChange={(event) => router.push(`/${pathBase}/${event.target.value}`)}
+        value={selectedSlug ?? ""}
+        onChange={(event) =>
+          router.push(
+            queryPage
+              ? `${pathname}?exercice=${encodeURIComponent(event.target.value)}`
+              : `/${pathBase}/${event.target.value}`,
+          )
+        }
         className="h-11 appearance-none rounded-full border border-gray-200 bg-white pl-4 pr-10 text-body font-medium text-gray-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-300"
       >
         {exercices.map((exercice) => (

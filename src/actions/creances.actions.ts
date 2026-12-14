@@ -88,7 +88,7 @@ export async function getCreances(
 
     return {
       success: true,
-      message: "Liste recuperee.",
+      message: "Liste récupérée.",
       data: items.map((c) => ({
         id: c._id.toString(),
         clientId: c.clientId.toString(),
@@ -107,7 +107,7 @@ export async function getCreances(
       })),
     };
   } catch (error: any) {
-    return { success: false, message: error.message || "Erreur liste creances." };
+    return { success: false, message: error.message || "Erreur lors du chargement de la liste." };
   }
 }
 
@@ -131,13 +131,17 @@ export async function createCreance(data: {
     if (!scope.success) return scope;
 
     const errors: Record<string, string> = {};
-    if (!Types.ObjectId.isValid(data.clientId)) errors.clientId = "Client invalide.";
-    if (!Number.isFinite(data.montant) || data.montant <= 0) errors.montant = "Montant invalide.";
+    if (!Types.ObjectId.isValid(data.clientId)) errors.clientId = "Choisissez un client.";
+    if (!Number.isFinite(data.montant) || data.montant <= 0) errors.montant = "Le montant doit être supérieur à 0.";
     if (!data.dateEcheance || isNaN(new Date(data.dateEcheance).getTime()))
-      errors.dateEcheance = "Date d'echeance invalide.";
+      errors.dateEcheance = "La date d'échéance est invalide.";
 
     if (Object.keys(errors).length > 0) {
-      return { success: false, message: "Champs invalides.", errors };
+      return {
+        success: false,
+        message: Object.values(errors)[0] ?? "Champs invalides.",
+        errors,
+      };
     }
 
     /* Vérifier que le client appartient au tenant */
@@ -174,11 +178,11 @@ export async function createCreance(data: {
     revalidatePath("/creances");
     return {
       success: true,
-      message: "Creance creee.",
+      message: "Créance créée.",
       data: { id: creance._id.toString(), reference: creance.reference },
     };
   } catch (error: any) {
-    return { success: false, message: error.message || "Erreur creation creance." };
+    return { success: false, message: error.message || "Erreur lors de la création de la créance." };
   }
 }
 
@@ -206,7 +210,7 @@ export async function updateCreance(
       _id: id,
       tenantId: new Types.ObjectId(tenantId),
     }).lean();
-    if (!creance) return { success: false, message: "Creance introuvable." };
+    if (!creance) return { success: false, message: "Créance introuvable." };
 
     const update: Record<string, unknown> = {};
     if (Number.isFinite(data.montant) && data.montant! > 0) update.montant = data.montant;
@@ -219,9 +223,9 @@ export async function updateCreance(
     await Creance.updateOne({ _id: id }, { $set: update });
 
     revalidatePath("/creances");
-    return { success: true, message: "Creance mise a jour.", data: null };
+    return { success: true, message: "Créance mise à jour.", data: null };
   } catch (error: any) {
-    return { success: false, message: error.message || "Erreur modification creance." };
+    return { success: false, message: error.message || "Erreur lors de la modification de la créance." };
   }
 }
 
@@ -246,11 +250,11 @@ export async function marquerRecouvree(id: string): Promise<ActionResponse<null>
     );
 
     if (result.modifiedCount !== 1) {
-      return { success: false, message: "Creance introuvable ou non en cours." };
+      return { success: false, message: "Créance introuvable ou non en cours." };
     }
 
     revalidatePath("/creances");
-    return { success: true, message: "Creance marquee comme recouvree.", data: null };
+    return { success: true, message: "Créance marquée comme recouvrée.", data: null };
   } catch (error: any) {
     return { success: false, message: error.message || "Erreur recouvrement." };
   }
@@ -273,12 +277,12 @@ export async function deleteCreance(id: string): Promise<ActionResponse<null>> {
     });
 
     if (result.deletedCount !== 1) {
-      return { success: false, message: "Creance introuvable." };
+      return { success: false, message: "Créance introuvable." };
     }
 
     revalidatePath("/creances");
-    return { success: true, message: "Creance supprimee.", data: null };
+    return { success: true, message: "Créance supprimée.", data: null };
   } catch (error: any) {
-    return { success: false, message: error.message || "Erreur suppression creance." };
+    return { success: false, message: error.message || "Erreur lors de la suppression de la créance." };
   }
 }

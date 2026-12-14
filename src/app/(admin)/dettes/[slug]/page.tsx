@@ -6,6 +6,7 @@ import connectToDb from "@/lib/utils/db";
 import Annee from "@/lib/models/Annee";
 import Store from "@/lib/models/Store";
 import DettesClient from "./DettesClient";
+import { getExchangeRate } from "@/lib/utils/exchange-rate";
 
 import { getDettes } from "@/actions/dettes.actions";
 
@@ -52,6 +53,8 @@ export default async function DettesPage({
     storeDesignation = store.designation;
   }
 
+  const rate = await getExchangeRate(tenantId, anneeId);
+
   let initialData: any = null;
   try {
     const result = await getDettes(anneeId, shopId);
@@ -85,6 +88,8 @@ export default async function DettesPage({
     <DettesClient
       shopId={shopId}
       anneeId={anneeId}
+      slug={slug}
+      rate={rate}
       initialData={initialData}
       role={shell.account.type}
     />

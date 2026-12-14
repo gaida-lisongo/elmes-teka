@@ -1,8 +1,8 @@
 "use client";
 
-import React from "react";
+import React, { Suspense } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 
 import { useExercice } from "@/context/ExerciceContext";
 
@@ -27,9 +27,22 @@ const TABS: Tab[] = [
  * l'adresse ; le slug de l'exercice courant est conservé d'un onglet à l'autre.
  */
 export default function ArgentTabs({ slug }: { slug?: string | null }) {
+  return (
+    <Suspense fallback={null}>
+      <ArgentTabsInner slug={slug} />
+    </Suspense>
+  );
+}
+
+function ArgentTabsInner({ slug }: { slug?: string | null }) {
   const pathname = usePathname();
-  const { currentSlug } = useExercice();
-  const exerciceSlug = slug ?? currentSlug;
+  const searchParams = useSearchParams();
+  const { currentSlug, exercices } = useExercice();
+  // Fonds et Immobilisations lisent l'exercice dans `?exercice=` : on le garde d'un onglet à l'autre.
+  const querySlug = searchParams.get("exercice");
+  const chosenSlug =
+    querySlug && exercices.some((e) => e.slug === querySlug) ? querySlug : null;
+  const exerciceSlug = slug ?? chosenSlug ?? currentSlug;
 
   return (
     <nav aria-label="Argent" className="mb-4 overflow-x-auto no-scrollbar">
@@ -39,7 +52,9 @@ export default function ArgentTabs({ slug }: { slug?: string | null }) {
             ? exerciceSlug
               ? `/${tab.base}/${exerciceSlug}`
               : null
-            : `/${tab.base}`;
+            : exerciceSlug
+              ? `/${tab.base}?exercice=${encodeURIComponent(exerciceSlug)}`
+              : `/${tab.base}`;
           const active =
             pathname === `/${tab.base}` || pathname.startsWith(`/${tab.base}/`);
           const classes = `-mb-px inline-flex min-h-11 items-center border-b-2 px-4 text-body font-medium whitespace-nowrap transition-colors ${

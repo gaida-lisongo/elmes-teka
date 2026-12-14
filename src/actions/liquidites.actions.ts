@@ -82,7 +82,7 @@ export async function getLiquidites(
 
     return {
       success: true,
-      message: "Liste recuperee.",
+      message: "Liste récupérée.",
       data: items.map((l) => ({
         id: l._id.toString(),
         libelle: l.libelle,
@@ -99,7 +99,7 @@ export async function getLiquidites(
       })),
     };
   } catch (error: any) {
-    return { success: false, message: error.message || "Erreur liste liquidites." };
+    return { success: false, message: error.message || "Erreur lors du chargement de la liste." };
   }
 }
 
@@ -123,14 +123,18 @@ export async function createLiquidite(data: {
     if (!scope.success) return scope;
 
     const errors: Record<string, string> = {};
-    if (!data.libelle?.trim()) errors.libelle = "Libelle requis.";
-    if (!Number.isFinite(data.montant) || data.montant <= 0) errors.montant = "Montant invalide.";
-    if (!["ENTREE", "SORTIE"].includes(data.type)) errors.type = "Type invalide.";
+    if (!data.libelle?.trim()) errors.libelle = "Le libellé est obligatoire.";
+    if (!Number.isFinite(data.montant) || data.montant <= 0) errors.montant = "Le montant doit être supérieur à 0.";
+    if (!["ENTREE", "SORTIE"].includes(data.type)) errors.type = "Le type est invalide.";
     if (!data.dateOperation || isNaN(new Date(data.dateOperation).getTime()))
-      errors.dateOperation = "Date d'operation invalide.";
+      errors.dateOperation = "La date de l'opération est invalide.";
 
     if (Object.keys(errors).length > 0) {
-      return { success: false, message: "Champs invalides.", errors };
+      return {
+        success: false,
+        message: Object.values(errors)[0] ?? "Champs invalides.",
+        errors,
+      };
     }
 
     /* Vérification et incrément du quota */
@@ -156,11 +160,11 @@ export async function createLiquidite(data: {
     revalidatePath("/liquidites");
     return {
       success: true,
-      message: "Liquidite creee.",
+      message: "Liquidité créée.",
       data: { id: liquidite._id.toString(), reference: liquidite.reference },
     };
   } catch (error: any) {
-    return { success: false, message: error.message || "Erreur creation liquidite." };
+    return { success: false, message: error.message || "Erreur lors de la création de l'opération." };
   }
 }
 
@@ -189,9 +193,9 @@ export async function updateLiquidite(
       _id: id,
       tenantId: new Types.ObjectId(tenantId),
     }).lean();
-    if (!liquidite) return { success: false, message: "Liquidite introuvable." };
+    if (!liquidite) return { success: false, message: "Liquidité introuvable." };
     if (liquidite.status === "ANNULE") {
-      return { success: false, message: "Impossible de modifier une liquidite annulee." };
+      return { success: false, message: "Impossible de modifier une liquidité annulée." };
     }
 
     const update: Record<string, unknown> = {};
@@ -206,9 +210,9 @@ export async function updateLiquidite(
     await Liquidite.updateOne({ _id: id }, { $set: update });
 
     revalidatePath("/liquidites");
-    return { success: true, message: "Liquidite mise a jour.", data: null };
+    return { success: true, message: "Liquidité mise à jour.", data: null };
   } catch (error: any) {
-    return { success: false, message: error.message || "Erreur modification liquidite." };
+    return { success: false, message: error.message || "Erreur lors de la modification de l'opération." };
   }
 }
 
@@ -229,12 +233,12 @@ export async function deleteLiquidite(id: string): Promise<ActionResponse<null>>
     });
 
     if (result.deletedCount !== 1) {
-      return { success: false, message: "Liquidite introuvable." };
+      return { success: false, message: "Liquidité introuvable." };
     }
 
     revalidatePath("/liquidites");
-    return { success: true, message: "Liquidite supprimee.", data: null };
+    return { success: true, message: "Liquidité supprimée.", data: null };
   } catch (error: any) {
-    return { success: false, message: error.message || "Erreur suppression liquidite." };
+    return { success: false, message: error.message || "Erreur lors de la suppression de l'opération." };
   }
 }

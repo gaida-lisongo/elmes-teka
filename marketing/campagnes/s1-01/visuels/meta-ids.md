@@ -59,3 +59,14 @@ avec suggestions Petites entreprises / Entrepreneuriat / Retail ; Facebook + Ins
 | A · Paix | 52552061685190 | 52552061696590 | 52552061699790 | 52552061717390 |
 | B · Liberté | 52552061727390 | 52552061736590 | 52552061760790 | 52552061771390 |
 | C · Perte | 52552061778590 | 52552061793790 | 52552061802790 | 52552061813990 |
+
+## Changement du 14/12 vers 21 h 50 (accord du fondateur)
+
+- Ensemble C · Perte (`52552050873190`) : zone resserrée sur la Session 1. La ville entière de Kinshasa (rayon 30 km) est remplacée par 6 points :
+  - Gombe : -4.305, 15.305, rayon 2 km
+  - Barumbu : -4.315, 15.327, rayon 1,5 km
+  - Kinshasa (commune) : -4.326, 15.313, rayon 1,5 km
+  - Lingwala : -4.324, 15.296, rayon 1,5 km
+  - Kintambo : -4.327, 15.272, rayon 1,5 km
+  - Ngaliema : -4.365, 15.250, rayon 3 km
+- Budget inchangé (5 $ par jour), même âge, mêmes centres d'intérêt, mêmes placements. Coordonnées approximatives des centres de communes : quelques personnes des communes voisines peuvent encore être touchées.

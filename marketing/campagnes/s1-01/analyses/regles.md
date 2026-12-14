@@ -46,6 +46,8 @@ La commune est celle du commerce, déclarée dans le formulaire. La séance du 1
 - Annoncer le seuil : à partir de 50 inscrits en Session 1, le signaler à chaque analyse (le seuil peut être dépassé entre deux analyses).
 - Les inscrits des sessions 2 à 4 restent en base pour les séances suivantes : ils ne comptent pas dans le seuil.
 
+- **14/12 vers 21 h 50 :** ciblage de l'ensemble Perte resserré sur les 6 communes de la Session 1 (détail dans `visuels/meta-ids.md`). À partir de là, les nouvelles demandes des sessions 2 à 4 devraient se raréfier ; surveiller le CPL, qui peut monter sur une audience plus petite.
+
 ## Procédure (à chaque analyse)
 
 1. Chiffres Meta par publicité : `meta_insights` > `get`, `object=campaign`, `object_id=52552047465790`, `level=ad`, `date_preset=maximum`, `fields=ad_name,adset_name,spend,impressions,inline_link_clicks,actions`, `action_types=lead,offsite_conversion.fb_pixel_lead,landing_page_view,link_click`. En cas d'erreur 1504043, réessayer avec `since`/`until` explicites.

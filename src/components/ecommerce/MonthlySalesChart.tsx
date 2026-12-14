@@ -129,7 +129,7 @@ export default function MonthlySalesChart({
           <h3 className="text-lg font-semibold text-gray-800 dark:text-white/90">
             Évolution mensuelle du chiffre d'affaires
           </h3>
-          {pending && <p className="text-xs text-brand-500">Chargement...</p>}
+          {pending && <p className="text-body text-brand-500">Chargement…</p>}
         </div>
         <select
           value={selected ?? ""}

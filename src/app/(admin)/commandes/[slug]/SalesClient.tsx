@@ -614,7 +614,7 @@ export default function SalesClient({
         }
         emptyState={
           !items.length ? (
-            <EmptyState text="Aucune vente n'a encore ete enregistree pour cette boutique. Creez une vente pour commencer le suivi des recettes." />
+            <EmptyState text="Aucune vente n'a encore été enregistrée pour cette boutique. Créez une vente pour commencer le suivi des recettes." />
           ) : undefined
         }
       />

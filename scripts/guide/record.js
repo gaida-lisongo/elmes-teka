@@ -9,6 +9,13 @@ fs.mkdirSync(RAW, { recursive: true });
 const VP = { width: 1280, height: 800 };
 const dlg = (p) => p.locator('[role=dialog]').last();
 const B = (p, name) => p.locator('button').filter({ hasText: name }).first();
+// Action d'une carte : bouton direct (ancienne version) ou entrée du menu « Plus » (nouvelle version).
+const BA = async (p, name) => {
+  const d = B(p, name);
+  if (await d.isVisible().catch(() => false)) return d;
+  await B(p, /Plus/).first().click(); await p.waitForTimeout(300);
+  return p.locator('ul[role=menu] li').filter({ hasText: name }).first();
+};
 const go = async (p, path) => { await p.goto(BASE + path, { waitUntil: 'networkidle' }); await M.install(p); await p.waitForTimeout(700); };
 const safe = async (label, fn) => { try { await fn(); } catch (e) { console.log('  step fail', label, e.message.split('\n')[0]); } };
 
@@ -63,7 +70,7 @@ const SCENES = {
     await M.title(p, 'Gestionnaire', 'Créer ses articles', 'Un catalogue unique, des prix en USD et en CDF');
     await M.caption(p, 'Votre catalogue : catégories, prix, historique des ventes par article', 'Étape 1 · Le catalogue');
     await p.waitForTimeout(1200);
-    await M.click(p, B(p, 'Nouveau produit'));
+    await M.click(p, B(p, /Nouvel article|Nouveau produit/));
     await M.caption(p, 'Désignation, catégorie et prix : le vendeur ne pourra pas les modifier', 'Étape 2 · La fiche article');
     await safe('designation', () => M.type(p, dlg(p).locator('input').nth(0), 'Pagne Wax 6 yards'));
     await safe('categorie', () => M.type(p, dlg(p).locator('input').nth(1), 'Textile'));
@@ -76,15 +83,15 @@ const SCENES = {
     await M.title(p, 'Gestionnaire', 'Gérer ses points de vente', 'Chaque boutique : ses vendeurs, ses articles, son stock');
     await M.caption(p, 'Toutes vos boutiques et leurs actions', 'Étape 1 · Vos boutiques');
     await p.waitForTimeout(1000);
-    await M.click(p, B(p, 'Voir'));
+    await M.click(p, B(p, /^\s*Voir( le détail)?\s*$/));
     await M.caption(p, 'La fiche : vendeurs, articles en stock, chiffre d’affaires et résultat', 'Étape 2 · Suivre une boutique');
     await p.waitForTimeout(2600);
     await p.keyboard.press('Escape'); await p.waitForTimeout(600);
-    await M.click(p, B(p, 'Associer produits'));
+    await M.click(p, await BA(p, /Associer (des )?(produits|articles)/));
     await M.caption(p, 'Choisissez l’exercice et les articles vendus dans cette boutique', 'Étape 3 · Associer les articles');
     await p.waitForTimeout(2600);
     await p.keyboard.press('Escape'); await p.waitForTimeout(600);
-    await safe('capitaux', () => M.ring(p, B(p, /G[ée]rer les capitaux/i), 1500));
+    await safe('capitaux', async () => M.ring(p, await BA(p, /G[ée]rer les capitaux/i), 1500));
     await M.caption(p, '« Gérer les capitaux » : le capital investi, pour mesurer la rentabilité', 'Étape 4 · Le capital');
     await p.waitForTimeout(2200);
   } },

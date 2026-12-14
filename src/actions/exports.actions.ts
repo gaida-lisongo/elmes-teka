@@ -15,6 +15,7 @@ import Store from "@/lib/models/Store";
 import Product from "@/lib/models/Product";
 import type { TDocumentDefinitions } from "pdfmake/interfaces";
 import { Tenant } from "@/lib/models/User";
+import { formatAmount, isCurrency } from "@/lib/utils/money";
 
 export type ActionResponse<T = undefined> =
   | { success: true; message: string; data: T }
@@ -30,8 +31,11 @@ function formatDate(date: Date): string {
   });
 }
 
+/** Montant dans sa devise d'origine, jamais converti (« 2 300 USD »). */
 function formatCurrency(amount: number, currency: string): string {
-  return `${amount.toLocaleString("fr-FR")} ${currency}`;
+  return isCurrency(currency)
+    ? formatAmount(amount, currency)
+    : `${amount.toLocaleString("fr-FR")} ${currency}`;
 }
 
 function applyHeaderStyle(worksheet: ExcelJS.Worksheet, row: number) {
@@ -476,15 +480,15 @@ export async function exportDossierFinancement(
               ],
               ...months.map((m) => [
                 m.label,
-                m.ca.toLocaleString("fr-FR"),
-                m.dep.toLocaleString("fr-FR"),
-                { text: m.result.toLocaleString("fr-FR"), color: m.result < 0 ? "#dc2626" : "#16a34a" },
+                formatCurrency(m.ca, m.currency),
+                formatCurrency(m.dep, m.currency),
+                { text: formatCurrency(m.result, m.currency), color: m.result < 0 ? "#dc2626" : "#16a34a" },
               ]),
               ...totals.map(total => [
                 { text: `TOTAL (${total.currency})`, bold: true },
-                { text: total.ca.toLocaleString("fr-FR"), bold: true },
-                { text: total.dep.toLocaleString("fr-FR"), bold: true },
-                { text: total.result.toLocaleString("fr-FR"), bold: true },
+                { text: formatCurrency(total.ca, total.currency), bold: true },
+                { text: formatCurrency(total.dep, total.currency), bold: true },
+                { text: formatCurrency(total.result, total.currency), bold: true },
               ]),
             ],
           },
@@ -507,7 +511,7 @@ export async function exportDossierFinancement(
                 c.reference,
                 formatDate(c.createdAt),
                 c.currency,
-                c.totalAmount.toLocaleString("fr-FR"),
+                formatCurrency(c.totalAmount, c.currency),
               ]),
             ],
           },
@@ -517,9 +521,9 @@ export async function exportDossierFinancement(
         { text: "3. Créances et dettes en cours", style: "sectionTitle" },
         {
           ul: [
-            ...creancesTotal.map((r: { _id: string; total: number; count: number }) => `Créances (${r._id}) : ${r.total.toLocaleString("fr-FR")} — ${r.count} dossier(s)`),
+            ...creancesTotal.map((r: { _id: string; total: number; count: number }) => `Créances (${r._id}) : ${formatCurrency(r.total, r._id)} — ${r.count} dossier(s)`),
             ...(creancesTotal.length === 0 ? ["Aucune créance en cours"] : []),
-            ...dettesTotal.map((r: { _id: string; total: number; count: number }) => `Dettes (${r._id}) : ${r.total.toLocaleString("fr-FR")} — ${r.count} dossier(s)`),
+            ...dettesTotal.map((r: { _id: string; total: number; count: number }) => `Dettes (${r._id}) : ${formatCurrency(r.total, r._id)} — ${r.count} dossier(s)`),
             ...(dettesTotal.length === 0 ? ["Aucune dette en cours"] : []),
           ],
         },

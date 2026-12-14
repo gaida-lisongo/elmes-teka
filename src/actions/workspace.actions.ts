@@ -155,12 +155,12 @@ export async function createWorkspaceCustomer(input: {
     const context = await requireSalerSession();
     const phone = normalizePhone(input.phone);
     if (input.name.trim().length < 2 || phone.length < 8)
-      return { success: false, message: "Nom ou telephone invalide." };
+      return { success: false, message: "Nom ou téléphone invalide." };
     const existing = await Customer.findOne({
       tenantId: oid(context.tenantId),
       phone,
     }).lean();
-    if (existing) return { success: false, message: "Ce client existe deja." };
+    if (existing) return { success: false, message: "Ce client existe déjà." };
     const customer = await Customer.create({
       tenantId: oid(context.tenantId),
       name: input.name.trim(),
@@ -380,7 +380,7 @@ export async function createSale(
     revalidatePath(`/commandes/${slug}`);
     return {
       success: true,
-      message: "Vente enregistree.",
+      message: "Vente enregistrée.",
       data: { id: created._id.toString(), reference: created.reference },
     };
   } catch (error: unknown) {
@@ -483,7 +483,7 @@ export async function cancelSale(slug: string, id: string, reason = "") {
       { new: true },
     ).lean();
     if (!sale)
-      return { success: false, message: "Vente introuvable ou demande deja en attente." } as const;
+      return { success: false, message: "Vente introuvable ou demande déjà en attente." } as const;
     await publishTenantEvent(
       context.tenantId,
       "commandes",
@@ -496,7 +496,7 @@ export async function cancelSale(slug: string, id: string, reason = "") {
       },
     );
     revalidatePath(`/commandes/${slug}`);
-    return { success: true, message: "Demande d'annulation envoyee au patron.", data: null } as const;
+    return { success: true, message: "Demande d'annulation envoyée au gestionnaire.", data: null } as const;
   } catch (error: unknown) {
     return {
       success: false,
@@ -616,13 +616,13 @@ export async function createExpense(
     revalidatePath(`/depenses/${slug}`);
     return {
       success: true,
-      message: "Depense creee.",
+      message: "Dépense créée.",
       data: { id: expense._id.toString() },
     } as const;
   } catch (error: unknown) {
     return {
       success: false,
-      message: failureMessage(error, "Erreur depense."),
+      message: failureMessage(error, "Erreur lors du traitement de la dépense."),
     } as const;
   }
 }
@@ -642,7 +642,7 @@ export async function cancelExpense(slug: string, id: string) {
       { $set: { status: "CANCELLED" } },
     );
     if (result.modifiedCount !== 1)
-      return { success: false, message: "Depense non modifiable." } as const;
+      return { success: false, message: "Dépense non modifiable." } as const;
     await publishTenantEvent(context.tenantId, "depenses", "depense.updated", {
       id,
       storeId: context.storeId,
@@ -652,7 +652,7 @@ export async function cancelExpense(slug: string, id: string) {
       createdAt: new Date().toISOString(),
     });
     revalidatePath(`/depenses/${slug}`);
-    return { success: true, message: "Depense annulee.", data: null } as const;
+    return { success: true, message: "Dépense annulée.", data: null } as const;
   } catch (error: unknown) {
     return {
       success: false,
@@ -742,7 +742,7 @@ export async function createSupplyRequest(
       .select("_id")
       .lean();
     if (products.length !== ids.length)
-      return { success: false, message: "Produit non autorise." } as const;
+      return { success: false, message: "Produit non autorisé." } as const;
     const request = await SupplyRequest.create({
       tenantId: context.tenantId,
       anneeId: annee.id,
@@ -769,7 +769,7 @@ export async function createSupplyRequest(
     revalidatePath("/", "layout");
     return {
       success: true,
-      message: "Demande envoyee.",
+      message: "Demande envoyée.",
       data: { id: request._id.toString() },
     } as const;
   } catch (error: unknown) {
@@ -805,7 +805,7 @@ export async function cancelSupplyRequest(slug: string, id: string) {
       createdAt: new Date().toISOString(),
     });
     revalidatePath(`/stocks/${slug}`);
-    return { success: true, message: "Demande annulee.", data: null } as const;
+    return { success: true, message: "Demande annulée.", data: null } as const;
   } catch (error: unknown) {
     return {
       success: false,
@@ -925,7 +925,7 @@ export async function getCustomerDetail(id: string) {
   } catch (error: unknown) {
     return {
       success: false,
-      message: failureMessage(error, "Erreur detail."),
+      message: failureMessage(error, "Erreur lors du chargement du détail."),
     } as const;
   }
 }
@@ -1045,7 +1045,7 @@ export async function reviewSupplyRequest(
       !Types.ObjectId.isValid(id) ||
       !["APPROVED", "REJECTED"].includes(decision)
     )
-      return { success: false, message: "Decision invalide." } as const;
+      return { success: false, message: "Décision invalide." } as const;
     let request: any;
     await mongoSession.withTransaction(async () => {
       request = await SupplyRequest.findOne({
@@ -1085,7 +1085,7 @@ export async function reviewSupplyRequest(
       message:
         decision === "APPROVED"
           ? "Approvisionnement valide."
-          : "Demande rejetee.",
+          : "Demande rejetée.",
       data: null,
     } as const;
   } catch (error: unknown) {
@@ -1146,7 +1146,7 @@ export async function reviewSaleCancellation(
       !Types.ObjectId.isValid(id) ||
       !["APPROVED", "REJECTED"].includes(decision)
     )
-      return { success: false, message: "Decision invalide." } as const;
+      return { success: false, message: "Décision invalide." } as const;
     // Valeurs relevées dans la transaction pour l'événement temps réel.
     let result = { reference: "", storeId: "", status: "" };
     await mongoSession.withTransaction(async () => {
@@ -1156,7 +1156,7 @@ export async function reviewSaleCancellation(
         status: { $ne: "CANCELLED" },
         "cancellation.status": "PENDING",
       }).session(mongoSession);
-      if (!sale) throw new Error("Demande deja traitee ou introuvable.");
+      if (!sale) throw new Error("Demande déjà traitée ou introuvable.");
       if (decision === "APPROVED") {
         for (const line of sale.commandes) {
           await Stock.updateOne(
@@ -1185,7 +1185,7 @@ export async function reviewSaleCancellation(
     return {
       success: true,
       message:
-        decision === "APPROVED" ? "Vente annulee, stock restitue." : "Annulation refusee.",
+        decision === "APPROVED" ? "Vente annulée, stock restitué." : "Annulation refusee.",
       data: null,
     } as const;
   } catch (error: unknown) {
@@ -1242,7 +1242,7 @@ export async function reviewExpense(
       !Types.ObjectId.isValid(id) ||
       !["APPROVED", "REJECTED"].includes(decision)
     )
-      return { success: false, message: "Decision invalide." } as const;
+      return { success: false, message: "Décision invalide." } as const;
     const result = await Depense.updateOne(
       {
         _id: id,
@@ -1252,7 +1252,7 @@ export async function reviewExpense(
       { $set: { status: decision } },
     );
     if (result.modifiedCount !== 1)
-      return { success: false, message: "Depense non modifiable." } as const;
+      return { success: false, message: "Dépense non modifiable." } as const;
     await publishTenantEvent(tenantId, "depenses", "depense.updated", {
       id,
       status: decision,
@@ -1261,13 +1261,13 @@ export async function reviewExpense(
     return {
       success: true,
       message:
-        decision === "APPROVED" ? "Depense approuvee." : "Depense rejetee.",
+        decision === "APPROVED" ? "Dépense approuvée." : "Dépense rejetée.",
       data: null,
     } as const;
   } catch (error: unknown) {
     return {
       success: false,
-      message: failureMessage(error, "Erreur validation depense."),
+      message: failureMessage(error, "Erreur lors de la validation de la dépense."),
     } as const;
   }
 }

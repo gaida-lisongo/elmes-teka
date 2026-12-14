@@ -8,9 +8,9 @@ const PAGES = [['dashboard', '/dashboard'], ['stores', '/stores'], ['products', 
   for (const [id, url] of PAGES) {
     await page.goto(BASE + url, { waitUntil: 'networkidle' }); await page.waitForTimeout(900);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    const small = await page.evaluate(() => [...document.querySelectorAll('button,a')].filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && (r.height < 32 || r.width < 32); }).length);
+    const small = await page.evaluate(() => [...document.querySelectorAll('button,a')].filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && (r.height < 44 || r.width < 44); }).length);
     await page.screenshot({ path: `${OUT}/${id}.png` });
-    console.log(id.padEnd(12), 'débordement horizontal px:', overflow, '| cibles tactiles < 32px:', small);
+    console.log(id.padEnd(12), 'débordement horizontal px:', overflow, '| cibles tactiles < 44px:', small);
   }
   await browser.close();
 })().catch((e) => { console.error('ERR', e.message); process.exit(1); });

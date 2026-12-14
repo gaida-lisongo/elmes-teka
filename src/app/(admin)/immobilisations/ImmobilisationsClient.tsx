@@ -7,6 +7,7 @@ import ArgentSummary, { MoneyTotal } from "@/components/common/ArgentSummary";
 import ArgentTabs from "@/components/common/ArgentTabs";
 import EmptyState from "@/components/common/EmptyState";
 import Money from "@/components/common/Money";
+import Select from "@/components/form/Select";
 import PageBreadcrumb from "@/components/common/PageBreadCrumb";
 import ResourcePageShell from "@/components/common/ResourcePageShell";
 import Input from "@/components/form/input/InputField";
@@ -41,6 +42,7 @@ interface IImmobilisationSerialized {
   valeurAchat: number;
   dureeVieAns: number;
   valeurNette: number;
+  currency: "USD" | "CDF";
   dateAcquisition: string;
   reference: string;
   status: ImmobilisationStatus;
@@ -74,12 +76,6 @@ const STATUS_COLOR: Record<ImmobilisationStatus, "success" | "warning" | "light"
   CEDE: "warning",
   AMORTI: "light",
 };
-
-/**
- * Le modèle d'immobilisation ne stocke pas de devise : les valeurs sont
- * saisies et affichées en CDF (devise par défaut des autres modules).
- */
-const IMMO_CURRENCY = "CDF" as const;
 
 const STEPS = [
   { title: "Informations générales", hint: "Quel bien avez-vous acquis ?" },
@@ -117,6 +113,7 @@ export default function ImmobilisationsClient({
     designation: "",
     categorie: "MATERIEL" as ImmobilisationCategorie,
     valeurAchat: "",
+    currency: "CDF" as "USD" | "CDF",
     dureeVieAns: "1",
     dateAcquisition: new Date().toISOString().split("T")[0],
     description: "",
@@ -156,6 +153,7 @@ export default function ImmobilisationsClient({
       designation: item.designation,
       categorie: item.categorie,
       valeurAchat: String(item.valeurAchat),
+      currency: item.currency ?? "CDF",
       dureeVieAns: String(item.dureeVieAns),
       dateAcquisition: item.dateAcquisition.split("T")[0],
       description: item.description ?? "",
@@ -202,6 +200,7 @@ export default function ImmobilisationsClient({
         designation: form.designation,
         categorie: form.categorie,
         valeurAchat,
+        currency: form.currency,
         dureeVieAns,
         dateAcquisition: form.dateAcquisition,
         description: form.description,
@@ -260,7 +259,7 @@ export default function ImmobilisationsClient({
               label="Valeur nette des biens actifs"
               main={
                 <MoneyTotal
-                  lines={actifs.map((i) => ({ amount: i.valeurNette, currency: IMMO_CURRENCY }))}
+                  lines={actifs.map((i) => ({ amount: i.valeurNette, currency: i.currency ?? "CDF" }))}
                   rate={rate}
                 />
               }
@@ -269,7 +268,7 @@ export default function ImmobilisationsClient({
                   label: "Valeur d'achat des biens actifs",
                   value: (
                     <MoneyTotal
-                      lines={actifs.map((i) => ({ amount: i.valeurAchat, currency: IMMO_CURRENCY }))}
+                      lines={actifs.map((i) => ({ amount: i.valeurAchat, currency: i.currency ?? "CDF" }))}
                       rate={rate}
                     />
                   ),
@@ -404,10 +403,10 @@ export default function ImmobilisationsClient({
                           {item.dureeVieAns} an{item.dureeVieAns > 1 ? "s" : ""}
                         </td>
                         <td className="px-4 py-3 text-right">
-                          <Money amount={item.valeurAchat} currency={IMMO_CURRENCY} rate={rate} />
+                          <Money amount={item.valeurAchat} currency={item.currency ?? "CDF"} rate={rate} />
                         </td>
                         <td className="px-4 py-3 text-right font-medium">
-                          <Money amount={item.valeurNette} currency={IMMO_CURRENCY} rate={rate} />
+                          <Money amount={item.valeurNette} currency={item.currency ?? "CDF"} rate={rate} />
                         </td>
                         <td className="px-4 py-3">
                           <Badge color={STATUS_COLOR[item.status]}>
@@ -535,7 +534,7 @@ export default function ImmobilisationsClient({
           <div className="space-y-4">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <Label htmlFor="imm-valeur">Valeur d&apos;achat (CDF) *</Label>
+                <Label htmlFor="imm-valeur">Valeur d&apos;achat *</Label>
                 <Input
                   id="imm-valeur"
                   type="number"
@@ -544,6 +543,20 @@ export default function ImmobilisationsClient({
                   required
                   value={form.valeurAchat}
                   onChange={(e) => setForm({ ...form, valeurAchat: e.target.value })}
+                />
+              </div>
+              <div>
+                <Label htmlFor="imm-currency">Devise *</Label>
+                <Select
+                  id="imm-currency"
+                  options={[
+                    { value: "CDF", label: "CDF (franc congolais)" },
+                    { value: "USD", label: "USD (dollar)" },
+                  ]}
+                  defaultValue={form.currency}
+                  onChange={(value) =>
+                    setForm({ ...form, currency: value === "USD" ? "USD" : "CDF" })
+                  }
                 />
               </div>
               <div>

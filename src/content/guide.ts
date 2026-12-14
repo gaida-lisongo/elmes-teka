@@ -98,7 +98,7 @@ export const GUIDE_TOPICS: GuideTopic[] = [
       },
       {
         title: "Créer l'exercice",
-        text: "Cliquez sur « Nouvel exercice ». Saisissez une date de début dans l'année voulue et une date de fin : l'exercice va toujours du 1er janvier au 31 décembre de l'année de la date de début. Choisissez la devise de paiement, votre pack et saisissez votre numéro Mobile Money. Ajoutez un code promo si vous en avez un : le prix réduit s'affiche immédiatement.",
+        text: "Cliquez sur « Nouvel exercice ». Saisissez une date de début dans l'année voulue et une date de fin : l'exercice va toujours du 1er janvier au 31 décembre de l'année de la date de début. Choisissez la devise de paiement, votre pack et saisissez votre numéro Mobile Money. Ajoutez un code promo si vous en avez un : le prix réduit s'affiche immédiatement. Le taux de change (CDF pour 1 USD) est facultatif : il sert à convertir vos montants quand vous changez de devise d'affichage, et reste modifiable après le paiement.",
         shot: "tenant-annees-create",
         tip: "Choisissez Starter à 50 USD, Business à 120 USD ou Premium à 200 USD par exercice (ou l'équivalent en CDF). Le parrainage et les codes promo réduisent le tarif. L'upgrade est calculé au prorata du temps restant.",
       },
@@ -132,7 +132,7 @@ export const GUIDE_TOPICS: GuideTopic[] = [
     steps: [
       {
         title: "La liste de vos points de vente",
-        text: "Chaque carte affiche la boutique, son statut et ses actions : Voir, Modifier, Associer des articles, Gérer les capitaux, Archiver.",
+        text: "Chaque carte affiche la boutique, son statut et son bouton « Voir le détail » et un menu « Plus » : Modifier, Associer des articles, Gérer les capitaux, Archiver.",
         shot: "tenant-stores",
       },
       {
@@ -167,7 +167,7 @@ export const GUIDE_TOPICS: GuideTopic[] = [
     title: "Créer son catalogue d'articles",
     role: "Gestionnaire",
     category: "Démarrer",
-    summary: "Produits et services avec un prix en USD et un prix en CDF.",
+    summary: "Vos articles, produits ou services, avec un prix en USD et un prix en CDF.",
     benefit: "Des prix fixés par vous : le vendeur ne peut pas les modifier à la caisse.",
     duration: "1 min par article",
     where: "Menu › Catalogue › Articles",
@@ -416,7 +416,7 @@ export const GUIDE_TOPICS: GuideTopic[] = [
     steps: [
       { title: "Vos immobilisations", text: "La liste de vos biens durables, leur catégorie, leur valeur et leur statut.", shot: "tenant-immobilisations" },
       { title: "Ajouter un bien : informations générales", text: "« Ajouter », étape 1 sur 2 : saisissez la désignation et la catégorie, puis « Suivant ».", shot: "tenant-immobilisations-create" },
-      { title: "Ajouter un bien : détails financiers", text: "Étape 2 sur 2 : valeur d'achat, durée de vie en années et date d'acquisition, puis « Enregistrer ». « Retour » ramène à l'étape 1 sans perdre votre saisie." },
+      { title: "Ajouter un bien : détails financiers", text: "Étape 2 sur 2 : valeur d'achat et sa devise (CDF ou USD), durée de vie en années et date d'acquisition, puis « Enregistrer ». « Retour » ramène à l'étape 1 sans perdre votre saisie." },
     ],
     faq: [{ q: "À quoi sert la durée de vie ?", a: "À estimer l'usure du bien au fil des années (amortissement)." }],
     related: ["tresorerie", "comptabilite-et-cloture"],

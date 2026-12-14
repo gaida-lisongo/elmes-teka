@@ -9,6 +9,8 @@ interface TextareaProps {
   disabled?: boolean; // Disabled state
   error?: boolean; // Error state
   hint?: string; // Hint text to display
+  id?: string; // À associer à <Label htmlFor={id}>
+  ariaLabel?: string; // Nom accessible quand aucun libellé n'est affiché
 }
 
 const TextArea: React.FC<TextareaProps> = ({
@@ -20,6 +22,8 @@ const TextArea: React.FC<TextareaProps> = ({
   disabled = false, // Disabled state
   error = false, // Error state
   hint = "", // Default hint text
+  id,
+  ariaLabel,
 }) => {
   const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     if (onChange) {
@@ -40,6 +44,10 @@ const TextArea: React.FC<TextareaProps> = ({
   return (
     <div className="relative">
       <textarea
+        id={id}
+        aria-label={ariaLabel}
+        aria-invalid={error || undefined}
+        aria-describedby={hint && id ? `${id}-hint` : undefined}
         placeholder={placeholder}
         rows={rows}
         value={value}
@@ -49,6 +57,7 @@ const TextArea: React.FC<TextareaProps> = ({
       />
       {hint && (
         <p
+          id={hint && id ? `${id}-hint` : undefined}
           className={`mt-2 text-sm ${
             error ? "text-error-500" : "text-gray-500 dark:text-gray-400"
           }`}

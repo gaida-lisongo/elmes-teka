@@ -7,6 +7,13 @@ fs.mkdirSync(OUT + '/preuves', { recursive: true });
 const results = [];
 const go = async (p, u) => { const r = await p.goto(BASE + u, { waitUntil: 'networkidle' }); await p.waitForTimeout(900); return r?.status(); };
 const btn = (p, n) => p.getByRole('button', { name: n }).first();
+// Action d'une carte : bouton direct (ancienne version) ou entrée du menu « Plus » (nouvelle version).
+const act = async (p, name) => {
+  const direct = btn(p, name);
+  if (await direct.isVisible().catch(() => false)) return direct.click();
+  await btn(p, /Plus d'actions/).click();
+  await p.locator('ul[role=menu] li').filter({ hasText: name }).first().click();
+};
 const dlg = (p) => p.locator('[role=dialog]').last();
 const bodyText = (p) => p.locator('body').innerText();
 
@@ -14,18 +21,18 @@ const STEPS = [
   ['S1-inscription', '/signup', null, ['Pseudo', 'Commencer|Créer|Inscription'], 'public'],
   ['S1-connexion-oubli', '/recover', null, ['mot de passe|Récup|compte'], 'public'],
   ['S16-onboarding', '/onboarding', null, ['activité|Starter|exercice']],
-  ['S12-dashboard', '/dashboard', null, ['Dashboard|Chiffre|Parrainez']],
+  ['S12-dashboard', '/dashboard', null, ['Tableau de bord|Dashboard|Chiffre|Parrainez']],
   ['S15-profil', '/profile', null, ['Pseudo', 'Matricule']],
   ['S2-exercices', '/annees', null, ['Exercice']],
   ['S2-exercice-creer', '/annees', async (p) => { await btn(p, /Nouvel exercice/).click(); await dlg(p).waitFor(); }, ['Date de d[ée]but|Code promo']],
   ['S2b-formule', '/annees', async (p) => { await btn(p, /Gérer la formule|Changer de formule|Upgrade/i).click({ timeout: 4000 }); await dlg(p).waitFor(); }, ['Business|Premium']],
   ['S3-boutiques', '/stores', null, ['Point|boutique|Boutique']],
-  ['S3-boutique-creer', '/stores', async (p) => { await btn(p, /Nouveau point de vente/).click(); await dlg(p).waitFor(); }, ['Designation']],
-  ['S3-boutique-articles', '/stores', async (p) => { await btn(p, /Associer produits/).click(); await dlg(p).waitFor(); await p.waitForTimeout(1200); }, ['Produits|Exercice']],
-  ['S3-boutique-capital', '/stores', async (p) => { await btn(p, /capitaux/i).click(); await dlg(p).waitFor(); await p.waitForTimeout(1200); }, ['Capital|Montant']],
-  ['S3-boutique-fiche', '/stores', async (p) => { await btn(p, /^Voir/).click(); await dlg(p).waitFor(); await p.waitForTimeout(1500); }, ['Agents|Produits']],
+  ['S3-boutique-creer', '/stores', async (p) => { await btn(p, /Nouveau point de vente/).click(); await dlg(p).waitFor(); }, ['D[ée]signation']],
+  ['S3-boutique-articles', '/stores', async (p) => { await act(p, /Associer (des )?(produits|articles)/); await dlg(p).waitFor(); await p.waitForTimeout(1200); }, ['Produits|Exercice']],
+  ['S3-boutique-capital', '/stores', async (p) => { await act(p, /capitaux/i); await dlg(p).waitFor(); await p.waitForTimeout(1200); }, ['Capital|Montant']],
+  ['S3-boutique-fiche', '/stores', async (p) => { await btn(p, /^Voir( le détail)?/).click(); await dlg(p).waitFor(); await p.waitForTimeout(1500); }, ['Agents|Produits']],
   ['S4-articles', '/products', null, ['Article|Produit|produit']],
-  ['S4-article-creer', '/products', async (p) => { await btn(p, /Nouveau produit/).click(); await dlg(p).waitFor(); }, ['Designation']],
+  ['S4-article-creer', '/products', async (p) => { await btn(p, /Nouvel article|Nouveau produit/).click(); await dlg(p).waitFor(); }, ['D[ée]signation']],
   ['S5-agents', '/agents', null, ['Agent']],
   ['S5-agent-creer', '/agents', async (p) => { await btn(p, /Nouvel agent/).click(); await dlg(p).waitFor(); await p.waitForTimeout(900); }, ['Pseudo|Recherchez']],
   ['S8-stocks', '/stocks', null, ['Stock']],

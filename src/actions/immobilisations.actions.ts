@@ -24,6 +24,7 @@ export interface ImmobilisationListItem {
   categorie: ImmobilisationCategorie;
   valeurAchat: number;
   valeurNette: number;
+  currency: "USD" | "CDF";
   dureeVieAns: number;
   dateAcquisition: string;
   reference: string;
@@ -112,6 +113,7 @@ export async function getImmobilisations(
           categorie: immo.categorie,
           valeurAchat: immo.valeurAchat,
           valeurNette: Math.round(valeurNette * 100) / 100,
+          currency: immo.currency === "USD" ? "USD" : "CDF",
           dureeVieAns: immo.dureeVieAns,
           dateAcquisition: immo.dateAcquisition.toISOString(),
           reference: immo.reference,
@@ -136,6 +138,7 @@ export async function createImmobilisation(data: {
   designation: string;
   categorie: ImmobilisationCategorie;
   valeurAchat: number;
+  currency?: "USD" | "CDF";
   dureeVieAns: number;
   dateAcquisition: string;
   description?: string;
@@ -153,6 +156,8 @@ export async function createImmobilisation(data: {
       errors.categorie = "La catégorie est invalide.";
     if (!Number.isFinite(data.valeurAchat) || data.valeurAchat <= 0)
       errors.valeurAchat = "La valeur d'achat doit être supérieure à 0.";
+    if (data.currency !== undefined && data.currency !== "USD" && data.currency !== "CDF")
+      errors.currency = "La devise doit être USD ou CDF.";
     if (!Number.isInteger(data.dureeVieAns) || data.dureeVieAns < 1)
       errors.dureeVieAns = "La durée de vie doit être d'au moins 1 an.";
     if (!data.dateAcquisition || isNaN(new Date(data.dateAcquisition).getTime()))
@@ -176,6 +181,7 @@ export async function createImmobilisation(data: {
       designation: data.designation.trim(),
       categorie: data.categorie,
       valeurAchat: data.valeurAchat,
+      currency: data.currency === "USD" ? "USD" : "CDF",
       dureeVieAns: data.dureeVieAns,
       dateAcquisition: new Date(data.dateAcquisition),
       reference,
@@ -202,6 +208,7 @@ export async function updateImmobilisation(
     designation?: string;
     categorie?: ImmobilisationCategorie;
     valeurAchat?: number;
+    currency?: "USD" | "CDF";
     dureeVieAns?: number;
     dateAcquisition?: string;
     status?: ImmobilisationStatus;
@@ -232,6 +239,8 @@ export async function updateImmobilisation(
       (!Number.isFinite(data.valeurAchat) || data.valeurAchat <= 0)
     )
       errors.valeurAchat = "La valeur d'achat doit être supérieure à 0.";
+    if (data.currency !== undefined && data.currency !== "USD" && data.currency !== "CDF")
+      errors.currency = "La devise doit être USD ou CDF.";
     if (
       data.dureeVieAns !== undefined &&
       (!Number.isInteger(data.dureeVieAns) || data.dureeVieAns < 1)
@@ -254,6 +263,7 @@ export async function updateImmobilisation(
     if (data.designation) update.designation = data.designation.trim();
     if (data.categorie) update.categorie = data.categorie;
     if (data.valeurAchat !== undefined) update.valeurAchat = data.valeurAchat;
+    if (data.currency !== undefined) update.currency = data.currency;
     if (data.dureeVieAns !== undefined) update.dureeVieAns = data.dureeVieAns;
     if (data.dateAcquisition) update.dateAcquisition = new Date(data.dateAcquisition);
     if (data.status) update.status = data.status;

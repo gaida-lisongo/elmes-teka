@@ -57,6 +57,7 @@ export default async function ImmobilisationsPage({
           valeurAchat: item.valeurAchat ?? 0,
           dureeVieAns: item.dureeVieAns ?? 1,
           valeurNette: item.valeurNette ?? 0,
+          currency: item.currency === "USD" ? "USD" : "CDF",
           dateAcquisition: item.dateAcquisition ?? new Date().toISOString(),
           reference: item.reference ?? "",
           status: item.status ?? "ACTIF",

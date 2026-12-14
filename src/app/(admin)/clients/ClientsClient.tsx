@@ -8,7 +8,7 @@ import { archivePromotion, createPromotion, updatePromotion } from "@/actions/pr
 import Input from "@/components/form/input/InputField";
 import Label from "@/components/form/Label";
 import EmptyState from "@/components/common/EmptyState";
-import Money from "@/components/common/Money";
+import { MoneyTotal } from "@/components/common/ArgentSummary";
 import ResourcePageShell from "@/components/common/ResourcePageShell";
 import { Drawer } from "@/components/ui/drawer";
 import { PlusIcon, TrashBinIcon } from "@/icons";
@@ -40,7 +40,7 @@ interface ClientMetrics {
   buyingCustomers: number;
   inactiveCustomers: number;
   orders: number;
-  revenue: string | number;
+  revenue: Array<{ currency: string; amount: number }>;
 }
 
 interface InitialData {
@@ -127,7 +127,7 @@ export default function ClientsClient({ initialData }: { initialData: InitialDat
             <div className="rounded-xl border border-gray-200 p-4 sm:col-span-2 dark:border-gray-800">
               <p className="text-body text-gray-500">Ventes cumulées aux clients</p>
               <strong className="mt-1 block text-section tabular-nums text-brand-800 dark:text-white">
-                <Money amount={Number(metrics.revenue) || 0} currency="CDF" />
+                <MoneyTotal lines={metrics.revenue} />
               </strong>
               <p className="mt-1 text-body text-gray-500">
                 sur {metrics.orders.toLocaleString("fr-FR")} commande(s)

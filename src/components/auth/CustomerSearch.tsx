@@ -190,7 +190,7 @@ export default function CustomerSearch({
         }}
         className="mt-2 text-sm font-medium text-brand-500 hover:text-brand-600"
       >
-        + Creer un nouveau client
+        + Créer un nouveau client
       </button>
 
       {(isOpen || isLoading || message) && (
@@ -250,7 +250,7 @@ export default function CustomerSearch({
             />
           </div>
           <div>
-            <Label>Telephone <span className="text-error-500">*</span></Label>
+            <Label>Téléphone <span className="text-error-500">*</span></Label>
             <Input
               placeholder="Ex: 0812345678"
               value={newPhone}

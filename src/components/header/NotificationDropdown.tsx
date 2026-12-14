@@ -178,7 +178,7 @@ export default function NotificationDropdown() {
                 Aucune demande en attente.
               </p>
               <p className="mt-1 text-body text-gray-400">
-                Les nouvelles demandes apparaitront ici.
+                Les nouvelles demandes apparaîtront ici.
               </p>
             </div>
           )}
@@ -203,7 +203,7 @@ export default function NotificationDropdown() {
                     {item.type === "supply"
                       ? "Approvisionnement"
                       : item.type === "expense"
-                        ? "Depense"
+                        ? "Dépense"
                         : "Annulation de vente"}
                   </span>
                   <span className="text-body text-gray-400">

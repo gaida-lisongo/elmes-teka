@@ -357,7 +357,7 @@ export default function StocksClient({
         }
         emptyState={
           !items.length ? (
-            <EmptyState text="Aucune demande d'approvisionnement n'a encore ete creee. Creez une demande lorsque la boutique doit recevoir de nouvelles marchandises." />
+            <EmptyState text="Aucune demande d'approvisionnement n'a encore été créée. Créez une demande lorsque la boutique doit recevoir de nouvelles marchandises." />
           ) : undefined
         }
       />

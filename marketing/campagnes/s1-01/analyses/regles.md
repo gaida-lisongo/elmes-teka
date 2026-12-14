@@ -38,6 +38,14 @@ La commune est celle du commerce, déclarée dans le formulaire. La séance du 1
 
 - 14/12 17:00 : A · Paix et B · Liberté en pause, C · Perte à 5 $/jour. À partir de là, comparer surtout l'évolution de Perte (CPL, demandes par jour, sessions) ; les angles en pause gardent leurs chiffres figés.
 
+## Règle d'arrêt (décision du fondateur, 14/12)
+
+- **Arrêter la campagne S1-01 dès que la Session 1 (zone de Barumbu : Barumbu, Ngaliema, Kintambo, Lingwala, Gombe, Kinshasa) atteint 60 inscrits.** 60 pour 50 places : marge pour les absences.
+- Le fondateur autorise à l'avance cette mise en pause : à l'analyse qui constate le seuil, mettre en pause l'ensemble actif (C · Perte, `52552050873190`) avec `meta_adsets` > `update` `status=PAUSED`, le noter ici et dans `visuels/meta-ids.md`, et le signaler en tête du résumé.
+- Seule la mise en pause est autorisée d'avance. Toute autre action de dépense (budget, relance, nouvelle publicité) attend son accord.
+- Annoncer le seuil : à partir de 50 inscrits en Session 1, le signaler à chaque analyse (le seuil peut être dépassé entre deux analyses).
+- Les inscrits des sessions 2 à 4 restent en base pour les séances suivantes : ils ne comptent pas dans le seuil.
+
 ## Procédure (à chaque analyse)
 
 1. Chiffres Meta par publicité : `meta_insights` > `get`, `object=campaign`, `object_id=52552047465790`, `level=ad`, `date_preset=maximum`, `fields=ad_name,adset_name,spend,impressions,inline_link_clicks,actions`, `action_types=lead,offsite_conversion.fb_pixel_lead,landing_page_view,link_click`. En cas d'erreur 1504043, réessayer avec `since`/`until` explicites.

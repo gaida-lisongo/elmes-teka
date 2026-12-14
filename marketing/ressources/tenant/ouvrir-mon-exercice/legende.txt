@@ -1,0 +1,15 @@
+Pour vendre sur ELMES-TEKA, ouvrez votre exercice : votre année de gestion, du 1er janvier au 31 décembre. Voici comment, en 6 étapes.
+
+1. Ouvrez la page Exercices.
+2. Cliquez sur « Nouvel exercice » et indiquez une date de début dans l'année voulue.
+3. Choisissez la devise et votre pack (Starter 50 USD, Business 120 USD, Premium 200 USD par an).
+4. Saisissez le numéro Mobile Money qui paie, et un code promo si vous en avez un.
+5. « Créer et payer » : confirmez la demande sur votre téléphone.
+6. L'exercice passe en « Actif ». Sinon : « Vérifier le paiement » ou « Relancer le paiement ».
+
+Bon à savoir : un seul exercice par année. Si le paiement a échoué, relancez-le au lieu d'en créer un autre.
+
+Le guide complet : https://elmes-teka.vercel.app/guide/exercice-et-abonnement
+Une question ? Écrivez-nous sur WhatsApp.
+
+Les histoires de ces ressources sont fictives.

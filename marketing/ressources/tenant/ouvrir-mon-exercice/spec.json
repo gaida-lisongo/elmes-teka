@@ -1,0 +1,9 @@
+{"kicker":"Gestionnaire · Tutoriel","title":"Ouvrir mon exercice et payer en 6 étapes","slug":"exercice-et-abonnement",
+"steps":[
+{"icon":"calender-line","title":"Ouvrez la page Exercices","desc":"Chaque année : en attente, actif ou clôturé."},
+{"icon":"plus","title":"Nouvel exercice","desc":"Date de début dans l’année : du 1er janvier au 31 décembre."},
+{"icon":"box","title":"Devise et pack","desc":"Starter 50, Business 120, Premium 200 USD par an."},
+{"icon":"dollar-line","title":"Numéro Mobile Money","desc":"Et un code promo si vous en avez un."},
+{"icon":"check-circle","title":"Créer et payer","desc":"Confirmez la demande sur votre téléphone."},
+{"icon":"time","title":"Exercice actif","desc":"Sinon : « Vérifier le paiement » ou « Relancer »."}],
+"gif":[14,25,38,48,58,67]}

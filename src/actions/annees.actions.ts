@@ -407,7 +407,7 @@ export async function createAnnee(input: {
     const parsedDebut = new Date(input.debut);
     const parsedFin = new Date(input.fin);
 
-    if (isNaN(parsedDebut.getTime())) errors.debut = "Date de debut invalide.";
+    if (isNaN(parsedDebut.getTime())) errors.debut = "Date de début invalide.";
     if (isNaN(parsedFin.getTime())) errors.fin = "Date de fin invalide.";
     if (!["USD", "CDF"].includes(input.currency)) {
       errors.currency = "Devise invalide.";
@@ -421,7 +421,7 @@ export async function createAnnee(input: {
     });
     if (promoError) errors.promoCode = promoError;
     if (price.amount > 0 && (!input.phone || input.phone.trim().length < 8)) {
-      errors.phone = "Numero de telephone invalide.";
+      errors.phone = "Numéro de téléphone invalide.";
     }
 
     if (Object.keys(errors).length > 0) {
@@ -442,7 +442,7 @@ export async function createAnnee(input: {
       debut: { $gte: new Date(anneeNumerique, 0, 1), $lt: new Date(anneeNumerique + 1, 0, 1) },
     }).lean();
     if (existing) {
-      return { success: false, message: "Un exercice pour cette annee calendaire existe deja." };
+      return { success: false, message: "Un exercice pour cette année calendaire existe déjà." };
     }
 
     const label = `${debut.getFullYear()} - ${fin.getFullYear()}`;
@@ -479,7 +479,7 @@ export async function createAnnee(input: {
       revalidatePath("/", "layout");
       return {
         success: true,
-        message: "Exercice offert et active.",
+        message: "Exercice offert et activé.",
         data: { id: annee._id.toString(), paymentInitiated: false },
       };
     }
@@ -518,7 +518,7 @@ export async function createAnnee(input: {
       {
         $set: {
           "provider.orderNumber": paymentResult.orderNumber ?? null,
-          "provider.message": paymentResult.message ?? paymentResult.error ?? "Echec de l'initiation du paiement.",
+          "provider.message": paymentResult.message ?? paymentResult.error ?? "Échec de l'initiation du paiement.",
           "provider.status": paymentInitiated ? "PENDING" : "FAILED",
         },
       }
@@ -543,7 +543,7 @@ export async function createAnnee(input: {
       data: { id: annee._id.toString(), paymentInitiated },
     };
   } catch (error: unknown) {
-    return { success: false, message: (error instanceof Error ? error.message : "Erreur creation.") };
+    return { success: false, message: (error instanceof Error ? error.message : "Erreur de création.") };
   }
 }
 
@@ -560,18 +560,18 @@ export async function initiateAnneePayment(input: {
       return { success: false, message: "Exercice invalide." };
     }
     if (!input.phone || input.phone.trim().length < 8) {
-      return { success: false, message: "Numero de telephone invalide." };
+      return { success: false, message: "Numéro de téléphone invalide." };
     }
 
     const annee = await Annee.findOne({ _id: input.anneeId, tenantId }).lean();
     if (!annee) return { success: false, message: "Exercice introuvable." };
     if (annee.status !== "PENDING") {
-      return { success: false, message: "Seul un exercice en attente peut etre paye." };
+      return { success: false, message: "Seul un exercice en attente peut être payé." };
     }
     if (annee.provider?.orderNumber && annee.provider.status === "PENDING") {
       return {
         success: true,
-        message: "Paiement deja initie.",
+        message: "Paiement déjà initié.",
         data: { orderNumber: annee.provider.orderNumber },
       };
     }
@@ -610,7 +610,7 @@ export async function initiateAnneePayment(input: {
           provider: {
             name: "FLEXPAY",
             orderNumber: result.orderNumber ?? null,
-            message: result.message ?? result.error ?? "Echec de l'initiation du paiement.",
+            message: result.message ?? result.error ?? "Échec de l'initiation du paiement.",
             status: initiated ? "PENDING" : "FAILED",
             paidAt: null,
             ...priceFields(price),
@@ -631,11 +631,11 @@ export async function initiateAnneePayment(input: {
     revalidatePath("/annees");
 
     if (!initiated || !result.orderNumber) {
-      return { success: false, message: result.error ?? "Echec de l'initiation du paiement." };
+      return { success: false, message: result.error ?? "Échec de l'initiation du paiement." };
     }
-    return { success: true, message: "Paiement initie.", data: { orderNumber: result.orderNumber } };
+    return { success: true, message: "Paiement initié.", data: { orderNumber: result.orderNumber } };
   } catch (error: unknown) {
-    return { success: false, message: (error instanceof Error ? error.message : "Erreur paiement.") };
+    return { success: false, message: (error instanceof Error ? error.message : "Erreur de paiement.") };
   }
 }
 
@@ -652,7 +652,7 @@ export async function verifyAnneePayment(
     const annee = await Annee.findOne({ _id: anneeId, tenantId }).lean();
     if (!annee) return { success: false, message: "Exercice introuvable." };
     if (annee.status === "ACTIVE") {
-      return { success: true, message: "Exercice deja actif.", data: { status: "ACTIVE" } };
+      return { success: true, message: "Exercice déjà actif.", data: { status: "ACTIVE" } };
     }
     if (annee.status !== "PENDING" || !annee.provider?.orderNumber) {
       return { success: false, message: "Aucun paiement en attente pour cet exercice." };
@@ -662,9 +662,9 @@ export async function verifyAnneePayment(
     if (!result.success) {
       await Annee.updateOne(
         { _id: anneeId, tenantId },
-        { $set: { "provider.message": result.error ?? "Verification impossible." } }
+        { $set: { "provider.message": result.error ?? "Vérification impossible." } }
       );
-      return { success: false, message: result.error ?? "Verification impossible." };
+      return { success: false, message: result.error ?? "Vérification impossible." };
     }
 
     const applied = await applyAnneePayment(anneeId, result, tenantId);
@@ -674,7 +674,7 @@ export async function verifyAnneePayment(
       data: { status: applied.state === "PAID" ? "ACTIVE" : "PENDING" },
     };
   } catch (error: unknown) {
-    return { success: false, message: (error instanceof Error ? error.message : "Erreur verification.") };
+    return { success: false, message: (error instanceof Error ? error.message : "Erreur de vérification.") };
   }
 }
 
@@ -727,7 +727,7 @@ export async function updateAnnee(
     const parsedDebut = new Date(input.debut);
     const parsedFin = new Date(input.fin);
 
-    if (isNaN(parsedDebut.getTime())) errors.debut = "Date de debut invalide.";
+    if (isNaN(parsedDebut.getTime())) errors.debut = "Date de début invalide.";
     if (isNaN(parsedFin.getTime())) errors.fin = "Date de fin invalide.";
 
     if (Object.keys(errors).length > 0) {
@@ -747,7 +747,7 @@ export async function updateAnnee(
       debut: { $gte: new Date(anneeNumerique, 0, 1), $lt: new Date(anneeNumerique + 1, 0, 1) },
     }).lean();
     if (duplicate) {
-      return { success: false, message: "Un exercice pour cette annee calendaire existe deja." };
+      return { success: false, message: "Un exercice pour cette année calendaire existe déjà." };
     }
 
     await Annee.updateOne({ _id: id, tenantId, status: "PENDING", "provider.status": { $ne: "PAID" }, "provider.orderNumber": null }, { $set: { debut, fin, slug: slugify(`${anneeNumerique}-${anneeNumerique}`) } });

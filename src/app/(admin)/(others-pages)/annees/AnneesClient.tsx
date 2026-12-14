@@ -549,11 +549,11 @@ export default function AnneesClient({
         isOpen={createDrawerOpen}
         onClose={() => setCreateDrawerOpen(false)}
         title="Créer un exercice"
-        description="Definissez la periode de l'exercice comptable."
+        description="Définissez la période de l'exercice comptable."
       >
         <div className="space-y-4">
           <div>
-            <Label>Date de debut *</Label>
+            <Label>Date de début *</Label>
             <Input
               type="date"
               value={formData.debut}
@@ -674,7 +674,7 @@ export default function AnneesClient({
       >
         <div className="space-y-4">
           <div>
-            <Label>Date de debut *</Label>
+            <Label>Date de début *</Label>
             <Input
               type="date"
               value={formData.debut}

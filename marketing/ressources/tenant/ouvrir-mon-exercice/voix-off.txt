@@ -1,0 +1,8 @@
+0|Votre compte est créé. Pour commencer à vendre, ouvrez votre exercice : votre année de gestion, de janvier à décembre.
+1|Ouvrez la page Exercices. Chaque année apparaît avec son statut : en attente, actif ou clôturé.
+2|Cliquez sur Nouvel exercice. Indiquez une date de début dans l’année voulue : l’exercice court toujours du premier janvier au trente et un décembre.
+3|Choisissez la devise de paiement et votre pack. Le prix annuel s’affiche tout de suite : cinquante, cent vingt ou deux cents dollars.
+4|Saisissez le numéro Mobile Money qui va payer, et un code promo si vous en avez un. Le prix réduit s’affiche immédiatement.
+5|Cliquez sur Créer et payer. Votre téléphone reçoit une demande de paiement : confirmez avec votre code secret.
+6|L’exercice passe en actif dès que le paiement est confirmé. Si rien ne bouge, utilisez Vérifier le paiement. En cas d’échec, Relancer le paiement.
+7|Ensuite, créez vos boutiques. Retrouvez le parcours complet sur le guide ELMES-TEKA.

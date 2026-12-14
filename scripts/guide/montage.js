@@ -15,6 +15,8 @@ const VIDEOS = {
   depense: ['depenses', 'Déclarer une dépense'],
   stock: ['stocks', 'Approvisionner le stock'],
   supervision: ['tableau-de-bord', 'Superviser en temps réel'],
+  'exercice-payer': ['exercice-et-abonnement', 'Ouvrir mon exercice et payer'],
+  compte: ['creer-son-compte', 'Créer mon compte en 3 étapes'],
   promotion: ['clients-et-promotions', 'Lancer une promotion à -20 %'],
 };
 const dur = (f) => parseFloat(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f]).toString());

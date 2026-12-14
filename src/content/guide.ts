@@ -54,13 +54,13 @@ export const GUIDE_TOPICS: GuideTopic[] = [
     steps: [
       {
         title: "Identité du responsable",
-        text: "Cliquez sur « Commencer ». Saisissez votre pseudo, votre téléphone et votre e-mail. Ils servent à vous connecter et à vous joindre.",
+        text: "Cliquez sur « Commencer ». Choisissez votre pack (Starter, Business ou Premium : il prépare votre abonnement, le paiement se fait à l'ouverture de l'exercice), puis saisissez votre pseudo, votre téléphone et votre e-mail. Ils servent à vous connecter et à vous joindre.",
         shot: "public-signup",
         tip: "Vous avez reçu un lien de parrainage ou un code promo ? Ouvrez le lien : le code est déjà rempli à la dernière étape.",
       },
       {
         title: "Votre entreprise",
-        text: "Indiquez le nom commercial, le type (entreprise ou entrepreneur individuel) et une courte présentation. Ajoutez votre logo et vos documents (RCCM, ID nationale) si vous les avez.",
+        text: "Indiquez le nom commercial, le type (entreprise, entrepreneur individuel ou organisation), un titre et une présentation de votre activité (obligatoires, au moins quelques mots). Ajoutez votre logo et vos documents (RCCM, ID nationale) si vous les avez.",
       },
       {
         title: "Sécurité et code",
@@ -98,7 +98,7 @@ export const GUIDE_TOPICS: GuideTopic[] = [
       },
       {
         title: "Créer l'exercice",
-        text: "Cliquez sur « Nouvel exercice ». Choisissez l'année (l'exercice va toujours du 1er janvier au 31 décembre), votre pack, la devise de paiement et votre numéro Mobile Money. Saisissez un code promo si vous en avez un : le prix réduit s'affiche immédiatement.",
+        text: "Cliquez sur « Nouvel exercice ». Saisissez une date de début dans l'année voulue et une date de fin : l'exercice va toujours du 1er janvier au 31 décembre de l'année de la date de début. Choisissez la devise de paiement, votre pack et saisissez votre numéro Mobile Money. Ajoutez un code promo si vous en avez un : le prix réduit s'affiche immédiatement.",
         shot: "tenant-annees-create",
         tip: "Choisissez Starter à 50 USD, Business à 120 USD ou Premium à 200 USD par exercice (ou l'équivalent en CDF). Le parrainage et les codes promo réduisent le tarif. L'upgrade est calculé au prorata du temps restant.",
       },

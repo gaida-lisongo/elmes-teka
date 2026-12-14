@@ -17,9 +17,10 @@ const safe = async (label, fn) => { try { await fn(); } catch (e) { console.log(
 const MASK = `(() => { const run = () => {
   document.querySelectorAll('header *').forEach((e) => { if (e.children.length === 0 && /Claude Agent/.test(e.textContent || '')) (e.closest('button') || e).style.filter = 'blur(7px)'; });
   document.querySelectorAll('p,span,div,td').forEach((e) => { if (e.children.length === 0 && /\\+?243\\d{6,}|[0-9a-f]{8}-[0-9a-f]{4}-/.test(e.textContent || '')) e.style.filter = 'blur(6px)'; });
+  document.querySelectorAll('p,span,div').forEach((e) => { if (e.children.length === 0 && /^(Commande|Paiement|Reference|Référence) ?:/i.test((e.textContent || '').trim())) e.style.filter = 'blur(6px)'; });
 }; setInterval(run, 200); run(); })();`;
 // Durées de la voix off (secondes) : une scène dure au moins le temps de sa phrase.
-const VO = (() => { try { return JSON.parse(fs.readFileSync(process.env.PROMO_VO || '', 'utf8')); } catch { return []; } })();
+const VO = (() => { try { return JSON.parse(fs.readFileSync(process.env.VO_FILE || process.env.PROMO_VO || '', 'utf8')); } catch { return []; } })();
 // Code de la promotion de démonstration. Un code archivé reste réservé : pour refaire la prise, PROMO_CODE=RETOUR20B.
 const CODE = process.env.PROMO_CODE || 'RETOUR20';
 const holdUntil = async (p, t0, i) => { const rest = (t0 + (VO[i] || 0) * 1000 + 450) - Date.now(); if (rest > 0) await p.waitForTimeout(rest); };
@@ -180,6 +181,94 @@ const SCENES = {
     await p.goto(BASE + '/clients', { waitUntil: 'networkidle' });
     console.log('  nettoyage :', CODE, 'encore visible =', await p.locator('article', { hasText: CODE }).count());
   } },
+  compte: { role: 'public', run: async (p, mark) => {
+    // Aucun compte n'est créé : le formulaire est rempli avec des valeurs fictives, jamais envoyé.
+    await go(p, '/signup');
+    const inp = () => p.locator('form input:not([type=file])');
+    let t = Date.now(); mark(0);
+    await M.title(p, 'Gestionnaire', 'Créer mon compte en 3 étapes', 'Sans technicien, depuis le site ELMES-TEKA', 5900);
+    await holdUntil(p, t, 0);
+    t = Date.now(); mark(1);
+    await M.caption(p, 'Choisissez votre pack : il prépare votre abonnement', 'Étape 1 · Votre pack');
+    await safe('pack', () => M.ring(p, p.locator('#preferred-plan'), 2200));
+    mark('1fin'); await holdUntil(p, t, 1);
+    t = Date.now(); mark(2);
+    await M.caption(p, 'Pseudo, téléphone et e-mail : ils servent à vous connecter', 'Étape 1 · Identité');
+    await safe('pseudo', () => M.type(p, inp().nth(0), 'Mama Joséphine'));
+    await safe('tel', () => M.type(p, inp().nth(1), '0800000000'));
+    await safe('mail', () => M.type(p, inp().nth(2), 'josephine@exemple.test'));
+    await safe('suivant1', () => M.click(p, B(p, 'Suivant')));
+    await p.waitForTimeout(1500);
+    mark('2fin'); await holdUntil(p, t, 2);
+    t = Date.now(); mark(3);
+    await M.caption(p, 'Nom de l’activité, titre et courte présentation. Logo et documents : facultatifs', 'Étape 2 · Votre entreprise');
+    await safe('designation', () => M.type(p, inp().nth(0), 'Boutique Mama Joséphine'));
+    await safe('titre', () => M.type(p, inp().nth(1), 'Vente de produits de première nécessité'));
+    await safe('descr', () => M.type(p, p.locator('form textarea').first(), 'Boutique de quartier à Matete : riz, huile, savon et boissons.'));
+    await safe('doc', () => M.ring(p, p.getByText('Document facultatif').locator('xpath=..'), 2000));
+    await safe('suivant2', () => M.click(p, B(p, 'Suivant')));
+    await p.waitForTimeout(1500);
+    mark('3fin'); await holdUntil(p, t, 3);
+    t = Date.now(); mark(4);
+    await M.caption(p, 'Mot de passe : 8 caractères, une majuscule, une minuscule, un chiffre', 'Étape 3 · Sécurité');
+    await safe('mdp', () => M.type(p, inp().nth(0), 'Exemple2026'));
+    await safe('conf', () => M.type(p, inp().nth(1), 'Exemple2026'));
+    mark('4fin'); await holdUntil(p, t, 4);
+    t = Date.now(); mark(5);
+    await M.caption(p, 'Un code de parrainage ou un code promo ? Saisissez-le ici', 'Étape 3 · Le code');
+    await safe('code', () => M.ring(p, inp().nth(2), 2600));
+    mark('5fin'); await holdUntil(p, t, 5);
+    t = Date.now(); mark(6);
+    await M.caption(p, 'Cliquez sur « Créer le compte » : vous arrivez sur votre tableau de bord', 'Étape 3 · Terminer');
+    await safe('creer', () => M.ring(p, B(p, 'Creer le compte').or(B(p, 'Créer le compte')), 2800));
+    mark('6fin'); await holdUntil(p, t, 6);
+    t = Date.now(); mark(7);
+    await M.title(p, 'Et ensuite', 'Ouvrir votre exercice', 'Le guide ELMES-TEKA vous accompagne pas à pas', 5900);
+    await holdUntil(p, t, 7);
+    mark(8);
+  } },
+  'exercice-payer': { role: 'tenant', mask: true, run: async (p, mark) => {
+    // Rien n'est payé : le tiroir est rempli puis refermé sans cliquer sur « Créer et payer ».
+    await go(p, '/annees');
+    let t = Date.now(); mark(0);
+    await M.title(p, 'Gestionnaire', 'Ouvrir mon exercice et payer', 'Votre année de gestion, payée par Mobile Money', 5900);
+    await holdUntil(p, t, 0);
+    t = Date.now(); mark(1);
+    await M.caption(p, 'Chaque année est un exercice : en attente, actif ou clôturé', 'Étape 1 · La page Exercices');
+    await safe('liste', () => M.ring(p, p.getByText('Total exercices').locator('xpath=..'), 2200));
+    await safe('nouvel', () => M.ring(p, B(p, 'Nouvel exercice'), 2200));
+    mark('1fin'); await holdUntil(p, t, 1);
+    t = Date.now(); mark(2);
+    await M.caption(p, 'Une date de début dans l’année voulue : l’exercice va du 1er janvier au 31 décembre', 'Étape 2 · La période');
+    await safe('ouvrir', () => M.click(p, B(p, 'Nouvel exercice')));
+    await safe('dates', async () => { const i = dlg(p).locator('input[type=date]'); await M.moveTo(p, i.nth(0)); await i.nth(0).fill('2027-01-01'); await p.waitForTimeout(500); await M.moveTo(p, i.nth(1)); await i.nth(1).fill('2027-12-31'); await p.waitForTimeout(500); });
+    mark('2fin'); await holdUntil(p, t, 2);
+    t = Date.now(); mark(3);
+    await M.caption(p, 'Devise de paiement et pack : le prix annuel s’affiche tout de suite', 'Étape 3 · Le pack');
+    await safe('devise', () => M.ring(p, dlg(p).locator('select').nth(0), 1600));
+    await safe('pack', async () => { const s2 = dlg(p).locator('select').nth(1); await M.moveTo(p, s2); await s2.selectOption({ index: 1 }); await p.waitForTimeout(1500); await s2.selectOption({ index: 0 }); await p.waitForTimeout(1200); });
+    await safe('prix', async () => { const r = dlg(p).getByText('Abonnement annuel').locator('xpath=..'); await r.scrollIntoViewIfNeeded(); await p.waitForTimeout(400); await M.ring(p, r, 2200); });
+    mark('3fin'); await holdUntil(p, t, 3);
+    t = Date.now(); mark(4);
+    await M.caption(p, 'Votre numéro Mobile Money et, si vous en avez un, un code promo', 'Étape 4 · Le paiement');
+    await safe('phone', () => M.type(p, dlg(p).locator('input[placeholder*="243"]').first(), '+243800000000'));
+    await safe('promo', () => M.ring(p, dlg(p).locator('input[placeholder="Optionnel"]'), 2400));
+    mark('4fin'); await holdUntil(p, t, 4);
+    t = Date.now(); mark(5);
+    await M.caption(p, 'Créer et payer : confirmez la demande reçue sur votre téléphone', 'Étape 5 · La confirmation');
+    await safe('payer', async () => { const b = B(p, /Cr[ée]er et payer/i); await b.scrollIntoViewIfNeeded(); await p.waitForTimeout(400); await M.ring(p, b, 3000); });
+    mark('5fin'); await holdUntil(p, t, 5);
+    t = Date.now(); mark(6);
+    await p.keyboard.press('Escape'); await p.waitForTimeout(900);
+    await M.caption(p, 'Pas d’activation ? « Vérifier le paiement ». En cas d’échec : « Relancer le paiement »', 'Étape 6 · Après le paiement');
+    await safe('verif', async () => { const b = p.getByText('Vérifier le paiement').first(); await b.scrollIntoViewIfNeeded(); await M.ring(p, b, 2400); });
+    await safe('relance', () => M.ring(p, p.getByText('Relancer le paiement').first(), 2400));
+    mark('6fin'); await holdUntil(p, t, 6);
+    t = Date.now(); mark(7);
+    await M.title(p, 'Et ensuite', 'Créer vos boutiques', 'Le guide ELMES-TEKA vous accompagne pas à pas', 5900);
+    await holdUntil(p, t, 7);
+    mark(8);
+  } },
   supervision: { role: 'tenant', run: async (p) => {
     await go(p, '/dashboard');
     await M.title(p, 'Gestionnaire', 'Superviser en temps réel', 'Toutes vos boutiques sur un seul écran');
@@ -201,7 +290,7 @@ const SCENES = {
   const browser = await chromium.launch({ proxy: { server: process.env.HTTPS_PROXY } });
   for (const name of names) {
     const sc = SCENES[name];
-    const ctx = await browser.newContext({ storageState: require('path').join(TMP_ROOT, `${sc.role}.json`), viewport: VP, locale: 'fr-FR', timezoneId: 'Africa/Kinshasa', recordVideo: { dir: RAW, size: VP } });
+    const ctx = await browser.newContext({ ...(sc.role === 'public' ? {} : { storageState: require('path').join(TMP_ROOT, `${sc.role}.json`) }), viewport: VP, locale: 'fr-FR', timezoneId: 'Africa/Kinshasa', recordVideo: { dir: RAW, size: VP } });
     await ctx.addInitScript(() => { try { localStorage.setItem('theme', 'light'); } catch {} });
     if (sc.mask) await ctx.addInitScript(MASK);
     const p = await ctx.newPage();
@@ -217,7 +306,7 @@ const SCENES = {
     M.title = origTitle;
     const v = p.video();
     await ctx.close();
-    if (sc.after) { const c2 = await browser.newContext({ storageState: require('path').join(TMP_ROOT, `${sc.role}.json`), viewport: VP, locale: 'fr-FR' }); try { await sc.after(c2); } catch (e) { console.log('  nettoyage échoué', e.message.split('\n')[0]); } await c2.close(); }
+    if (sc.after) { const c2 = await browser.newContext({ ...(sc.role === 'public' ? {} : { storageState: require('path').join(TMP_ROOT, `${sc.role}.json`) }), viewport: VP, locale: 'fr-FR' }); try { await sc.after(c2); } catch (e) { console.log('  nettoyage échoué', e.message.split('\n')[0]); } await c2.close(); }
     const src = await v.path();
     // Coupe le chargement initial (avant l'écran-titre) puis encode en H.264
     execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', String(Math.max(0, start + 0.15)), '-i', src, '-c:v', 'libx264', '-preset', 'medium', '-crf', '26', '-pix_fmt', 'yuv420p', '-r', '30', '-an', `${RAW}/${name}.mp4`]);

@@ -27,7 +27,7 @@ import Money from "@/components/common/Money";
 Props : `amount`, `currency` (devise d'origine, obligatoire), `rate?` (CDF pour 1 USD ; défaut = taux du layout), `showOriginal?`, `nativeOnly?`, `className?`.
 Règles : devise d'origine = devise préférée, ou `nativeOnly` : montant tel quel. Sinon : « ≈ » + montant converti, `title` et texte `sr-only` donnant le taux et le montant d'origine. Taux absent ou invalide : devise d'origine affichée, sans erreur. `Money` est un composant client (il lit le contexte) mais s'importe sans problème dans une page serveur.
 
-Ne jamais additionner des montants de devises différentes : convertir d'abord (`convertMoney`), puis additionner, puis afficher le total avec `<Money amount={total} currency="CDF" nativeOnly />` (le total est exprimé dans la devise de conversion choisie). Pour un total qui doit suivre la préférence : convertir chaque ligne vers `preferred`, puis `<Money amount={total} currency={preferred} />` (même devise, donc sans « ≈ »).
+Ne jamais additionner des montants de devises différentes. Pour un total qui suit la préférence : convertir chaque ligne vers `preferred` avec `convertMoney` (ignorer ou signaler les lignes sans taux), additionner, puis `<Money amount={total} currency={preferred} />` (même devise, donc sans « ≈ »). Pour un total par devise d'origine (Journal, Clôture) : un total par devise, chacun avec `nativeOnly`.
 
 ### Fonctions pures (`src/lib/utils/money.ts`), serveur, client et exports
 

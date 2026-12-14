@@ -460,7 +460,7 @@ export async function createTenantAccount(
       data: {
         userId: user._id.toString(),
         tenantId: tenant._id.toString(),
-        redirectTo: "/dashboard",
+        redirectTo: "/onboarding",
         metaEventId,
       },
     };

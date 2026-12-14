@@ -60,7 +60,7 @@
   "url": "/annees",
   "http": 200,
   "status": "absent",
-  "note": "locator.click: Timeout 30000ms exceeded.",
+  "note": "locator.click: Timeout 4000ms exceeded.",
   "console": []
  },
  {
@@ -107,16 +107,16 @@
   "id": "S4-articles",
   "url": "/products",
   "http": 200,
-  "status": "en erreur",
-  "note": "page d'erreur;",
+  "status": "prêt",
+  "note": "",
   "console": []
  },
  {
   "id": "S4-article-creer",
   "url": "/products",
   "http": 200,
-  "status": "en erreur",
-  "note": "page d'erreur;",
+  "status": "prêt",
+  "note": "",
   "console": []
  },
  {
@@ -175,16 +175,16 @@
   "id": "S10-liquidites",
   "url": "/liquidites/2026",
   "http": 200,
-  "status": "en erreur",
-  "note": "page d'erreur;",
+  "status": "prêt",
+  "note": "",
   "console": []
  },
  {
   "id": "S10-liquidite-creer",
   "url": "/liquidites/2026",
   "http": 200,
-  "status": "en erreur",
-  "note": "page d'erreur;",
+  "status": "prêt",
+  "note": "",
   "console": []
  },
  {

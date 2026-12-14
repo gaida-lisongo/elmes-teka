@@ -2,7 +2,7 @@
 
 Étape 1 de la mission « ressources pédagogiques ». Périmètre : **gestionnaire uniquement**. Les écrans vendeur (saler) sont traités dans une autre session.
 
-Ce document **complète** `marketing/ressources/inventaire-par-pack.md` (qui garde la liste S/B/P, les prix et la fiche pilote) : il garde ses identifiants, ajoute le détail des parcours lus dans le code, signale les écarts et prépare le test réel (étape 2). Colonne « Test » : `à tester` partout pour l'instant, rien n'a encore été exécuté sur la plateforme.
+Ce document **complète** `marketing/ressources/inventaire-par-pack.md` (qui garde la liste S/B/P, les prix et la fiche pilote) : il garde ses identifiants, ajoute le détail des parcours lus dans le code, signale les écarts et prépare le test réel (étape 2). Colonne « Test » : état avant test. Les résultats de la passe 1 (ouverture des écrans) sont à la section 6.
 
 Sources lues : `src/app/(admin)/**` (menu dans `layout.tsx`), `src/actions/*.ts`, `src/lib/payments/plans.ts` et `entitlements.ts`, `store-access.ts`, `src/content/guide.ts`, `public/guide/shots` (34 captures), `public/guide/videos` (8 vidéos).
 
@@ -92,3 +92,18 @@ Légende des parcours : C créer, M modifier, A archiver ou supprimer, E exporte
 - Aucun paiement Mobile Money, aucun SMS envoyé, aucun compte créé, aucun pack activé.
 - Ne pas clôturer l'exercice de démonstration. Ne pas supprimer d'exercice.
 - Données de test autorisées : une promotion, un article, un vendeur de test, une boutique si le plafond le permet, toutes préfixées « TEST-DOC ».
+
+## 6. Résultat de la passe 1 : ouverture des écrans (lecture seule)
+
+Script : `scripts/guide/test-tenant.js`. Compte de démonstration Premium. Aucun formulaire validé. Preuves : `_tests/preuves/{ID}.png`, détail : `_tests/passe1.json`.
+
+**31 écrans : 29 prêts, 2 absents, 0 en erreur.**
+
+| Statut | Parcours |
+|---|---|
+| Prêt (écran ouvert, textes attendus présents) | S1 inscription, S1 mot de passe oublié, S16 premier démarrage, S12 dashboard, S15 profil, S2 exercices (liste et création), S3 boutiques (liste, création, articles associés, capital, fiche), S4 articles (liste et création), S5 agents (liste et création), S8 stock, S9 clients et création de promotion, S10 liquidités (liste et création), créances, dettes, fonds, S11 immobilisations (liste et création), S13 journal et clôture, B5 Analyses, P2 page Conseiller IA |
+| Absent | S2b changer de formule : le bouton n'existe pas sur un exercice Premium (voulu, `AnneesClient.tsx`), non testable avec ce compte. S9 audience de promotion : le compte n'a aucune promotion, à créer en passe 2. |
+
+Ce que la passe 1 ne prouve pas : que les actions fonctionnent (créer, modifier, archiver, exporter). Passe 2 : données « TEST-DOC ».
+
+Constats : le menu dit « Articles » mais la page s'intitule « Produits et services » ; le menu Liquidités affiche l'année « 2026 - 2026 » ; le compte a 3 exercices (2026 Premium actif, 2025 Starter clôturé, 2020 Starter en attente avec paiement échoué) ; une erreur de console apparaît sur la création de promotion, l'audience et la création d'immobilisation (détail non lu).

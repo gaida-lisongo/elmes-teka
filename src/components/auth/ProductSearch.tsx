@@ -46,7 +46,7 @@ export default function ProductSearch({
       const r = await getSaleProducts(slug, query);
       if (r.success) {
         setResults(r.data.filter((p: ProductResult) => !selectedIds.includes(p.id)));
-        setMessage(r.data.length ? "" : "Aucun produit trouve.");
+        setMessage(r.data.length ? "" : "Aucun produit trouvé.");
       } else {
         setResults([]);
         setMessage(r.message);
@@ -79,7 +79,7 @@ export default function ProductSearch({
         <div className="relative flex-1">
           <Input
             type="text"
-            placeholder="Rechercher un produit par nom ou code..."
+            placeholder="Rechercher un article par nom ou code"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />

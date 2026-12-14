@@ -43,7 +43,7 @@ export default function CustomerSearch({
       setIsLoading(false);
       setMessage(
         query.trim().length > 0 && query.trim().length < 2
-          ? "Saisissez au moins 2 caracteres."
+          ? "Saisissez au moins 2 caractères."
           : "",
       );
       return;
@@ -57,7 +57,7 @@ export default function CustomerSearch({
         setResults(response.data);
         setIsOpen(true);
         setActiveIndex(response.data.length ? 0 : -1);
-        setMessage(response.data.length ? "" : "Aucun client trouve.");
+        setMessage(response.data.length ? "" : "Aucun client trouvé.");
       } else {
         setResults([]);
         setMessage(response.message);
@@ -113,7 +113,7 @@ export default function CustomerSearch({
       return;
     }
     if (newPhone.trim().length < 8) {
-      setMessage("Un numero de telephone valide est requis (min. 8 chiffres).");
+      setMessage("Un numéro de téléphone valide est requis (8 chiffres minimum).");
       return;
     }
     setCreating(true);
@@ -167,7 +167,7 @@ export default function CustomerSearch({
       </Label>
       <Input
         type="text"
-        placeholder="Nom, telephone, email ou matricule..."
+        placeholder="Nom, téléphone, e-mail ou matricule"
         value={query}
         onChange={(event) => {
           setQuery(event.target.value);
@@ -197,7 +197,7 @@ export default function CustomerSearch({
         <div className="absolute z-40 mt-2 w-full overflow-hidden rounded-lg border border-gray-200 bg-white shadow-theme-lg dark:border-gray-800 dark:bg-gray-900">
           {isLoading && (
             <div className="px-4 py-3 text-sm text-gray-500 dark:text-gray-400">
-              Recherche en cours...
+              Recherche en cours…
             </div>
           )}
           {!isLoading && results.length > 0 && (
@@ -272,7 +272,7 @@ export default function CustomerSearch({
             onClick={handleCreate}
             className="inline-flex items-center gap-2 rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-50"
           >
-            {creating ? "Creation..." : "Creer le client"}
+            {creating ? "Création…" : "Créer le client"}
           </button>
           {message && <p className="text-sm text-error-500">{message}</p>}
         </div>

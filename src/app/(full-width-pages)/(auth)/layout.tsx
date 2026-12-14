@@ -3,6 +3,7 @@ import ThemeTogglerTwo from "@/components/common/ThemeTogglerTwo";
 import { ThemeProvider } from "@/context/ThemeContext";
 import Image from "next/image";
 import Link from "next/link";
+import { AngleLeftIcon } from "@/icons";
 import React from "react";
 
 export default function AuthLayout({
@@ -23,11 +24,11 @@ export default function AuthLayout({
                     width={231}
                     height={48}
                     src="./images/logo/auth-logo.svg"
-                    alt="Logo"
+                    alt="ELMES-TEKA"
                   />
                 </Link>
-                <p className="mb-3 text-sm font-medium uppercase tracking-[0.12em] text-brand-200">
-                  CRM made in Congo
+                <p className="mb-3 text-body font-medium text-brand-200">
+                  Conçu en République démocratique du Congo
                 </p>
                 <h2 className="text-3xl font-semibold text-white">
                   ELMES-TEKA
@@ -36,7 +37,7 @@ export default function AuthLayout({
                   Une plateforme de gestion commerciale adaptée aux TPE, PME et
                   activités informelles congolaises.
                 </p>
-                <ul className="mt-8 space-y-4 text-sm text-gray-300 dark:text-white/70">
+                <ul className="mt-8 space-y-4 text-body text-gray-300 dark:text-white/70">
                   <li className="rounded-lg border border-white/10 bg-white/[0.03] px-4 py-3">
                     Sachez exactement ce qui se vend — même à distance.
                   </li>
@@ -48,10 +49,10 @@ export default function AuthLayout({
                   </li>
                 </ul>
                 <div className="mt-6 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3.5">
-                  <p className="text-xs text-gray-400 leading-5 italic">
-                    81 % des MPME congolaises n'ont pas encore d'outil de
+                  <p className="text-body text-gray-300 leading-6">
+                    81 % des MPME congolaises n&apos;ont pas encore d&apos;outil de
                     gestion des stocks.{" "}
-                    <span className="not-italic text-gray-500">
+                    <span className="text-gray-400">
                       MicroSave 2025
                     </span>
                   </p>
@@ -59,10 +60,10 @@ export default function AuthLayout({
                 <div className="mt-6">
                   <Link
                     href="/"
-                    className="inline-flex items-center gap-2 text-sm text-brand-300 hover:text-white transition-colors"
+                    className="inline-flex min-h-11 items-center gap-2 text-body text-brand-300 hover:text-white transition-colors"
                   >
-                    <span>←</span>
-                    <span>Retour à l'accueil</span>
+                    <AngleLeftIcon aria-hidden="true" className="size-4" />
+                    <span>Retour à l&apos;accueil</span>
                   </Link>
                 </div>
               </div>

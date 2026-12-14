@@ -29,7 +29,7 @@ export default function UserSearch({
     if (selectedUserId || query.trim().length < 2) {
       setResults([]);
       setIsLoading(false);
-      setMessage(query.trim().length > 0 && query.trim().length < 2 ? "Saisissez au moins 2 caracteres." : "");
+      setMessage(query.trim().length > 0 && query.trim().length < 2 ? "Saisissez au moins 2 caractères." : "");
       return;
     }
 
@@ -43,7 +43,7 @@ export default function UserSearch({
         setResults(response.data);
         setIsOpen(true);
         setActiveIndex(response.data.length ? 0 : -1);
-        setMessage(response.data.length ? "" : "Aucun utilisateur trouve.");
+        setMessage(response.data.length ? "" : "Aucun utilisateur trouvé.");
       } else {
         setResults([]);
         setMessage(response.message);
@@ -107,13 +107,17 @@ export default function UserSearch({
 
   return (
     <div ref={containerRef} className="relative">
-      <Label>
+      <Label htmlFor="signin-identifier">
         Identifiant <span className="text-error-500">*</span>
       </Label>
       <div className="relative">
         <Input
+          id="signin-identifier"
+          name="identifier"
           type="text"
-          placeholder="Pseudo, telephone ou e-mail"
+          autoComplete="username"
+          required
+          placeholder="Pseudo, téléphone ou e-mail"
           value={query}
           onChange={(event) => {
             const value = event.target.value;
@@ -129,7 +133,8 @@ export default function UserSearch({
           <button
             type="button"
             onClick={clearSelection}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-gray-500 hover:text-gray-700 dark:text-gray-400"
+            className="absolute right-1 top-1/2 inline-flex min-h-11 -translate-y-1/2 items-center px-3 text-body font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400"
+            aria-label="Changer de compte"
           >
             Changer
           </button>
@@ -139,8 +144,8 @@ export default function UserSearch({
       {(isOpen || isLoading || message) && !selectedUserId && (
         <div className="absolute z-40 mt-2 w-full overflow-hidden rounded-lg border border-gray-200 bg-white shadow-theme-lg dark:border-gray-800 dark:bg-gray-900">
           {isLoading && (
-            <div className="px-4 py-3 text-sm text-gray-500 dark:text-gray-400">
-              Recherche en cours...
+            <div className="px-4 py-3 text-body text-gray-600 dark:text-gray-400">
+              Recherche en cours…
             </div>
           )}
           {!isLoading && results.length > 0 && (
@@ -151,7 +156,7 @@ export default function UserSearch({
                     type="button"
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() => selectUser(user)}
-                    className={`w-full px-4 py-3 text-left text-sm ${
+                    className={`min-h-11 w-full px-4 py-3 text-left text-body ${
                       activeIndex === index
                         ? "bg-gray-100 dark:bg-white/[0.05]"
                         : "hover:bg-gray-50 dark:hover:bg-white/[0.03]"
@@ -160,8 +165,8 @@ export default function UserSearch({
                     <span className="block font-medium text-gray-800 dark:text-white/90">
                       {user.pseudo}
                     </span>
-                    <span className="mt-1 block text-xs text-gray-500 dark:text-gray-400">
-                      {user.email} - {user.telephone} - {user.accountType || "Profil non detecte"} - {user.status}
+                    <span className="mt-1 block text-body text-gray-600 dark:text-gray-400">
+                      {user.email} - {user.telephone} - {user.accountType || "Profil non détecté"} - {user.status}
                     </span>
                   </button>
                 </li>
@@ -169,7 +174,7 @@ export default function UserSearch({
             </ul>
           )}
           {!isLoading && message && (
-            <div className="px-4 py-3 text-sm text-gray-500 dark:text-gray-400">
+            <div className="px-4 py-3 text-body text-gray-600 dark:text-gray-400">
               {message}
             </div>
           )}

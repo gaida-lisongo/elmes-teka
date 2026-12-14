@@ -45,11 +45,11 @@ export default function SignInForm() {
     <div className="flex flex-col flex-1 lg:w-1/2 w-full">
       <div className="flex flex-col justify-center flex-1 w-full max-w-md mx-auto">
         <div className="mb-5 sm:mb-8">
-          <h1 className="mb-2 font-semibold text-gray-800 text-title-sm dark:text-white/90 sm:text-title-md">
+          <h1 className="mb-2 text-page font-bold text-brand-800 dark:text-white">
             Connexion
           </h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            Selectionnez votre compte avec un pseudo, telephone ou e-mail.
+          <p className="text-body text-gray-600 dark:text-gray-400">
+            Sélectionnez votre compte avec un pseudo, un téléphone ou un e-mail.
           </p>
         </div>
 
@@ -64,11 +64,15 @@ export default function SignInForm() {
             />
 
             <div>
-              <Label>
+              <Label htmlFor="signin-password">
                 Mot de passe <span className="text-error-500">*</span>
               </Label>
               <div className="relative">
                 <Input
+                  id="signin-password"
+                  name="password"
+                  autoComplete="current-password"
+                  required
                   type={showPassword ? "text" : "password"}
                   placeholder="Votre mot de passe"
                   value={password}
@@ -77,47 +81,48 @@ export default function SignInForm() {
                 <button
                   type="button"
                   onClick={() => setShowPassword((value) => !value)}
-                  className="absolute z-30 -translate-y-1/2 cursor-pointer right-4 top-1/2"
-                  aria-label="Afficher ou masquer le mot de passe"
+                  className="absolute right-0 top-1/2 z-30 inline-flex size-11 -translate-y-1/2 cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-brand-500"
+                  aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+                  aria-pressed={showPassword}
                 >
                   {showPassword ? (
-                    <EyeIcon className="fill-gray-500 dark:fill-gray-400" />
+                    <EyeIcon aria-hidden="true" className="fill-gray-500 dark:fill-gray-400" />
                   ) : (
-                    <EyeCloseIcon className="fill-gray-500 dark:fill-gray-400" />
+                    <EyeCloseIcon aria-hidden="true" className="fill-gray-500 dark:fill-gray-400" />
                   )}
                 </button>
               </div>
             </div>
 
             {selectedUser && (
-              <div className="rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-600 dark:border-gray-800 dark:bg-white/[0.03] dark:text-gray-400">
-                Profil detecte : {selectedUser.accountType || "non detecte"} - {selectedUser.status}
+              <div className="rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-body text-gray-600 dark:border-gray-800 dark:bg-white/[0.03] dark:text-gray-400">
+                Profil détecté : {selectedUser.accountType || "non détecté"} - {selectedUser.status}
               </div>
             )}
 
-            {error && <p className="text-sm text-error-500">{error}</p>}
+            {error && <p role="alert" className="text-body text-error-600 dark:text-error-400">{error}</p>}
 
             <Button className="w-full" size="sm" type="submit" loading={isPending}>
-              {isPending ? "Connexion..." : "Se connecter"}
+              {isPending ? "Connexion…" : "Se connecter"}
             </Button>
           </div>
         </form>
 
         <div className="mt-5 space-y-2">
-          <p className="text-sm font-normal text-center text-gray-700 dark:text-gray-400 sm:text-start">
-            Vous lancez votre activite ?{" "}
+          <p className="text-body font-normal text-center text-gray-700 dark:text-gray-400 sm:text-start">
+            Vous lancez votre activité ?{" "}
             <Link
               href="/signup"
-              className="text-brand-500 hover:text-brand-600 dark:text-brand-400"
+              className="inline-flex min-h-11 items-center text-brand-600 underline hover:text-brand-700 dark:text-brand-400"
             >
-              Creer un compte entrepreneur
+              Créer un compte entrepreneur
             </Link>
           </p>
-          <p className="text-sm text-center text-gray-500 dark:text-gray-500 sm:text-start">
-            Email perdu ?{" "}
+          <p className="text-body text-center text-gray-600 dark:text-gray-400 sm:text-start">
+            E-mail perdu ?{" "}
             <Link
               href="/recover"
-              className="text-brand-500 hover:text-brand-600 dark:text-brand-400"
+              className="inline-flex min-h-11 items-center text-brand-600 underline hover:text-brand-700 dark:text-brand-400"
             >
               Récupérer votre compte
             </Link>

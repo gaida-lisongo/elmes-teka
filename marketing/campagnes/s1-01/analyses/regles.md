@@ -1,0 +1,53 @@
+# Analyse de la campagne S1-01 : règles et procédure
+
+Analyse automatique toutes les 5 heures (tâche planifiée). Objectif : savoir **quelle zone de Kinshasa** et **quel angle** attirent le plus de commerçants, pour affiner la présentation et la démonstration.
+
+## Sessions (interne, jamais montré aux prospects)
+
+Meta (Andromeda) diffuse sur tout Kinshasa. En interne, la ville est découpée en 4 sessions : la même conférence, donnée dans 4 zones. `*` = commune où une séance peut être organisée.
+
+| Session | Communes |
+|---|---|
+| Session 1 | Barumbu*, Ngaliema, Kintambo*, Lingwala, Gombe, Kinshasa |
+| Session 2 | Bandalungwa*, Kasa-Vubu, Kalamu, Selembao, Ngiri-Ngiri*, Bumbu |
+| Session 3 | Mont-Ngafula*, Kisenso, Limete, Lemba*, Matete, Makala |
+| Session 4 | Maluku, Nsele*, Ndjili, Kimbanseke, Masina*, Ngaba |
+
+La commune est celle du commerce, déclarée dans le formulaire. La séance du 19/12 a lieu à Barumbu (Session 1) : les inscrits des autres sessions mesurent la demande pour les prochaines séances.
+
+## Score et classement
+
+- **Score d'une session = nombre d'inscrits** : demandes réelles de ses communes, hors refusées et hors tests (numéros 0899000001 à 0899000006, noms « TEST »).
+- Classement de la plus attractive à la moins attractive, à chaque analyse. À égalité : nombre d'invités ou plus.
+- Les lieux possibles (`*`) sont aussi classés par demandes de leur commune.
+
+## Angles et publicités
+
+| Ensemble | Angle | `utm_content` |
+|---|---|---|
+| A | Paix avec le vendeur | `paix` |
+| B | Liberté du patron | `liberte` |
+| C | Perte chiffrée | `perte` |
+
+- **CPL d'un angle = dépense Meta de l'ensemble ÷ demandes en base portant cet angle.** Les demandes en base font foi : Meta attribue les leads avec des heures de retard.
+- Chaque publicité porte l'angle, pas le format (statique, carrousel, GIF, vidéo). Le format se juge sur le CTR, le coût par page vue et les leads attribués par Meta.
+- Ne rien conclure sur un angle avant environ 5 demandes et 2 $ de dépense pour cet angle : l'écrire comme tendance.
+- Aucune action de dépense (budget, pause, nouvelle publicité) sans accord du fondateur : proposer seulement. Décision prévue le 17/12.
+
+## Procédure (à chaque analyse)
+
+1. Chiffres Meta par publicité : `meta_insights` > `get`, `object=campaign`, `object_id=52552047465790`, `level=ad`, `date_preset=maximum`, `fields=ad_name,adset_name,spend,impressions,inline_link_clicks,actions`, `action_types=lead,offsite_conversion.fb_pixel_lead,landing_page_view,link_click`. En cas d'erreur 1504043, réessayer avec `since`/`until` explicites.
+2. Écrire ces lignes dans un fichier temporaire (scratchpad) au format de `analyse_campagne.py` (`ad_name`, `adset_name`, `spend`, `impressions`, `link_clicks`, `lpv`, `meta_leads`).
+3. Lancer :
+   ```bash
+   .claude/skills/elmes-data/scripts/analyse_campagne.py --event-id 6b1e7c9008e5519bbc7e5d35 \
+     --meta <fichier>.json --journal marketing/campagnes/s1-01/analyses/journal.csv \
+     --rapport marketing/campagnes/s1-01/analyses/rapports/<AAAA-MM-JJ-HHhMM>.md
+   ```
+4. Ajouter en fin de rapport une section **« Lecture et recommandations »** : évolution depuis le rapport précédent (`journal.csv`), session en tête et pourquoi, angle qui convertit le mieux, ce que cela change pour la présentation et la démonstration (voir `docs/conference-s1/`), limites (retard Meta, petits nombres).
+5. Commit et push sur la branche de travail (aucune donnée personnelle dans les rapports : seulement des agrégats). Résumer en 5 lignes au fondateur.
+
+## Fichiers
+
+- `journal.csv` : une ligne par analyse (demandes, dépense, CPL, score des 4 sessions, demandes et dépense par angle).
+- `rapports/` : un rapport Markdown par analyse.

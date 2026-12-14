@@ -51,6 +51,8 @@ export interface AdminRequestRow {
   place: Place | null;
   inviteCode: string | null;
   source: string;
+  /** Angle de la publicité (utm_content : paix, liberte, perte…), null hors publicité. */
+  angle: string | null;
   note: string;
   createdAt: string;
   invitedAt: string | null;
@@ -185,6 +187,7 @@ export async function getAdminEvent(id: string): Promise<{ event: AdminEventRow;
       place: r.place ?? null,
       inviteCode: r.inviteCode ?? null,
       source: requestSource(r),
+      angle: r.tracking?.utmContent ?? null,
       note: r.note ?? "",
       createdAt: r.createdAt.toISOString(),
       invitedAt: r.invitedAt ? r.invitedAt.toISOString() : null,

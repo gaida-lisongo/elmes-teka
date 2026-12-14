@@ -1,0 +1,14 @@
+Vos clients ne reviennent plus ? Lancez une promotion à -20 % en quelques minutes, étape par étape.
+
+1. Menu Clients, puis « Nouvelle promotion ».
+2. Désignation, code, description, réduction de 20 % et nombre minimum de produits déjà achetés.
+3. « Voir les clients » : cochez ceux qui sont éligibles.
+4. Relisez le message et envoyez le SMS (30 crédits = 2 USD, en Mobile Money).
+5. À la caisse, la réduction s'applique toute seule pour les clients qui ont reçu le SMS.
+
+Bon à savoir : la réduction s'applique à toute la vente du client, et le seuil compte ses achats cumulés.
+
+Le guide complet, avec les captures : https://elmes-teka.vercel.app/guide/clients-et-promotions
+Une question ? Écrivez-nous sur WhatsApp.
+
+Les histoires de ces ressources sont fictives.

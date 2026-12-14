@@ -1,0 +1,10 @@
+# Voix off (français, vouvoiement). Une ligne = une scène. Durée visée : 60 à 75 secondes.
+0|Vos clients ne reviennent plus ? Voici comment lancer une promotion à moins vingt pour cent, étape par étape.
+1|Ouvrez Clients dans le menu. Vous voyez ceux qui achètent, ceux qui sont inactifs, et vos promotions.
+2|Cliquez sur Nouvelle promotion.
+3|Donnez-lui une désignation, un code, une description, une réduction de vingt pour cent, et le nombre minimum de produits déjà achetés par le client.
+4|Enregistrez, puis cliquez sur Voir les clients.
+5|La liste montre les clients éligibles. Cochez ceux que vous voulez récompenser.
+6|Relisez le message. Le nom du client, le code et la réduction se remplissent tout seuls. Chaque S.M.S. utilise un crédit : trente crédits coûtent deux dollars, par Mobile Money.
+7|À la caisse, quand le vendeur identifie un client qui a reçu le S.M.S., la réduction s'applique toute seule.
+8|Retrouvez le guide complet sur elmes-teka point vercel point app.

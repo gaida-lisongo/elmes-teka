@@ -6,9 +6,18 @@ T={
  "argent":dict(name="Argent",color="linear-gradient(135deg,#F1F4F8,#AEB8C6)",pos="55% center",z="none",o="center",sub="Rangs du milieu, vue sur toute la scène."),
  "bronze":dict(name="Bronze",color="linear-gradient(135deg,#E8A46A,#A9622A)",pos="0% center",z="none",o="center",sub="Derniers rangs, entrée et sortie faciles."),
 }
-for k,t in T.items():
-  html=(HEAD+f'<div class="p f11"><img class="bg" src="{BG}" style="object-position:{t["pos"]};transform:{t["z"]};transform-origin:{t["o"]}"><div class="shade"></div>'
-    f'<img class="logo" src="logo.svg"><div class="tier" style="background:{t["color"]}">Place {t["name"]}</div>'
-    f'<div class="top"><p class="kick">TEKA-Talk · Atelier pratique</p><h1>Quand le patron sort, la caisse maigrit</h1><p class="sub">{t["sub"]}</p></div>'
-    f'<div class="bottom"><div class="bar"></div><p class="event"><span class="free">GRATUIT</span><br>Sam. 19 déc. · 16:30 · Barumbu · sur invitation</p></div></div></body></html>')
-  open(f"place-{k}.html","w").write(html)
+import sys
+EV={
+ "s1-01":dict(kick="TEKA-Talk · Atelier pratique",title="Quand le patron sort, la caisse maigrit",line="Sam. 19 déc. · 16:30 · Barumbu · sur invitation"),
+ "b1-01":dict(kick="TEKA-Talk · Pack Business",title="Trois boutiques, zéro taxi",line="Sam. 26 déc. · 16:30 · Lingwala · sur invitation"),
+ "p1-01":dict(kick="TEKA-Talk · Pack Premium",title="Le conseiller qui ne dort jamais",line="Jeu. 31 déc. · 16:30 · Bandalungwa · sur invitation"),
+}
+# Usage : python3 build.py b1-01 p1-01  (sans argument : S1-01)
+for ev in (sys.argv[1:] or ["s1-01"]):
+ e=EV[ev]
+ for k,t in T.items():
+   html=(HEAD+f'<div class="p f11"><img class="bg" src="{BG}" style="object-position:{t["pos"]};transform:{t["z"]};transform-origin:{t["o"]}"><div class="shade"></div>'
+     f'<img class="logo" src="logo.svg"><div class="tier" style="background:{t["color"]}">Place {t["name"]}</div>'
+     f'<div class="top"><p class="kick">{e["kick"]}</p><h1>{e["title"]}</h1><p class="sub">{t["sub"]}</p></div>'
+     f'<div class="bottom"><div class="bar"></div><p class="event"><span class="free">GRATUIT</span><br>{e["line"]}</p></div></div></body></html>')
+   open(f"place-{k}.html" if ev=="s1-01" else f"{ev}-place-{k}.html","w").write(html)

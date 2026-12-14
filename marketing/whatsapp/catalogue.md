@@ -2,7 +2,7 @@
 
 Une fiche par place, pour que le prospect choisisse directement dans le catalogue. Prix : 0 (afficher « Gratuit » dans la description, WhatsApp n'accepte pas toujours un prix nul : dans ce cas, laisser le prix vide).
 
-Images (1080 × 1080) : `marketing/whatsapp/catalogue/s1-01-place-gold.jpg`, `…-argent.jpg`, `…-bronze.jpg`. Source : `catalogue/src/build.py` (photo de salle de la campagne S1-01), rendu avec `node catalogue/src/shot.js`.
+Images (1080 × 1080) : `marketing/whatsapp/catalogue/{édition}-place-{gold,argent,bronze}.jpg` (s1-01, b1-01, p1-01). Source : `catalogue/src/build.py [édition…]` (photo de salle de la campagne S1-01), rendu avec `node catalogue/src/shot.js [édition…]`. Pour un nouvel événement : ajouter une entrée dans `EV` de `build.py`, puis lancer les deux commandes avec son code.
 
 ---
 
@@ -60,6 +60,120 @@ Gratuit, sur invitation. Pour les commerçants qui travaillent avec au moins un 
 **Code article** : S1-01-BRONZE
 
 **Image** : `catalogue/s1-01-place-bronze.jpg`
+
+---
+
+## Fiche 4 — TEKA-Talk 26 déc. · Place Gold
+
+**Nom** : TEKA-Talk 26 déc. · Place Gold (devant)
+
+**Description** :
+```
+Atelier « Trois boutiques, zéro taxi ». Samedi 26 décembre, accueil 16:30, début 17:00, Lingwala.
+Place Gold : premiers rangs, au plus près de la démonstration.
+Gratuit, sur invitation. Pour les commerçants qui ont au moins deux points de vente.
+```
+
+**Lien** : https://elmes-teka.vercel.app/evenements/b1-trois-boutiques-zero-taxi/place/gold
+
+**Code article** : B1-01-GOLD
+
+**Image** : `catalogue/b1-01-place-gold.jpg`
+
+---
+
+## Fiche 5 — TEKA-Talk 26 déc. · Place Argent
+
+**Nom** : TEKA-Talk 26 déc. · Place Argent (milieu)
+
+**Description** :
+```
+Atelier « Trois boutiques, zéro taxi ». Samedi 26 décembre, accueil 16:30, début 17:00, Lingwala.
+Place Argent : rangs du milieu.
+Gratuit, sur invitation. Pour les commerçants qui ont au moins deux points de vente.
+```
+
+**Lien** : https://elmes-teka.vercel.app/evenements/b1-trois-boutiques-zero-taxi/place/argent
+
+**Code article** : B1-01-ARGENT
+
+**Image** : `catalogue/b1-01-place-argent.jpg`
+
+---
+
+## Fiche 6 — TEKA-Talk 26 déc. · Place Bronze
+
+**Nom** : TEKA-Talk 26 déc. · Place Bronze (fond)
+
+**Description** :
+```
+Atelier « Trois boutiques, zéro taxi ». Samedi 26 décembre, accueil 16:30, début 17:00, Lingwala.
+Place Bronze : derniers rangs.
+Gratuit, sur invitation. Pour les commerçants qui ont au moins deux points de vente.
+```
+
+**Lien** : https://elmes-teka.vercel.app/evenements/b1-trois-boutiques-zero-taxi/place/bronze
+
+**Code article** : B1-01-BRONZE
+
+**Image** : `catalogue/b1-01-place-bronze.jpg`
+
+---
+
+## Fiche 7 — TEKA-Talk 31 déc. · Place Gold
+
+**Nom** : TEKA-Talk 31 déc. · Place Gold (devant)
+
+**Description** :
+```
+Atelier « Le conseiller qui ne dort jamais ». Jeudi 31 décembre, accueil 16:30, début 17:00, Bandalungwa.
+Place Gold : premiers rangs, au plus près de la démonstration.
+Gratuit, sur invitation. Pour les patrons de PME qui ont déjà plusieurs mois de chiffres.
+```
+
+**Lien** : https://elmes-teka.vercel.app/evenements/le-conseiller-qui-ne-dort-jamais/place/gold
+
+**Code article** : P1-01-GOLD
+
+**Image** : `catalogue/p1-01-place-gold.jpg`
+
+---
+
+## Fiche 8 — TEKA-Talk 31 déc. · Place Argent
+
+**Nom** : TEKA-Talk 31 déc. · Place Argent (milieu)
+
+**Description** :
+```
+Atelier « Le conseiller qui ne dort jamais ». Jeudi 31 décembre, accueil 16:30, début 17:00, Bandalungwa.
+Place Argent : rangs du milieu.
+Gratuit, sur invitation. Pour les patrons de PME qui ont déjà plusieurs mois de chiffres.
+```
+
+**Lien** : https://elmes-teka.vercel.app/evenements/le-conseiller-qui-ne-dort-jamais/place/argent
+
+**Code article** : P1-01-ARGENT
+
+**Image** : `catalogue/p1-01-place-argent.jpg`
+
+---
+
+## Fiche 9 — TEKA-Talk 31 déc. · Place Bronze
+
+**Nom** : TEKA-Talk 31 déc. · Place Bronze (fond)
+
+**Description** :
+```
+Atelier « Le conseiller qui ne dort jamais ». Jeudi 31 décembre, accueil 16:30, début 17:00, Bandalungwa.
+Place Bronze : derniers rangs.
+Gratuit, sur invitation. Pour les patrons de PME qui ont déjà plusieurs mois de chiffres.
+```
+
+**Lien** : https://elmes-teka.vercel.app/evenements/le-conseiller-qui-ne-dort-jamais/place/bronze
+
+**Code article** : P1-01-BRONZE
+
+**Image** : `catalogue/p1-01-place-bronze.jpg`
 
 ---
 

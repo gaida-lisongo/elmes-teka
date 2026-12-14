@@ -27,6 +27,32 @@ Seuls les événements de cette liste acceptent des invitations.
 - **À apporter** : son téléphone chargé
 - **Phrase de félicitation** : un atelier concret, entre commerçants, pour voir clair dans votre caisse
 
+### Événement 2
+
+- **Titre** : Trois boutiques, zéro taxi
+- **Slug** : b1-trois-boutiques-zero-taxi
+- **Date** : samedi 26 décembre 2026
+- **Horaires** : accueil 16:30, début 17:00, fin 18:30
+- **Lieu** : Lingwala, Kinshasa. L'adresse exacte figure sur l'invitation.
+- **Places** : 50
+- **Pour qui** : les commerçants qui ont au moins deux boutiques, dépôts ou points de vente, avec au moins un vendeur par point de vente, et qui se déplacent souvent pour contrôler la recette ou le stock
+- **Contenu** : un atelier pratique. Un volontaire vit « la course du patron aux trois boutiques » (trois questions en 3 minutes : quelle boutique a le plus vendu, quel produit manque où, quelle boutique baisse), chacun calcule ce que le contrôle de ses points de vente lui coûte sur un an, puis on montre comment comparer toutes ses boutiques depuis son téléphone.
+- **À apporter** : son téléphone chargé et son compte Mobile Money
+- **Phrase de félicitation** : un atelier concret, entre commerçants, pour suivre toutes vos boutiques depuis votre téléphone
+
+### Événement 3
+
+- **Titre** : Le conseiller qui ne dort jamais
+- **Slug** : le-conseiller-qui-ne-dort-jamais
+- **Date** : jeudi 31 décembre 2026
+- **Horaires** : accueil 16:30, début 17:00, fin 18:30
+- **Lieu** : Bandalungwa, Kinshasa. L'adresse exacte figure sur l'invitation.
+- **Places** : 50
+- **Pour qui** : les patrons de PME ou de commerces qui ont déjà plusieurs mois de ventes, qui décident seuls (sans comptable) et qui ont une décision en attente : embauche, nouvelle boutique, nouveau produit
+- **Contenu** : un atelier pratique. Chaque participant écrit sur un post-it la question sur son commerce à laquelle il n'a jamais pu répondre (« Le mur des questions »), la salle vote pour les trois plus importantes, puis on les pose en direct au Conseiller IA d'ELMES-TEKA sur une boutique de démonstration.
+- **À apporter** : son téléphone chargé et son compte Mobile Money
+- **Phrase de félicitation** : un atelier concret, entre patrons, pour poser enfin vos vraies questions à vos chiffres
+
 ## Événements terminés
 
 Ne plus inviter. Si quelqu'un écrit pour un événement terminé : le remercier, dire que l'atelier a déjà eu lieu et proposer les événements ouverts, ou de suivre la page ELMES-TEKA pour les prochains.

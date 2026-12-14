@@ -1,6 +1,12 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // pdfmake/pdfkit chargent leurs polices par des imports dynamiques (#standard-fonts/*) que le bundle ne sait pas résoudre :
+  // on les laisse en dépendances externes et on embarque leurs fichiers dans la fonction serveur du Dossier PDF.
+  serverExternalPackages: ["pdfmake", "pdfkit"],
+  outputFileTracingIncludes: {
+    "/comptabilite/journal": ["./node_modules/.pnpm/pdfkit@*/node_modules/pdfkit/js/**/*"],
+  },
   experimental: { useTypeScriptCli: false, workerThreads: true, cpus: 2, agentUpgrade: "security" },
   // Le cluster Pusher n'est pas un secret : on réutilise PUSHER_CLUSTER côté navigateur.
   env: {

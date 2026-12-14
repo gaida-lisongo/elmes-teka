@@ -6,7 +6,6 @@ import { Types } from "mongoose";
 
 import { requireTenantSession } from "@/lib/auth/require-tenant";
 import { getCurrencyScope } from "@/lib/utils/currency-server";
-import { isCurrency } from "@/lib/utils/money";
 import connectToDb from "@/lib/utils/db";
 import Immobilisation from "@/lib/models/Immobilisation";
 import Store from "@/lib/models/Store";

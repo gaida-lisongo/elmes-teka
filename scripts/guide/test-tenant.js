@@ -17,7 +17,7 @@ const STEPS = [
   ['S12-dashboard', '/dashboard', null, ['Dashboard|Chiffre|Parrainez']],
   ['S15-profil', '/profile', null, ['Pseudo', 'Matricule']],
   ['S2-exercices', '/annees', null, ['Exercice']],
-  ['S2-exercice-creer', '/annees', async (p) => { await btn(p, /Nouvel exercice/).click(); await dlg(p).waitFor(); }, ['Date de debut|Code promo']],
+  ['S2-exercice-creer', '/annees', async (p) => { await btn(p, /Nouvel exercice/).click(); await dlg(p).waitFor(); }, ['Date de d[ée]but|Code promo']],
   ['S2b-formule', '/annees', async (p) => { await btn(p, /Gérer la formule|Changer de formule|Upgrade/i).click({ timeout: 4000 }); await dlg(p).waitFor(); }, ['Business|Premium']],
   ['S3-boutiques', '/stores', null, ['Point|boutique|Boutique']],
   ['S3-boutique-creer', '/stores', async (p) => { await btn(p, /Nouveau point de vente/).click(); await dlg(p).waitFor(); }, ['Designation']],

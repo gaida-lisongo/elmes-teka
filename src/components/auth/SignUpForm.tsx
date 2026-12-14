@@ -87,7 +87,7 @@ export default function SignUpForm({ initialCode = "", initialPlan = "STARTER" }
 
     if (step === 1) {
       if (form.pseudo.trim().length < 2) nextErrors.pseudo = "Le pseudo est obligatoire.";
-      if (form.telephone.replace(/[^\d+]/g, "").length < 8) nextErrors.telephone = "Le telephone est invalide.";
+      if (form.telephone.replace(/[^\d+]/g, "").length < 8) nextErrors.telephone = "Le téléphone est invalide.";
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim().toLowerCase())) {
         nextErrors.email = "L'e-mail est invalide.";
       }
@@ -95,12 +95,12 @@ export default function SignUpForm({ initialCode = "", initialPlan = "STARTER" }
 
     if (step === 2) {
       if (form.designation.trim().length < 2) nextErrors.designation = "La marque ou entreprise est obligatoire.";
-      if (form.descriptionTitle.trim().length < 2) nextErrors.descriptionTitle = "Le titre de presentation est obligatoire.";
-      if (form.descriptionContent.trim().length < 10) nextErrors.descriptionContent = "La presentation doit etre plus detaillee.";
+      if (form.descriptionTitle.trim().length < 2) nextErrors.descriptionTitle = "Le titre de présentation est obligatoire.";
+      if (form.descriptionContent.trim().length < 10) nextErrors.descriptionContent = "La présentation doit être plus détaillée.";
     }
 
     if (step === 3) {
-      if (form.password.length < 8) nextErrors.password = "Le mot de passe doit contenir au moins 8 caracteres.";
+      if (form.password.length < 8) nextErrors.password = "Le mot de passe doit contenir au moins 8 caractères.";
       if (form.password !== form.passwordConfirmation) {
         nextErrors.passwordConfirmation = "La confirmation ne correspond pas.";
       }
@@ -232,7 +232,7 @@ export default function SignUpForm({ initialCode = "", initialPlan = "STARTER" }
       <div className="flex flex-col justify-center flex-1 w-full max-w-2xl mx-auto py-10">
         <div className="mb-5 sm:mb-8">
           <h1 className="mb-2 font-semibold text-gray-800 text-title-sm dark:text-white/90 sm:text-title-md">
-            Creation de compte entrepreneur
+            Création de compte entrepreneur
           </h1>
           <p className="text-sm text-gray-500 dark:text-gray-400">
             Un vendeur sera cree plus tard par son gestionnaire. Cette inscription est reservee au tenant.
@@ -241,7 +241,7 @@ export default function SignUpForm({ initialCode = "", initialPlan = "STARTER" }
 
         <div className="mb-6">
           <div className="mb-2 flex items-center justify-between text-xs font-medium text-gray-500 dark:text-gray-400">
-            <span>Etape {step} sur 3</span>
+            <span>Étape {step} sur 3</span>
             <span>{Math.round((step / 3) * 100)}%</span>
           </div>
           <div className="h-2 rounded-full bg-gray-100 dark:bg-gray-800">
@@ -265,9 +265,9 @@ export default function SignUpForm({ initialCode = "", initialPlan = "STARTER" }
           {step === 1 && (
             <div className="space-y-5">
               <div>
-                <h2 className="text-lg font-semibold text-gray-800 dark:text-white/90">Identite</h2>
+                <h2 className="text-lg font-semibold text-gray-800 dark:text-white/90">Identité</h2>
                 <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                  Ces informations servent a creer le compte principal.
+                  Ces informations servent à créer le compte principal.
                 </p>
               </div>
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
@@ -276,7 +276,7 @@ export default function SignUpForm({ initialCode = "", initialPlan = "STARTER" }
                   <Input value={form.pseudo} onChange={(event) => updateField("pseudo", event.target.value)} error={Boolean(errors.pseudo)} hint={errors.pseudo} />
                 </div>
                 <div>
-                  <Label>Telephone <span className="text-error-500">*</span></Label>
+                  <Label>Téléphone <span className="text-error-500">*</span></Label>
                   <Input value={form.telephone} onChange={(event) => updateField("telephone", event.target.value)} error={Boolean(errors.telephone)} hint={errors.telephone} />
                 </div>
               </div>
@@ -292,12 +292,12 @@ export default function SignUpForm({ initialCode = "", initialPlan = "STARTER" }
               <div>
                 <h2 className="text-lg font-semibold text-gray-800 dark:text-white/90">Marque ou entreprise</h2>
                 <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                  Presentez l&apos;activite et ajoutez les justificatifs disponibles.
+                  Présentez l&apos;activité et ajoutez les justificatifs disponibles.
                 </p>
               </div>
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                 <div>
-                  <Label>Designation <span className="text-error-500">*</span></Label>
+                  <Label>Désignation <span className="text-error-500">*</span></Label>
                   <Input value={form.designation} onChange={(event) => updateField("designation", event.target.value)} error={Boolean(errors.designation)} hint={errors.designation} />
                 </div>
                 <div>
@@ -306,7 +306,7 @@ export default function SignUpForm({ initialCode = "", initialPlan = "STARTER" }
                 </div>
               </div>
               <div>
-                <Label>Titre de presentation <span className="text-error-500">*</span></Label>
+                <Label>Titre de présentation <span className="text-error-500">*</span></Label>
                 <Input value={form.descriptionTitle} onChange={(event) => updateField("descriptionTitle", event.target.value)} error={Boolean(errors.descriptionTitle)} hint={errors.descriptionTitle} />
               </div>
               <div>
@@ -316,7 +316,7 @@ export default function SignUpForm({ initialCode = "", initialPlan = "STARTER" }
               <div>
                 <Label>Logo de la marque</Label>
                 <FileInput accept="image/png,image/jpeg,image/webp,image/svg+xml" onChange={handleLogoUpload} disabled={isUploading} />
-                {form.logo && <p className="mt-2 text-sm text-success-500">Logo envoye.</p>}
+                {form.logo && <p className="mt-2 text-sm text-success-500">Logo envoyé.</p>}
               </div>
               <div className="rounded-lg border border-gray-200 p-4 dark:border-gray-800">
                 <Label>Document facultatif</Label>
@@ -338,21 +338,21 @@ export default function SignUpForm({ initialCode = "", initialPlan = "STARTER" }
           {step === 3 && (
             <div className="space-y-5">
               <div>
-                <h2 className="text-lg font-semibold text-gray-800 dark:text-white/90">Securite</h2>
+                <h2 className="text-lg font-semibold text-gray-800 dark:text-white/90">Sécurité</h2>
                 <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                  Finalisez le mot de passe et verifiez les informations.
+                  Finalisez le mot de passe et vérifiez les informations.
                 </p>
               </div>
               <div>
                 <Label>Photo de profil</Label>
                 <FileInput accept="image/png,image/jpeg,image/webp" onChange={handlePhotoUpload} disabled={isUploading} />
-                {form.photo && <p className="mt-2 text-sm text-success-500">Photo envoyee.</p>}
+                {form.photo && <p className="mt-2 text-sm text-success-500">Photo envoyée.</p>}
               </div>
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                 <div>
                   <Label>Mot de passe <span className="text-error-500">*</span></Label>
                   <div className="relative">
-                    <Input type={showPassword ? "text" : "password"} value={form.password} onChange={(event) => updateField("password", event.target.value)} error={Boolean(errors.password)} hint={errors.password || "8 caracteres min, 1 majuscule, 1 minuscule, 1 chiffre."} />
+                    <Input type={showPassword ? "text" : "password"} value={form.password} onChange={(event) => updateField("password", event.target.value)} error={Boolean(errors.password)} hint={errors.password || "8 caractères min, 1 majuscule, 1 minuscule, 1 chiffre."} />
                     <button type="button" onClick={() => setShowPassword((value) => !value)} className="absolute z-30 -translate-y-1/2 cursor-pointer right-4 top-1/2" aria-label="Afficher ou masquer le mot de passe">
                       {showPassword ? <EyeIcon className="fill-gray-500 dark:fill-gray-400" /> : <EyeCloseIcon className="fill-gray-500 dark:fill-gray-400" />}
                     </button>
@@ -365,12 +365,12 @@ export default function SignUpForm({ initialCode = "", initialPlan = "STARTER" }
               </div>
               <div>
                 <Label>Code de parrainage ou code promo</Label>
-                <Input value={form.code} onChange={(event) => updateField("code", event.target.value.toUpperCase())} placeholder="Ex. ELMS3F9A2C" error={Boolean(errors.code)} hint={errors.code || "Optionnel. Donne droit a une reduction sur votre premier abonnement."} />
+                <Input value={form.code} onChange={(event) => updateField("code", event.target.value.toUpperCase())} placeholder="Ex. ELMS3F9A2C" error={Boolean(errors.code)} hint={errors.code || "Optionnel. Donne droit à une réduction sur votre premier abonnement."} />
               </div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm text-gray-600 dark:border-gray-800 dark:bg-white/[0.03] dark:text-gray-400">
-                <p className="font-medium text-gray-800 dark:text-white/90">{form.designation || "Marque non renseignee"}</p>
+                <p className="font-medium text-gray-800 dark:text-white/90">{form.designation || "Marque non renseignée"}</p>
                 <p>{form.pseudo} - {form.email} - {form.telephone}</p>
-                <p>{documents.length} document(s) ajoute(s).</p>
+                <p>{documents.length} document(s) ajouté(s).</p>
               </div>
             </div>
           )}
@@ -386,17 +386,17 @@ export default function SignUpForm({ initialCode = "", initialPlan = "STARTER" }
             <div>
               {step > 1 && (
                 <Button type="button" variant="outline" onClick={() => setStep((current) => current - 1)}>
-                  Precedent
+                  Précédent
                 </Button>
               )}
             </div>
             {step < 3 ? (
               <Button type="button" onClick={nextStep} disabled={isUploading} loading={isCheckingIdentity}>
-                {isCheckingIdentity ? "Verification..." : "Suivant"}
+                {isCheckingIdentity ? "Vérification..." : "Suivant"}
               </Button>
             ) : (
               <Button type="submit" disabled={isUploading} loading={isPending}>
-                {isPending ? "Creation..." : "Creer le compte"}
+                {isPending ? "Création..." : "Créer le compte"}
               </Button>
             )}
           </div>

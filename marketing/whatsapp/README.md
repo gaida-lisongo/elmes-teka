@@ -33,3 +33,14 @@ Pourquoi le QR porte un code d'invitation et non « numéro + titre de l'événe
 - Action `confirmRequestPlace` (`src/actions/events.actions.ts`) et colonne « Place » dans `/platform/evenements/[id]`.
 - Place affichée sur la page d'invitation (vue de l'accueil au scan).
 - Lien des fiches du catalogue `/evenements/[slug]/place/[place]` (action publique `choosePlace`) : valide la place et passe la demande à « Invité », sans afficher le QR.
+
+## Nouvel événement : ce qu'il faut mettre à jour
+
+L'agent et le site fonctionnent pour tous les événements. Pour chaque nouveau TEKA-Talk :
+
+1. **Plateforme** : créer l'événement dans `/platform/evenements` et le passer à « Ouvert ». Le slug (adresse web) est choisi à la création.
+2. **Connaissances de l'agent** (`agent-connaissances.md`) : copier le bloc « Événement 1 » dans « Événements ouverts », le renommer (Événement 2…) et remplir titre exact, slug, date, horaires, lieu, places, pour qui, contenu, à apporter, phrase de félicitation. Le titre doit être identique à celui de la plateforme : l'agent le retrouve dans les messages automatiques.
+3. **Événement passé** : déplacer son bloc dans « Événements terminés » (titre et date suffisent).
+4. **PDF et schéma** : `python3 marketing/whatsapp/docs-src/build.py` (nécessite `pip install markdown`), puis remplacer le fichier dans l'agent (Outils > Agent IA > Connaissances).
+5. **Catalogue** : 3 fiches par événement (Gold, Argent, Bronze), nommées « TEKA-Talk [date courte] · Place Gold (devant) »…, lien `https://elmes-teka.vercel.app/evenements/[slug]/place/gold` (argent, bronze). Retirer les fiches des événements terminés.
+

@@ -198,7 +198,7 @@ function PriceFields({
   return (
     <div className="space-y-3">
       {prices.map((p, i) => (
-        <div key={i} className="flex gap-3">
+        <div key={i} className="flex flex-wrap gap-3">
           <div className="flex-1">
             <Label htmlFor={`${idPrefix}-montant-${i}`}>Prix *</Label>
             <Input
@@ -567,7 +567,7 @@ export default function ProductsClient({
                 hint={formErrors.categorie}
               />
             </div>
-            <div className="flex gap-3 pt-2">
+            <div className="flex flex-wrap gap-3 pt-2">
               <button type="button" onClick={() => validateInfo() && setCreateStep(2)} className={primaryBtn}>
                 Suivant : prix
               </button>
@@ -583,7 +583,7 @@ export default function ProductsClient({
               onChange={(price) => setFormData({ ...formData, price })}
               error={formErrors.price}
             />
-            <div className="flex gap-3 pt-2">
+            <div className="flex flex-wrap gap-3 pt-2">
               <button type="button" onClick={() => setCreateStep(1)} className={secondaryBtn}>
                 Retour
               </button>
@@ -612,7 +612,7 @@ export default function ProductsClient({
               />
             </div>
             {actionMessage && <p role="alert" className="text-body text-error-600 dark:text-error-500">{actionMessage}</p>}
-            <div className="flex gap-3 pt-2">
+            <div className="flex flex-wrap gap-3 pt-2">
               <button type="button" onClick={() => setCreateStep(2)} className={secondaryBtn}>
                 Retour
               </button>

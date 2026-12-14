@@ -452,7 +452,7 @@ const AppSidebar: React.FC<{ menuApp?: MenuAppSection[] }> = ({
                       className={`${
                         section.plainTitle
                           ? "mb-2 text-theme-sm font-medium text-gray-500 dark:text-gray-400"
-                          : "mb-4 text-xs uppercase text-gray-400"
+                          : "mb-4 text-body uppercase text-gray-400"
                       } flex leading-[20px] ${
                         !isExpanded && !isHovered
                           ? "lg:justify-center"

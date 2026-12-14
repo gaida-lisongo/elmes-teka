@@ -137,12 +137,12 @@ export default function ClientsClient({ initialData }: { initialData: InitialDat
         }
         toolbar={
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <form className="flex-1">
+            <form className="w-full sm:w-auto sm:flex-1">
               <Input name="search" ariaLabel="Rechercher une promotion" placeholder="Rechercher une promotion…" />
             </form>
             <button
               onClick={openCreate}
-              className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand-500 px-4 py-2.5 text-body font-medium text-white hover:bg-brand-600"
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand-500 px-4 py-2.5 text-body font-medium text-white hover:bg-brand-600 sm:w-auto"
             >
               <PlusIcon />
               Nouvelle promotion
@@ -158,7 +158,7 @@ export default function ClientsClient({ initialData }: { initialData: InitialDat
               >
                 {/* Header */}
                 <div className="flex items-start justify-between gap-3">
-                  <div>
+                  <div className="min-w-0 break-words">
                     <p className="text-body font-semibold text-brand-500">
                       {item.code}
                     </p>
@@ -167,7 +167,7 @@ export default function ClientsClient({ initialData }: { initialData: InitialDat
                     </h3>
                   </div>
                   <span
-                    className={`rounded-full px-2.5 py-1 text-body font-medium ${
+                    className={`shrink-0 rounded-full px-2.5 py-1 text-body font-medium ${
                       item.status === "ACTIVE"
                         ? "bg-success-50 text-success-700 dark:bg-success-500/10 dark:text-success-400"
                         : "bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400"
@@ -185,7 +185,7 @@ export default function ClientsClient({ initialData }: { initialData: InitialDat
                 )}
 
                 {/* Stats row */}
-                <div className="mt-4 grid grid-cols-3 gap-2">
+                <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
                   <div className="rounded-lg bg-brand-50 p-2.5 text-center dark:bg-brand-500/10">
                     <strong className="block text-value font-bold tabular-nums text-brand-600 dark:text-brand-400">
                       {item.reduction}%
@@ -209,7 +209,7 @@ export default function ClientsClient({ initialData }: { initialData: InitialDat
                 {/* Eligible / Used counts if provided */}
                 {(item.eligibleCount !== undefined ||
                   item.usedCount !== undefined) && (
-                  <div className="mt-3 flex gap-3 border-t border-gray-100 pt-3 dark:border-gray-800">
+                  <div className="mt-3 flex flex-wrap gap-3 border-t border-gray-100 pt-3 dark:border-gray-800">
                     {item.eligibleCount !== undefined && (
                       <span className="text-body text-gray-500">
                         <strong className="text-gray-800 dark:text-white">
@@ -309,7 +309,7 @@ export default function ClientsClient({ initialData }: { initialData: InitialDat
               className="w-full rounded-lg border border-gray-300 px-4 py-3 text-body dark:border-gray-700 dark:bg-gray-900"
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <Label htmlFor="promo-reduction">Réduction (%)</Label>
               <Input

@@ -102,7 +102,7 @@ export default function PromotionAudienceClient({ initialData }: { initialData: 
     <ResourcePageShell title="Diffusion de la promotion" description="Cochez les clients éligibles puis envoyez-leur un message personnalisé."
       toolbar={<div className="space-y-4">
         <div className="flex flex-wrap items-center gap-3">
-          <form className="min-w-60 flex-1"><Input name="search" ariaLabel="Rechercher un client" placeholder="Nom, téléphone ou matricule…" /></form>
+          <form className="w-full sm:min-w-60 sm:flex-1 sm:w-auto"><Input name="search" ariaLabel="Rechercher un client" placeholder="Nom, téléphone ou matricule…" /></form>
           <button type="button" onClick={toggleAll} className="min-h-11 rounded-lg border border-gray-300 px-4 py-2 text-body dark:border-gray-700">{selected.length === initialData.selectionIds.length && selected.length ? "Tout désélectionner" : `Sélectionner les résultats (${initialData.selectionIds.length}/50 max.)`}</button>
           <button type="button" onClick={() => { setStep(1); setMessage(""); setRechargeOpen(true); }} className="min-h-11 rounded-lg border border-brand-500 px-4 py-2 text-body font-medium text-brand-500">Recharger</button>
         </div>
@@ -188,7 +188,7 @@ export default function PromotionAudienceClient({ initialData }: { initialData: 
         </div>
         <div className="max-h-40 space-y-1 overflow-y-auto">
           {progress.logs.map((log, i) => (
-            <div key={i} className="flex items-center gap-2 text-body">
+            <div key={i} className="flex flex-wrap items-center gap-x-2 text-body">
               <span className={log.success ? "text-success-500" : "text-error-500"}>
                 {log.success ? "Envoyé" : "Échec"}
               </span>

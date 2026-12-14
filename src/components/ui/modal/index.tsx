@@ -58,7 +58,7 @@ export const Modal: React.FC<ModalProps> = ({
 
   const contentClasses = isFullscreen
     ? "w-full h-full"
-    : `relative w-full max-h-[90vh] overflow-y-auto rounded-2xl bg-white shadow-theme-xl dark:bg-gray-900 ${
+    : `relative w-full max-h-[90vh] max-h-[90dvh] overflow-y-auto rounded-2xl bg-white shadow-theme-xl dark:bg-gray-900 ${
         className?.includes("max-w-") ? "" : "max-w-lg"
       }`;
 
@@ -78,11 +78,12 @@ export const Modal: React.FC<ModalProps> = ({
       >
         {loading && !isFullscreen && <ProgressBar className="sticky left-0 top-0 z-1000" />}
         {showCloseButton && (
+          <div className="sticky top-0 z-999 h-0">
           <button
             onClick={close}
             disabled={loading}
             aria-label="Fermer"
-            className="absolute right-3 top-3 z-999 flex h-9.5 w-9.5 items-center justify-center rounded-full bg-gray-100 text-gray-600 transition-colors hover:bg-gray-200 hover:text-gray-900 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white sm:right-6 sm:top-6 sm:h-11 sm:w-11"
+            className="absolute right-3 top-3 z-999 flex h-11 w-11 items-center justify-center rounded-full bg-gray-100 text-gray-600 transition-colors hover:bg-gray-200 hover:text-gray-900 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white sm:right-6 sm:top-6"
           >
             <svg
               width="24"
@@ -99,6 +100,7 @@ export const Modal: React.FC<ModalProps> = ({
               />
             </svg>
           </button>
+          </div>
         )}
         <div>{children}</div>
       </div>

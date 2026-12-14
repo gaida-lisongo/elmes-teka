@@ -528,7 +528,7 @@ export default function AgentsClient({
             {actionMessage && (
               <p role="alert" className="text-body text-error-600 dark:text-error-500">{actionMessage}</p>
             )}
-            <div className="flex gap-3 pt-2">
+            <div className="flex flex-wrap gap-3 pt-2">
               <button
                 onClick={() => setCreateStep("search")}
                 className={secondaryBtn}
@@ -649,7 +649,7 @@ export default function AgentsClient({
                 <p className="text-body text-gray-500">{selectedAgent.matricule}</p>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <p className="text-body text-gray-500 dark:text-gray-400">Téléphone</p>
                 <p className="break-all text-body">{selectedAgent.telephone}</p>

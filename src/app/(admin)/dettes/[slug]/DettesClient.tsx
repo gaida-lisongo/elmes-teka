@@ -415,7 +415,7 @@ export default function DettesClient({
 
         {step === 1 && (
           <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <Label htmlFor="det-montant">Montant dû *</Label>
                 <Input
@@ -468,7 +468,7 @@ export default function DettesClient({
                 {message}
               </p>
             )}
-            <div className="flex gap-3">
+            <div className="flex flex-wrap gap-3">
               <button
                 type="button"
                 onClick={() => {

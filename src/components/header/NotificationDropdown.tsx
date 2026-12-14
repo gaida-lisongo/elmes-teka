@@ -142,21 +142,21 @@ export default function NotificationDropdown() {
       <Dropdown
         isOpen={open}
         onClose={() => setOpen(false)}
-        className="absolute right-0 mt-3 flex max-h-[520px] w-[400px] flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-theme-lg dark:border-gray-800 dark:bg-gray-900"
+        className="absolute right-0 mt-3 flex max-h-[min(520px,calc(100dvh-8rem))] w-[400px] flex-col max-sm:fixed max-sm:inset-x-3 max-sm:top-28 max-sm:mt-0 max-sm:w-auto overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-theme-lg dark:border-gray-800 dark:bg-gray-900"
       >
         <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4 dark:border-gray-800">
           <div>
             <h5 className="text-sm font-semibold text-gray-800 dark:text-white/90">
               Notifications
             </h5>
-            <p className="mt-0.5 text-xs text-gray-500">
+            <p className="mt-0.5 text-body text-gray-500">
               Demandes en attente de validation
             </p>
           </div>
           <button
             onClick={() => setOpen(false)}
             aria-label="Fermer les notifications"
-            className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-800"
+            className="flex h-11 w-11 items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-800"
           >
             <CloseIcon />
           </button>
@@ -177,7 +177,7 @@ export default function NotificationDropdown() {
               <p className="text-sm text-gray-500 dark:text-gray-400">
                 Aucune demande en attente.
               </p>
-              <p className="mt-1 text-xs text-gray-400">
+              <p className="mt-1 text-body text-gray-400">
                 Les nouvelles demandes apparaitront ici.
               </p>
             </div>
@@ -192,7 +192,7 @@ export default function NotificationDropdown() {
                 <div className="mb-2 flex items-center gap-2">
                   <span
                     className={
-                      "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium " +
+                      "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-body font-medium " +
                       (item.type === "supply"
                         ? "bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-400"
                         : item.type === "expense"
@@ -206,7 +206,7 @@ export default function NotificationDropdown() {
                         ? "Depense"
                         : "Annulation de vente"}
                   </span>
-                  <span className="text-[11px] text-gray-400">
+                  <span className="text-body text-gray-400">
                     {new Date(item.createdAt).toLocaleDateString("fr-FR", {
                       day: "2-digit",
                       month: "short",
@@ -220,21 +220,21 @@ export default function NotificationDropdown() {
                   {item.reference}
                 </p>
 
-                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                <p className="mt-1 text-body text-gray-500 dark:text-gray-400">
                   {item.store} - {item.detail}
                 </p>
 
                 <div className="mt-3 flex gap-2">
                   <button
                     onClick={() => decide(item, "APPROVED")}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-success-500 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-success-600"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-success-500 min-h-11 px-3 py-2 text-body font-medium text-white transition-colors hover:bg-success-600"
                   >
                     <CheckCircleIcon className="h-3 w-3" />
                     Valider
                   </button>
                   <button
                     onClick={() => decide(item, "REJECTED")}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-error-500 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-error-600"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-error-500 min-h-11 px-3 py-2 text-body font-medium text-white transition-colors hover:bg-error-600"
                   >
                     <CloseLineIcon className="h-3 w-3" />
                     Rejeter

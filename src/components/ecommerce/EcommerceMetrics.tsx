@@ -62,7 +62,7 @@ export function EcommerceMetrics({
           <Unconverted items={revenue.unconverted} />
         </div>
 
-        <dl className="grid grid-cols-2 gap-6 border-t border-gray-100 pt-5 dark:border-gray-800 lg:gap-10 lg:border-l lg:border-t-0 lg:pl-10 lg:pt-0">
+        <dl className="grid grid-cols-1 gap-6 border-t border-gray-100 pt-5 dark:border-gray-800 sm:grid-cols-2 lg:gap-10 lg:border-l lg:border-t-0 lg:pl-10 lg:pt-0">
           <div>
             <dt className="text-body text-gray-600 dark:text-gray-400">
               Dépenses du jour

@@ -185,7 +185,7 @@ export default function MonthlyTarget({
         </select>
       </div>
 
-      <dl className="grid grid-cols-3 divide-x divide-gray-100 border-b border-gray-100 dark:divide-gray-800 dark:border-gray-800">
+      <dl className="grid grid-cols-1 divide-y divide-gray-100 border-b border-gray-100 dark:divide-gray-800 dark:border-gray-800 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
         <BudgetCell label="Recettes">
           <Money amount={revenue.total} currency={preferred} />
         </BudgetCell>

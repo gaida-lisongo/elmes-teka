@@ -706,7 +706,7 @@ export default function StoresClient({
               Référence : {storeRef}
             </p>
             {actionMessage && <p role="alert" className="text-body text-error-600 dark:text-error-500">{actionMessage}</p>}
-            <div className="flex gap-3 pt-2">
+            <div className="flex flex-wrap gap-3 pt-2">
               <button
                 onClick={() => setCreateStep(1)}
                 className={secondaryBtn}
@@ -744,7 +744,7 @@ export default function StoresClient({
               </div>
             )}
             {actionMessage && <p role="alert" className="text-body text-error-600 dark:text-error-500">{actionMessage}</p>}
-            <div className="flex gap-3 pt-2">
+            <div className="flex flex-wrap gap-3 pt-2">
               <button
                 onClick={() => setCreateStep(2)}
                 className={secondaryBtn}
@@ -814,16 +814,16 @@ export default function StoresClient({
               <summary className="cursor-pointer list-none px-4 py-3 text-sm font-medium text-gray-800 dark:text-white/90">
                 Informations générales
               </summary>
-              <div className="grid grid-cols-2 gap-4 border-t border-gray-100 p-4 dark:border-gray-800">
+              <div className="grid grid-cols-1 gap-4 border-t sm:grid-cols-2 border-gray-100 p-4 dark:border-gray-800">
                 <div><p className="text-body text-gray-500 dark:text-gray-400">Référence</p><p className="text-sm">{viewStore.reference}</p></div>
                 <div><p className="text-body text-gray-500 dark:text-gray-400">Statut</p><p className="text-body">{(STATUS_LABELS[viewStore.status]?.label) ?? viewStore.status}</p></div>
-                <div className="col-span-2">
+                <div className="sm:col-span-2">
                   <p className="text-body text-gray-500 dark:text-gray-400">Description</p>
                   <p className="whitespace-pre-wrap break-words text-sm">{viewStore.description}</p>
                 </div>
                 <div><p className="text-body text-gray-500 dark:text-gray-400">Agents</p><p className="text-sm">{viewStore.nbAgents}</p></div>
                 <div><p className="text-body text-gray-500 dark:text-gray-400">Articles</p><p className="text-body">{viewStore.nbProducts}</p></div>
-                <div className="col-span-2">
+                <div className="sm:col-span-2">
                   <p className="mb-2 text-body text-gray-500 dark:text-gray-400">Ventes, dépenses et résultat</p>
                   <StoreFigures store={viewStore} />
                 </div>
@@ -975,7 +975,7 @@ export default function StoresClient({
                   ))}
                 </select>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <Label htmlFor="pdv-capital-montant">Montant *</Label>
                   <Input
@@ -1014,7 +1014,7 @@ export default function StoresClient({
                 </select>
               </div>
               {actionMessage && <p role="alert" className="text-body text-error-600 dark:text-error-500">{actionMessage}</p>}
-              <div className="flex gap-3">
+              <div className="flex flex-wrap gap-3">
                 {capitalId && (
                   <button
                     onClick={resetCapitalForm}

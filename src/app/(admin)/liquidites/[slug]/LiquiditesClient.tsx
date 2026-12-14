@@ -323,7 +323,7 @@ export default function LiquiditesClient({
               placeholder="Par exemple : vente du jour"
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <Label htmlFor="liq-type">Type *</Label>
               <select
@@ -353,7 +353,7 @@ export default function LiquiditesClient({
               </select>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <Label htmlFor="liq-montant">Montant *</Label>
               <Input

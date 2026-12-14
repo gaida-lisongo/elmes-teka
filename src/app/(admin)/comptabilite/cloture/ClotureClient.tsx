@@ -308,7 +308,7 @@ export default function ClotureClient({
                   {clotureMessage}
                 </p>
               )}
-              <div className="flex gap-3">
+              <div className="flex flex-wrap gap-3">
                 <button
                   type="button"
                   onClick={() => setStep(0)}
@@ -335,7 +335,7 @@ export default function ClotureClient({
                 L&apos;exercice {anneeLabel} est clôturé. Définissez le suivant.
               </p>
               <div className="space-y-4">
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <Label htmlFor="cloture-debut">Date de début *</Label>
                     <Input
@@ -361,7 +361,7 @@ export default function ClotureClient({
                     />
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <Label htmlFor="cloture-phone">Téléphone de paiement *</Label>
                     <Input
@@ -429,7 +429,7 @@ function StatLine({
 }) {
   const pending = value > 0;
   return (
-    <div className="flex items-center justify-between gap-3 rounded-lg border border-gray-100 px-4 py-3 dark:border-gray-800">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-100 px-4 py-3 dark:border-gray-800">
       <div className="min-w-0">
         <p className="text-body font-medium text-gray-800 dark:text-white/90">{label}</p>
         <p className="text-body text-gray-600 dark:text-gray-400">{help}</p>

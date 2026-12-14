@@ -79,8 +79,8 @@ export default function ProfileClient({ session }: { session: any }) {
                 <UserCircleIcon className="h-full w-full text-gray-400" />
               )}
             </div>
-            <label className="absolute bottom-0 right-0 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-brand-500 text-white shadow transition-colors hover:bg-brand-600">
-              <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <label aria-label="Changer la photo de profil" className="absolute -bottom-2 -right-2 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-brand-500 text-white shadow transition-colors hover:bg-brand-600">
+              <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
               </svg>
               <input
@@ -97,11 +97,11 @@ export default function ProfileClient({ session }: { session: any }) {
               {user.pseudo}
             </h4>
             <p className="text-sm text-gray-500">{user.matricule}</p>
-            <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-medium text-brand-600 dark:bg-brand-500/10 dark:text-brand-400">
+            <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-brand-50 px-2.5 py-0.5 text-body font-medium text-brand-600 dark:bg-brand-500/10 dark:text-brand-400">
               {account.type === "TENANT" ? "Gerant" : "Vendeur"}
             </p>
             {uploading && (
-              <p className="mt-1 text-xs text-brand-500">Upload en cours...</p>
+              <p className="mt-1 text-body text-brand-500">Upload en cours...</p>
             )}
           </div>
         </div>
@@ -144,11 +144,11 @@ export default function ProfileClient({ session }: { session: any }) {
           </div>
         </div>
 
-        <div className="mt-6 flex items-center gap-4">
+        <div className="mt-6 flex flex-wrap items-center gap-4">
           <button
             onClick={handleSave}
             disabled={saving}
-            className="inline-flex items-center gap-2 rounded-lg bg-brand-500 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-brand-600 disabled:opacity-50"
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand-500 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-brand-600 disabled:opacity-50"
           >
             <CheckCircleIcon className="h-4 w-4" />
             {saving ? "Enregistrement..." : "Enregistrer"}

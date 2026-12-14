@@ -324,7 +324,7 @@ export default function FondsClient({
               placeholder="Par exemple : apport de départ"
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <Label htmlFor="fon-type">Type *</Label>
               <select
@@ -354,7 +354,7 @@ export default function FondsClient({
               </select>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <Label htmlFor="fon-montant">Montant *</Label>
               <Input

@@ -16,13 +16,15 @@ L'agent Meta Business Agent de l'application répond à partir de ses connaissan
 
 Parcours retenu (validé par le fondateur le 14/12/2026) :
 
-1. Le prospect remplit le formulaire du site, puis appuie sur « Confirmer sur WhatsApp » : WhatsApp reçoit « Bonjour ELMES-TEKA, je suis … (commune), numero 0XXXXXXXXX. Je viens de demander mon invitation au TEKA-Talk … ».
-2. Message d'accueil de l'agent IA : remerciement, explication de la génération de l'invitation et des 3 types (Gold devant, Argent milieu, Bronze fond, tous gratuits), question « laquelle choisissez-vous ? ».
-3. Le prospect choisit sa fiche dans le catalogue (ou répond son choix). L'agent crée son lien personnel `/evenements/{slug}/place/{gold|argent|bronze}?tel={numero}` avec le numéro du premier message et le lui envoie.
-4. Le prospect ouvre le lien : sans rien saisir, le système retrouve sa demande, génère sa place (statut « Invité ») et affiche le bouton « Retourner sur WhatsApp » avec le message « J'ai valide ma place Gold au TEKA-Talk … [prénom] ».
-5. L'agent reconnaît ce message, félicite et promet un très bon moment ; il annonce l'envoi du QR par l'équipe.
-5 bis. Le fondateur ouvre `/platform/evenements` > l'événement : colonne **Place**, bouton **Confirmer**. Demande « Confirmée », WhatsApp s'ouvre avec le message et le lien du QR : appuyer sur Envoyer.
-6. À l'entrée, l'équipe scanne le QR : la page d'invitation affiche le nom et la place, « Accueil : marquer présent » valide la présence en base.
+**Formulaire du site en 3 étapes** : 1. Vous, 2. Votre commerce (envoi de la demande, événement Meta `Lead`), 3. Votre place, facultative (Gold, Argent, Bronze). Valider l'étape 3 génère la place, passe la demande à « Invité » et envoie l'événement Meta `PlaceChosen` (pixel + Conversions API, dédoublonnés).
+
+- **Place choisie dans le formulaire** : « Confirmer sur WhatsApp » envoie « … Je viens de demander mon invitation au TEKA-Talk « [titre] » et j'ai choisi la place Gold (devant). » L'agent félicite directement. Le fondateur clique sur **Confirmer** dans la colonne Place.
+- **« Plus tard »** : le message ne parle pas de place. L'agent explique les 3 types, la personne choisit, l'agent envoie le lien `/evenements/{slug}/place/{place}?tel={numero}` ; à l'ouverture du lien, la place est générée (« Invité », `PlaceChosen`) et le bouton « Retourner sur WhatsApp » envoie « J'ai valide ma place … ». L'agent félicite, le fondateur confirme.
+- **À l'entrée** : scan du QR, la page affiche le nom et la place, « Accueil : marquer présent ».
+
+Seule une nouvelle demande reçoit l'étape 3 : le serveur remet un jeton signé lié à la demande. Une personne qui renvoie le formulaire avec un numéro déjà inscrit passe par WhatsApp (le numéro seul ne doit pas suffire à modifier une demande depuis le formulaire).
+
+Pour optimiser les publicités sur les prospects engagés (place choisie) : Gestionnaire d'événements > Conversions personnalisées > créer une conversion sur l'événement `PlaceChosen`.
 
 Une personne qui écrit sans avoir rempli le formulaire n'existe pas en base : l'agent lui envoie d'abord le lien du formulaire.
 

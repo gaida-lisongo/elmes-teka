@@ -5,6 +5,7 @@ import { choosePlace } from "@/actions/events.actions";
 import Input from "@/components/form/input/InputField";
 import Label from "@/components/form/Label";
 import Button from "@/components/ui/button/Button";
+import { trackPixelCustom } from "@/components/events/MetaPixel";
 import { PLACE_LABELS, whatsappLink } from "@/lib/events/constants";
 import type { Place } from "@/lib/events/enums";
 import { ChatIcon, CheckCircleIcon } from "@/icons";
@@ -34,7 +35,11 @@ export default function PlaceChoiceForm({
     setError("");
     const res = await choosePlace({ eventSlug: slug, place, phone: value });
     setSaving(false);
-    if (res.success) setDone({ firstName: res.data.firstName, message: res.message });
+    if (res.success) {
+      // Prospect engagé (pas encore qualifié : la qualification reste décidée par l'équipe), dédoublonné avec la Conversions API par l'event_id du serveur.
+      if (res.data.placeEventId) trackPixelCustom("PlaceChosen", { content_name: title, content_category: "TEKA-Talk", place }, res.data.placeEventId);
+      setDone({ firstName: res.data.firstName, message: res.message });
+    }
     else setError(res.message);
   };
 

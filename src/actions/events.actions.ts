@@ -1,19 +1,20 @@
 "use server";
 
-import { randomUUID } from "node:crypto";
+import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { after } from "next/server";
 import { Types } from "mongoose";
 
 import { getPlatformAdmin } from "@/lib/auth/platform-admin";
+import { getSessionSecret } from "@/lib/auth/session";
 import { invalidateCachePrefix } from "@/lib/cache/redis";
 import { KINSHASA_COMMUNES, PLACE_LABELS, SELLER_RANGES, STORE_RANGES, formatEventDate, formatEventTime, whatsappLink } from "@/lib/events/constants";
 import { PLACES, type Place } from "@/lib/events/enums";
 import { PUBLIC_EVENTS_CACHE_PREFIX } from "@/lib/events/data";
 import { generateInviteCode, invitationPath, normalizeInviteCode } from "@/lib/events/invitation";
 import { sendMetaEvent } from "@/lib/meta/capi";
-import { isTrackedInviteStage, scheduleInviteStage } from "@/lib/events/conversion";
+import { inviteStageEventId, isTrackedInviteStage, scheduleInviteStage } from "@/lib/events/conversion";
 import Event, { EVENT_PACKS, EVENT_STATUSES, type EventPack, type EventStatus } from "@/lib/models/Event";
 import EventRequest, { REQUEST_STATUSES, type RequestStatus } from "@/lib/models/EventRequest";
 import PlatformPromo from "@/lib/models/PlatformPromo";
@@ -399,31 +400,74 @@ function toRequestPhone(raw: string | undefined): string | null {
   return /^[89]\d{8}$/.test(local) ? `243${local}` : null;
 }
 
+type PlaceResult = { firstName: string; place: Place; placeEventId: string | null };
+
+/**
+ * Place choisie par l'invité lui-même : place enregistrée, code d'invitation créé, demande « Invitée »,
+ * puis conversion Meta « PlaceChosen » (après l'écriture en base). Place figée une fois la demande confirmée.
+ */
+async function applyPlace(requestId: string, place: Place): Promise<ActionResult<PlaceResult>> {
+  const request = await EventRequest.findById(requestId).select("fullName status place").lean();
+  if (!request) return { success: false, message: "Demande introuvable." };
+  const firstName = request.fullName.split(/\s+/)[0];
+  if (request.status === "DECLINED") return { success: false, message: "Cette demande n'a pas ete retenue. Ecrivez-nous sur WhatsApp." };
+  if (["CONFIRMED", "ATTENDED", "CUSTOMER"].includes(request.status)) {
+    return { success: true, message: "Votre place est deja confirmee.", data: { firstName, place: request.place ?? place, placeEventId: null } };
+  }
+  await EventRequest.updateOne({ _id: requestId }, { $set: { place } });
+  const prepared = await prepareInvitation(requestId);
+  if (!prepared.success) return prepared;
+  scheduleInviteStage({ requestId, stage: "PLACE", byInvitee: true });
+  return {
+    success: true,
+    message: `Place ${PLACE_LABELS[place]} enregistree.`,
+    data: { firstName, place, placeEventId: inviteStageEventId(requestId, "PLACE") },
+  };
+}
+
+const parsePlace = (value: string | undefined): Place | null => {
+  const place = (value ?? "").trim().toUpperCase() as Place;
+  return PLACES.includes(place) ? place : null;
+};
+
+/** Jeton remis à l'auteur d'une nouvelle demande pour choisir sa place (étape 3 du formulaire), sans exposer l'identifiant seul. */
+const placeSignature = (requestId: string) => createHmac("sha256", getSessionSecret()).update(`event-place:${requestId}`).digest("base64url");
+const placeTokenFor = (requestId: string) => `${requestId}.${placeSignature(requestId)}`;
+
+function requestIdFromPlaceToken(token: string | undefined): string | null {
+  const [id, signature] = (token ?? "").split(".");
+  if (!id || !signature || !Types.ObjectId.isValid(id)) return null;
+  const expected = Buffer.from(placeSignature(id));
+  const given = Buffer.from(signature);
+  return given.length === expected.length && timingSafeEqual(given, expected) ? id : null;
+}
+
+/** Étape 3 du formulaire (facultative) : choix de la place juste après la demande. */
+export async function choosePlaceAfterRequest(input: { token: string; place: string }): Promise<ActionResult<PlaceResult>> {
+  const place = parsePlace(input.place);
+  if (!place) return { success: false, message: "Choisissez une place Gold, Argent ou Bronze." };
+  const requestId = requestIdFromPlaceToken(input.token);
+  if (!requestId) return { success: false, message: "Lien expire. Choisissez votre place depuis WhatsApp." };
+  await connectToDb();
+  return applyPlace(requestId, place);
+}
+
 /**
  * Lien des fiches du catalogue WhatsApp (slug + place, numéro saisi ou passé dans le lien).
- * Retrouve la demande par événement + numéro, enregistre la place et passe la demande à « Invité ».
- * Le QR n'est pas affiché ici (n'importe qui peut taper un numéro) : l'équipe l'envoie sur WhatsApp en confirmant.
+ * Retrouve la demande par événement + numéro. Le QR n'est pas affiché (n'importe qui peut taper un numéro) :
+ * l'équipe l'envoie sur WhatsApp en confirmant.
  */
-export async function choosePlace(input: { eventSlug: string; place: string; phone: string }): Promise<ActionResult<{ firstName: string; place: Place }>> {
-  const place = (input.place ?? "").trim().toUpperCase() as Place;
-  if (!PLACES.includes(place)) return { success: false, message: "Choisissez une place Gold, Argent ou Bronze." };
+export async function choosePlace(input: { eventSlug: string; place: string; phone: string }): Promise<ActionResult<PlaceResult>> {
+  const place = parsePlace(input.place);
+  if (!place) return { success: false, message: "Choisissez une place Gold, Argent ou Bronze." };
   const phone = toRequestPhone(input.phone);
   if (!phone) return { success: false, message: "Numero WhatsApp congolais attendu, ex. 0812345678.", errors: { phone: "Numero WhatsApp congolais attendu, ex. 0812345678." } };
   await connectToDb();
-  const event = await Event.findOne({ slug: (input.eventSlug ?? "").trim().toLowerCase(), status: { $in: ["OPEN", "SCHEDULED"] } }).select("_id slug").lean();
+  const event = await Event.findOne({ slug: (input.eventSlug ?? "").trim().toLowerCase(), status: { $in: ["OPEN", "SCHEDULED"] } }).select("_id").lean();
   if (!event) return { success: false, message: "Les invitations sont fermees pour cet evenement." };
-  const request = await EventRequest.findOne({ eventId: event._id, phone }).select("_id fullName status place").lean();
+  const request = await EventRequest.findOne({ eventId: event._id, phone }).select("_id").lean();
   if (!request) return { success: false, message: "Aucune demande avec ce numero. Remplissez d'abord le formulaire de l'atelier." };
-  const firstName = request.fullName.split(/\s+/)[0];
-  if (request.status === "DECLINED") return { success: false, message: "Cette demande n'a pas ete retenue. Ecrivez-nous sur WhatsApp." };
-  // Place figée une fois la demande confirmée par l'équipe.
-  if (["CONFIRMED", "ATTENDED", "CUSTOMER"].includes(request.status)) {
-    return { success: true, message: "Votre place est deja confirmee.", data: { firstName, place: request.place ?? place } };
-  }
-  await EventRequest.updateOne({ _id: request._id }, { $set: { place } });
-  const prepared = await prepareInvitation(String(request._id));
-  if (!prepared.success) return prepared;
-  return { success: true, message: `Place ${PLACE_LABELS[place]} enregistree.`, data: { firstName, place } };
+  return applyPlace(String(request._id), place);
 }
 
 export interface InvitationRequestInput {
@@ -442,7 +486,9 @@ export interface InvitationRequestInput {
 
 const short = (value: unknown, max = 200) => (typeof value === "string" ? value.trim().slice(0, max) : undefined);
 
-export async function requestInvitation(input: InvitationRequestInput): Promise<ActionResult<{ metaEventId: string; firstName: string }>> {
+export async function requestInvitation(
+  input: InvitationRequestInput,
+): Promise<ActionResult<{ metaEventId: string; firstName: string; placeToken: string | null }>> {
   const errors: Record<string, string> = {};
   const fullName = (input.fullName ?? "").trim().replace(/\s+/g, " ");
   const phone = toRequestPhone(input.phone);
@@ -460,7 +506,7 @@ export async function requestInvitation(input: InvitationRequestInput): Promise<
 
   const firstName = fullName.split(" ")[0];
   // Robot : on répond comme si tout allait bien, sans rien enregistrer.
-  if (input.website) return { success: true, message: "Demande recue.", data: { metaEventId: randomUUID(), firstName } };
+  if (input.website) return { success: true, message: "Demande recue.", data: { metaEventId: randomUUID(), firstName, placeToken: null } };
 
   // En-têtes et cookies lus en parallèle de la base.
   const [, h, jar] = await Promise.all([connectToDb(), headers(), cookies()]);
@@ -468,7 +514,7 @@ export async function requestInvitation(input: InvitationRequestInput): Promise<
   if (!event) return { success: false, message: "Les demandes sont fermees pour cet evenement." };
 
   const existing = await EventRequest.findOne({ eventId: event._id, phone }).select("metaEventId").lean();
-  if (existing) return { success: true, message: "Votre demande est deja enregistree.", data: { metaEventId: existing.metaEventId, firstName } };
+  if (existing) return { success: true, message: "Votre demande est deja enregistree.", data: { metaEventId: existing.metaEventId, firstName, placeToken: null } };
 
   const fbclid = short(input.tracking?.fbclid, 500);
   const fbc = jar.get("_fbc")?.value ?? (fbclid ? `fb.1.${Date.now()}.${fbclid}` : undefined);
@@ -486,8 +532,9 @@ export async function requestInvitation(input: InvitationRequestInput): Promise<
   };
   const metaEventId = randomUUID();
 
+  let created;
   try {
-    await EventRequest.create({
+    created = await EventRequest.create({
       eventId: event._id,
       fullName,
       phone,
@@ -500,7 +547,7 @@ export async function requestInvitation(input: InvitationRequestInput): Promise<
     });
   } catch (error) {
     if ((error as { code?: number }).code === 11000) {
-      return { success: true, message: "Votre demande est deja enregistree.", data: { metaEventId, firstName } };
+      return { success: true, message: "Votre demande est deja enregistree.", data: { metaEventId, firstName, placeToken: null } };
     }
     throw error;
   }
@@ -518,5 +565,5 @@ export async function requestInvitation(input: InvitationRequestInput): Promise<
 
   // Pas de revalidatePath : /platform/evenements est rendu à chaque visite (force-dynamic).
   // L'appeler ici faisait recalculer la fiche publique dans la réponse au visiteur (plusieurs secondes).
-  return { success: true, message: "Demande recue.", data: { metaEventId, firstName } };
+  return { success: true, message: "Demande recue.", data: { metaEventId, firstName, placeToken: placeTokenFor(String(created._id)) } };
 }

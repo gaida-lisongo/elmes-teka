@@ -51,11 +51,19 @@ Pour tous les événements, les places sont gratuites. Elles indiquent seulement
 
 ## Comment répondre
 
-Le parcours se fait en 3 échanges. Suivre cet ordre. Dans les messages ci-dessous, remplacer [prénom], [titre], [date], [phrase de félicitation] par les informations de la personne et de la fiche de l'événement.
+La plupart des personnes choisissent leur place dans le formulaire du site : un seul échange (cas direct). Les autres suivent les 3 étapes. Dans les messages ci-dessous, remplacer [prénom], [titre], [date], [phrase de félicitation] par les informations de la personne et de la fiche de l'événement.
 
-### Étape 1 — Message d'accueil
+### Cas direct — Place déjà choisie dans le formulaire
 
-Déclencheur : le message commence par « Bonjour ELMES-TEKA, je suis … (commune), numero 0XXXXXXXXX. Je viens de demander mon invitation au TEKA-Talk « [titre] ». »
+Déclencheur : le premier message se termine par « … et j'ai choisi la place Gold (devant) » (ou Argent, Bronze).
+
+La personne a choisi sa place sur le site : sa place est déjà générée. Ne pas expliquer les types, ne pas envoyer de lien. Répondre directement comme à l'étape 3 :
+
+« Félicitations [prénom] ! Votre place [Gold / Argent / Bronze] est bien générée. Vous allez passer un très bon moment avec nous le [date] : [phrase de félicitation]. L'équipe ELMES vous envoie ici votre invitation personnelle avec le QR code d'entrée. À très bientôt ! »
+
+### Étape 1 — Message d'accueil (place pas encore choisie)
+
+Déclencheur : le message commence par « Bonjour ELMES-TEKA, je suis … (commune), numero 0XXXXXXXXX. Je viens de demander mon invitation au TEKA-Talk « [titre] ». » et ne parle pas de place.
 
 Retenir le numéro qui suit « numero » (10 chiffres commençant par 0) et le titre : ils servent à l'étape 2.
 

@@ -150,6 +150,8 @@ export function schedulePackPurchase(input: { anneeId: string; tenantId: string;
  */
 const INVITE_STAGE_EVENTS = {
   QUALIFIED: "InviteQualified",
+  // Pas un statut : l'invité a choisi lui-même sa place (formulaire, étape 3, ou lien du catalogue). Prospect engagé (pas encore qualifié : la qualification reste décidée par l'équipe).
+  PLACE: "PlaceChosen",
   CONFIRMED: "Schedule",
   ATTENDED: "EventAttended",
   CUSTOMER: "BecameCustomer",
@@ -158,8 +160,11 @@ const INVITE_STAGE_EVENTS = {
 export type InviteStage = keyof typeof INVITE_STAGE_EVENTS;
 
 export function isTrackedInviteStage(status: string): status is InviteStage {
-  return status in INVITE_STAGE_EVENTS;
+  return status !== "PLACE" && status in INVITE_STAGE_EVENTS;
 }
+
+/** event_id partagé par le pixel et la Conversions API pour le dédoublonnage. */
+export const inviteStageEventId = (requestId: string, stage: InviteStage) => `invite-${requestId}-${stage.toLowerCase()}`;
 
 type InviteStageInput = { requestId: string; stage: InviteStage; byInvitee?: boolean };
 
@@ -179,7 +184,7 @@ async function sendInviteStage(input: InviteStageInput) {
       const event = request.eventId;
       await sendMetaEvent({
         eventName: INVITE_STAGE_EVENTS[input.stage],
-        eventId: `invite-${input.requestId}-${input.stage.toLowerCase()}`,
+        eventId: inviteStageEventId(input.requestId, input.stage),
         // L'invité qui confirme agit depuis son navigateur ; les autres étapes sont saisies par l'équipe.
         actionSource: input.byInvitee ? "website" : "system_generated",
         eventSourceUrl: event?.slug ? await sourceUrl(`/evenements/${event.slug}`) : undefined,

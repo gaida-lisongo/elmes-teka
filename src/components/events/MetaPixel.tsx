@@ -29,6 +29,12 @@ export function trackPixel(name: string, params?: Record<string, unknown>, event
   if (fbq) fbq("track", name, params, eventId ? { eventID: eventId } : undefined);
 }
 
+/** Événement personnalisé (ex. PlaceChosen) : fbq("trackCustom"), même dédoublonnage par eventID. */
+export function trackPixelCustom(name: string, params?: Record<string, unknown>, eventId?: string) {
+  const fbq = (window as unknown as { fbq?: Fbq }).fbq;
+  if (fbq) fbq("trackCustom", name, params, eventId ? { eventID: eventId } : undefined);
+}
+
 function rememberAttribution() {
   const params = new URLSearchParams(window.location.search);
   const fbclid = params.get("fbclid");

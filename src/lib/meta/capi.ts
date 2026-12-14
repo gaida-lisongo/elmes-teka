@@ -31,6 +31,7 @@ export type MetaEventInput = {
     | "InitiateCheckout"
     | "ViewContent"
     | "InviteQualified"
+    | "PlaceChosen"
     | "EventAttended"
     | "BecameCustomer";
   eventId: string;

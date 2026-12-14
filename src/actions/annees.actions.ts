@@ -93,6 +93,8 @@ export interface AnneeListItem {
   fin: string;
   slug: string;
   status: "PENDING" | "ACTIVE" | "COMPLETED";
+  /** Taux de change facultatif (CDF pour 1 USD) ; null = repli sur le taux global. */
+  exchangeRate: number | null;
   provider: {
     name: "FLEXPAY";
     orderNumber: string | null;
@@ -132,6 +134,19 @@ export interface PaginatedAnnees {
 }
 
 /* ───── Helpers ───── */
+
+/**
+ * Valide un taux de change facultatif (CDF pour 1 USD).
+ * Retourne `{ value }` (null = pas de taux) ou `{ error }`.
+ */
+function parseExchangeRate(raw: unknown): { value: number | null } | { error: string } {
+  if (raw === undefined || raw === null || raw === "") return { value: null };
+  const value = typeof raw === "number" ? raw : Number(raw);
+  if (!Number.isFinite(value) || value <= 0 || value > 1_000_000) {
+    return { error: "Le taux de change doit être un nombre supérieur à 0." };
+  }
+  return { value };
+}
 
 function slugify(value: string): string {
   return value
@@ -354,6 +369,7 @@ export async function getAnnees(
           fin: annee.fin.toISOString(),
           slug: annee.slug,
           status: annee.status ?? "ACTIVE",
+          exchangeRate: annee.exchangeRate ?? null,
           provider: {
             name: annee.provider?.name ?? "FLEXPAY",
             orderNumber: annee.provider?.orderNumber ?? null,
@@ -396,6 +412,8 @@ export async function createAnnee(input: {
   phone: string;
   currency: "USD" | "CDF";
   promoCode?: string;
+  /** Facultatif : CDF pour 1 USD. */
+  exchangeRate?: number | null;
 }): Promise<ActionResponse<{ id: string; paymentInitiated: boolean }>> {
   try {
     const { tenantId } = await requireTenantSession();
@@ -412,6 +430,8 @@ export async function createAnnee(input: {
     if (!["USD", "CDF"].includes(input.currency)) {
       errors.currency = "Devise invalide.";
     }
+    const rateResult = parseExchangeRate(input.exchangeRate);
+    if ("error" in rateResult) errors.exchangeRate = rateResult.error;
     if (input.plan !== undefined && !isPlan(input.plan)) throw new Error("Formule invalide.");
     const { price, error: promoError } = await computeSubscriptionPrice({
       tenantId,
@@ -428,6 +448,7 @@ export async function createAnnee(input: {
       return { success: false, message: "Champs invalides.", errors };
     }
 
+    const exchangeRateValue = "value" in rateResult ? rateResult.value : null;
     const anneeNumerique = parsedDebut.getFullYear();
 
     /* Forcer les dates à 1er janvier / 31 décembre de l'année extraite */
@@ -461,6 +482,7 @@ export async function createAnnee(input: {
         fin,
         slug,
         status: "ACTIVE",
+        exchangeRate: exchangeRateValue,
         provider: {
           name: "FLEXPAY",
           orderNumber: null,
@@ -491,6 +513,7 @@ export async function createAnnee(input: {
       fin,
       slug,
       status: "PENDING",
+      exchangeRate: exchangeRateValue,
       provider: {
         name: "FLEXPAY",
         orderNumber: null,
@@ -704,7 +727,7 @@ export async function completeAnnee(anneeId: string): Promise<ActionResponse<nul
 
 export async function updateAnnee(
   id: string,
-  input: { debut: string; fin: string }
+  input: { debut: string; fin: string; exchangeRate?: number | null }
 ): Promise<ActionResponse<null>> {
   try {
     const { tenantId } = await requireTenantSession();
@@ -719,8 +742,29 @@ export async function updateAnnee(
       return { success: false, message: "Exercice introuvable." };
     }
 
-    if (annee.status !== "PENDING" || annee.provider?.status === "PAID" || annee.provider?.orderNumber) {
-      return { success: false, message: "Les dates d’un exercice payé ou en cours de paiement ne peuvent pas être modifiées." };
+    const rateResult = parseExchangeRate(input.exchangeRate);
+    if ("error" in rateResult) {
+      return {
+        success: false,
+        message: "Champs invalides.",
+        errors: { exchangeRate: rateResult.error },
+      };
+    }
+
+    const datesLocked =
+      annee.status !== "PENDING" ||
+      annee.provider?.status === "PAID" ||
+      Boolean(annee.provider?.orderNumber);
+
+    if (datesLocked) {
+      /* Les dates restent verrouillées ; seul le taux de change reste modifiable. */
+      if (input.exchangeRate === undefined) {
+        return { success: false, message: "Les dates d’un exercice payé ou en cours de paiement ne peuvent pas être modifiées." };
+      }
+      await Annee.updateOne({ _id: id, tenantId }, { $set: { exchangeRate: rateResult.value } });
+      revalidatePath("/annees");
+      revalidatePath("/", "layout");
+      return { success: true, message: "Taux de change mis à jour.", data: null };
     }
 
     const errors: Record<string, string> = {};
@@ -750,7 +794,14 @@ export async function updateAnnee(
       return { success: false, message: "Un exercice pour cette année calendaire existe déjà." };
     }
 
-    await Annee.updateOne({ _id: id, tenantId, status: "PENDING", "provider.status": { $ne: "PAID" }, "provider.orderNumber": null }, { $set: { debut, fin, slug: slugify(`${anneeNumerique}-${anneeNumerique}`) } });
+    const changes: Record<string, unknown> = {
+      debut,
+      fin,
+      slug: slugify(`${anneeNumerique}-${anneeNumerique}`),
+    };
+    if (input.exchangeRate !== undefined) changes.exchangeRate = rateResult.value;
+
+    await Annee.updateOne({ _id: id, tenantId, status: "PENDING", "provider.status": { $ne: "PAID" }, "provider.orderNumber": null }, { $set: changes });
 
     revalidatePath("/annees");
 

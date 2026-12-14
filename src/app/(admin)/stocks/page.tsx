@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { Types } from "mongoose";
 
 import { requireTenantSession } from "@/lib/auth/require-tenant";
+import { getExchangeRate } from "@/lib/utils/exchange-rate";
 import connectToDb from "@/lib/utils/db";
 import Annee from "@/lib/models/Annee";
 import Stock from "@/lib/models/Stock";
@@ -80,8 +81,8 @@ export default async function StocksOverviewPage() {
     .lean();
 
   // Le prix d'un article est une liste { montant, devise } : on valorise le stock en CDF
-  // (prix CDF s'il existe, sinon prix USD converti au taux EXCHANGE).
-  const exchange = Number(process.env.EXCHANGE) || 0;
+  // (prix CDF s'il existe, sinon prix USD converti au taux de l'exercice).
+  const exchange = await getExchangeRate(tenantId!, anneeActive._id.toString());
   const unitPriceCdf = (prices?: Array<{ amount: number; currency: string }>) => {
     const cdf = prices?.find((price) => price.currency === "CDF");
     if (cdf) return cdf.amount;

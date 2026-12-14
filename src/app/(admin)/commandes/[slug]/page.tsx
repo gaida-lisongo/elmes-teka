@@ -1,4 +1,6 @@
 import { redirect } from "next/navigation";
+import { getSession } from "@/lib/auth/session";
+import { getExchangeRate } from "@/lib/utils/exchange-rate";
 import {
   getWorkspaceHeader,
   listSales,
@@ -19,7 +21,8 @@ export default async function Page({
   ]);
   if (!header.success) redirect("/");
   const taux = Number(process.env.TAUX) || 0;
-  const exchange = Number(process.env.EXCHANGE) || 0;
+  const session = await getSession();
+  const exchange = await getExchangeRate(session?.tenantId, header.data.annee.id);
   return (
     <SalesClient
       slug={slug}

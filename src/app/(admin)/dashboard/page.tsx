@@ -8,6 +8,8 @@ import { StoreSupervision } from "@/components/ecommerce/StoreSupervision";
 import { TopClients } from "@/components/ecommerce/TopClients";
 import ReferralCard from "@/components/ecommerce/ReferralCard";
 import { getTenantSession } from "@/lib/auth/require-tenant";
+import { getSession } from "@/lib/auth/session";
+import { getExchangeRate } from "@/lib/utils/exchange-rate";
 import { getDashboardData } from "@/lib/dashboard/data";
 import { getReferralSummary } from "@/lib/payments/pricing";
 import { appOrigin } from "@/lib/utils/app-url";
@@ -41,7 +43,8 @@ export default async function DashboardPage({
     ? await getReferralSummary(tenantSession.tenantId, await appOrigin())
     : null;
   const taux = Number(process.env.TAUX) || 0;
-  const exchange = Number(process.env.EXCHANGE) || 0;
+  const session = await getSession();
+  const exchange = await getExchangeRate(session?.tenantId);
   const today = new Date().toLocaleDateString("fr-FR", {
     weekday: "long",
     day: "numeric",

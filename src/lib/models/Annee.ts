@@ -55,6 +55,8 @@ export interface IAnnee {
   provider: IAnneeProvider;
   /** Crédits IA — disponibles uniquement avec le pack Premium */
   aiCredits?: IAiCredits;
+  /** Taux de change facultatif : CDF pour 1 USD. Repli sur process.env.EXCHANGE. */
+  exchangeRate?: number | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -148,6 +150,7 @@ const AnneeSchema = new Schema<IAnnee>(
       type: AnneeProviderSchema,
       required: true,
     },
+    exchangeRate: { type: Number, min: 0, default: null },
   },
   {
     timestamps: true,

@@ -4,6 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useSidebar } from "../context/SidebarContext";
+import { useExercice } from "../context/ExerciceContext";
 import {
   BoxIcon,
   BoxCubeIcon,
@@ -21,6 +22,7 @@ import {
   PieChartIcon,
   PlugInIcon,
   TableIcon,
+  TaskIcon,
   UserCircleIcon,
 } from "../icons/index";
 import SidebarWidget from "./SidebarWidget";
@@ -40,18 +42,28 @@ export type MenuIconName =
   | "pie"
   | "plugin"
   | "table"
+  | "task"
   | "user";
 
 export type NavItem = {
   name: string;
   icon: MenuIconName;
   path?: string;
+  /** Le lien reste actif sur les sous-adresses (ex. « /clients » pour « /clients/ABC »). */
+  activePrefix?: string;
+  /**
+   * Page par exercice (« /liquidites »). Le lien pointe vers
+   * `${exerciceBase}/${slug de l'exercice courant}` ; `path` sert de repli.
+   */
+  exerciceBase?: string;
   subItems?: { name: string; path: string; pro?: boolean; new?: boolean }[];
 };
 
 export type MenuAppSection = {
   menuType: string;
   navItems: NavItem[];
+  /** Titre de groupe en 14 px, sans majuscules, éléments plus serrés (menu gestionnaire). */
+  plainTitle?: boolean;
 };
 
 const defaultMenuApp: MenuAppSection[] = [
@@ -143,20 +155,43 @@ const menuIcons: Record<MenuIconName, React.ReactNode> = {
   pie: <PieChartIcon />,
   plugin: <PlugInIcon />,
   table: <TableIcon />,
+  task: <TaskIcon />,
   user: <UserCircleIcon />,
 };
 
 const AppSidebar: React.FC<{ menuApp?: MenuAppSection[] }> = ({
   menuApp = defaultMenuApp,
 }) => {
-  const { isExpanded, isMobileOpen, isHovered, setIsHovered } = useSidebar();
+  const {
+    isExpanded,
+    isMobileOpen,
+    isHovered,
+    setIsHovered,
+    toggleMobileSidebar,
+  } = useSidebar();
   const pathname = usePathname();
+  const { currentSlug } = useExercice();
+
+  const hrefOf = (nav: NavItem): string | undefined =>
+    nav.exerciceBase && currentSlug
+      ? `${nav.exerciceBase}/${currentSlug}`
+      : nav.path;
+
+  const isNavActive = (nav: NavItem): boolean =>
+    Boolean(
+      nav.path &&
+        (pathname === nav.path ||
+          (nav.activePrefix &&
+            (pathname === nav.activePrefix ||
+              pathname.startsWith(`${nav.activePrefix}/`))))
+    );
 
   const renderMenuItems = (
     navItems: NavItem[],
-    menuType: string
+    menuType: string,
+    dense = false
   ) => (
-    <ul className="flex flex-col gap-4">
+    <ul className={`flex flex-col ${dense ? "gap-1" : "gap-4"}`}>
       {navItems.map((nav, index) => (
         <li key={nav.name}>
           {nav.subItems ? (
@@ -198,15 +233,17 @@ const AppSidebar: React.FC<{ menuApp?: MenuAppSection[] }> = ({
           ) : (
             nav.path && (
               <Link
-                href={nav.path}
+                href={hrefOf(nav) ?? nav.path}
                 prefetch={nav.path === "/" ? false : undefined}
+                aria-current={isNavActive(nav) ? "page" : undefined}
+                title={!isExpanded && !isHovered ? nav.name : undefined}
                 className={`menu-item group ${
-                  isActive(nav.path) ? "menu-item-active" : "menu-item-inactive"
+                  isNavActive(nav) ? "menu-item-active" : "menu-item-inactive"
                 }`}
               >
                 <span
                   className={`${
-                    isActive(nav.path)
+                    isNavActive(nav)
                       ? "menu-item-icon-active"
                       : "menu-item-icon-inactive"
                   }`}
@@ -291,6 +328,15 @@ const AppSidebar: React.FC<{ menuApp?: MenuAppSection[] }> = ({
   // const isActive = (path: string) => path === pathname;
    const isActive = useCallback((path: string) => path === pathname, [pathname]);
 
+  // Tiroir mobile : se referme après un changement de page.
+  const previousPath = useRef(pathname);
+  useEffect(() => {
+    if (previousPath.current !== pathname) {
+      previousPath.current = pathname;
+      if (isMobileOpen) toggleMobileSidebar();
+    }
+  }, [pathname, isMobileOpen, toggleMobileSidebar]);
+
   useEffect(() => {
     // Check if the current path matches any submenu item
     let submenuMatched = false;
@@ -345,7 +391,7 @@ const AppSidebar: React.FC<{ menuApp?: MenuAppSection[] }> = ({
 
   return (
     <aside
-      className={`fixed mt-16 flex flex-col lg:mt-0 top-0 px-5 left-0 bg-white dark:bg-gray-900 dark:border-gray-800 text-gray-900 h-screen transition-all duration-300 ease-in-out z-50 border-r border-gray-200 
+      className={`fixed mt-16 flex flex-col lg:mt-0 top-0 px-5 left-0 bg-white dark:bg-gray-900 dark:border-gray-800 text-gray-900 h-[calc(100dvh-4rem)] lg:h-screen transition-all duration-300 ease-in-out z-50 border-r border-gray-200 
         ${
           isExpanded || isMobileOpen
             ? "w-[290px]"
@@ -392,7 +438,7 @@ const AppSidebar: React.FC<{ menuApp?: MenuAppSection[] }> = ({
         </Link>
       </div>
       <div className="flex flex-col overflow-y-auto duration-300 ease-linear no-scrollbar">
-        <nav className="mb-6">
+        <nav className="mb-6" aria-label="Menu principal">
           <div className="flex flex-col gap-4">
             {menuApp.map((section, sectionIndex) => {
               const menuType = `${section.menuType}-${sectionIndex}`;
@@ -403,7 +449,11 @@ const AppSidebar: React.FC<{ menuApp?: MenuAppSection[] }> = ({
                   {
                     isDashboard ? renderMenuItems(section.navItems, menuType) : (<>
                     <h2
-                      className={`mb-4 text-xs uppercase flex leading-[20px] text-gray-400 ${
+                      className={`${
+                        section.plainTitle
+                          ? "mb-2 text-theme-sm font-medium text-gray-500 dark:text-gray-400"
+                          : "mb-4 text-xs uppercase text-gray-400"
+                      } flex leading-[20px] ${
                         !isExpanded && !isHovered
                           ? "lg:justify-center"
                           : "justify-start"
@@ -415,7 +465,7 @@ const AppSidebar: React.FC<{ menuApp?: MenuAppSection[] }> = ({
                         <HorizontaLDots />
                       )}
                     </h2>
-                    {renderMenuItems(section.navItems, menuType)}
+                    {renderMenuItems(section.navItems, menuType, section.plainTitle)}
                     </>
                     )
                   }

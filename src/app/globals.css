@@ -35,6 +35,20 @@
   --text-theme-xs: 12px;
   --text-theme-xs--line-height: 18px;
 
+  /* Echelle typographique de l'application : 5 niveaux (refonte UI/UX).
+     Plancher de 14 px pour tout texte porteur d'information : text-caption
+     (12 px) est reserve aux legendes non essentielles. */
+  --text-caption: 12px;
+  --text-caption--line-height: 18px;
+  --text-body: 14px;
+  --text-body--line-height: 20px;
+  --text-value: 16px;
+  --text-value--line-height: 24px;
+  --text-section: 20px;
+  --text-section--line-height: 28px;
+  --text-page: 28px;
+  --text-page--line-height: 36px;
+
   --color-current: currentColor;
   --color-transparent: transparent;
   --color-white: #ffffff;
@@ -54,6 +68,8 @@
   --color-brand-800: #102B50;
   --color-brand-900: #081A33;
   --color-brand-950: #040D1A;
+  /* Vert de la charte : positif ou valide uniquement */
+  --color-brand-green: #22C55E;
 
   --color-blue-light-25: #f5fbff;
   --color-blue-light-50: #f0f9ff;
@@ -197,7 +213,7 @@
 }
 
 @utility menu-item {
-  @apply relative flex items-center w-full gap-3 px-3 py-2 font-medium rounded-lg text-theme-sm;
+  @apply relative flex items-center w-full min-h-11 gap-3 px-3 py-2 font-medium rounded-lg text-theme-sm;
 }
 
 @utility menu-item-active {
@@ -233,7 +249,7 @@
 }
 
 @utility menu-dropdown-item {
-  @apply relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-theme-sm font-medium;
+  @apply relative flex items-center min-h-11 gap-3 rounded-lg px-3 py-2.5 text-theme-sm font-medium;
 }
 
 @utility menu-dropdown-item-active {

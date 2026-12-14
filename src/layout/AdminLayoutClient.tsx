@@ -1,5 +1,6 @@
 "use client";
 
+import { ExerciceProvider, type ExerciceOption } from "@/context/ExerciceContext";
 import { useSidebar } from "@/context/SidebarContext";
 import AppHeader from "@/layout/AppHeader";
 import AppSidebar, { type MenuAppSection } from "@/layout/AppSidebar";
@@ -8,9 +9,13 @@ import Backdrop from "@/layout/Backdrop";
 export default function AdminLayoutClient({
   children,
   menuApp,
+  exercices = [],
+  activeSlug = null,
 }: {
   children: React.ReactNode;
   menuApp: MenuAppSection[];
+  exercices?: ExerciceOption[];
+  activeSlug?: string | null;
 }) {
   const { isExpanded, isHovered, isMobileOpen } = useSidebar();
 
@@ -21,6 +26,7 @@ export default function AdminLayoutClient({
     : "lg:ml-[90px]";
 
   return (
+    <ExerciceProvider exercices={exercices} activeSlug={activeSlug}>
     <div className="min-h-screen xl:flex">
       <AppSidebar menuApp={menuApp} />
       <Backdrop />
@@ -33,5 +39,6 @@ export default function AdminLayoutClient({
         </div>
       </div>
     </div>
+    </ExerciceProvider>
   );
 }

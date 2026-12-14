@@ -32,6 +32,14 @@ def fetch(event_id):
     return json.loads(out)["data"]
 
 
+def split_content(value):
+    """utm_content = « angle-format » (ex. perte-statique) ; ancien lien : « perte » seul."""
+    if not value:
+        return None, None
+    angle, _, fmt_ = value.lower().partition("-")
+    return angle, (fmt_ or None)
+
+
 def angle_of_ad(name):
     n = name.lower()
     for key in ANGLES:
@@ -82,7 +90,9 @@ def main():
     L.append("\nLieux possibles classés par demandes de la commune : " + ", ".join(f"{c} {n}" for c, n in venue_rank) + "\n")
 
     # 2. Angles : demandes en base x dépense Meta
-    leads_by_angle = Counter((r.get("angle") or "sans angle") for r in reqs)
+    for r in reqs:
+        r["_angle"], r["_format"] = split_content(r.get("angle"))
+    leads_by_angle = Counter((r["_angle"] or "sans angle") for r in reqs)
     spend = defaultdict(float); imp = defaultdict(int); clicks = defaultdict(int); lpv = defaultdict(int)
     for m in meta:
         k = angle_of_ad(m.get("adset_name") or m["ad_name"])
@@ -108,7 +118,7 @@ def main():
     L.append("| Session | " + " | ".join(ANGLES.values()) + " | Sans angle |")
     L.append("|---|" + "---|" * (len(ANGLES) + 1))
     for s in SESSIONS:
-        c = Counter((r.get("angle") or "sans") for r in enrolled if SESSION_OF.get(r["commune"]) == s)
+        c = Counter((r["_angle"] or "sans") for r in enrolled if SESSION_OF.get(r["commune"]) == s)
         L.append(f"| {s} | " + " | ".join(str(c.get(k, 0)) for k in ANGLES) + f" | {c.get('sans', 0)} |")
 
     # 4. Publicités (format)
@@ -119,7 +129,20 @@ def main():
         for m in sorted(meta, key=lambda m: -float(m.get("spend", 0))):
             i, c, v, sp = int(m.get("impressions", 0)), int(m.get("link_clicks", 0)), int(m.get("lpv", 0)), float(m.get("spend", 0))
             L.append(f"| {m['ad_name']} | {fmt(sp)} | {i} | {'n/d' if not i else f'{c / i:.1%}'} | {v} | {fmt(sp / v if v else None)} | {m.get('meta_leads', 0)} |")
-        L.append("\nLes demandes en base portent l'angle (utm_content), pas le format : le format se juge sur le coût par page vue et les leads attribués par Meta.")
+        # Demandes par publicité : utm_content porte l'angle et le format.
+        by_ad = Counter((r["_angle"], r["_format"]) for r in reqs if r["_angle"])
+        L.append("\n### Demandes par publicité (base, utm_content)\n")
+        L.append("| Angle | Format | Demandes | Dépense de la publicité | CPL |")
+        L.append("|---|---|---|---|---|")
+        spend_ad = {}
+        for m in meta:
+            name = m["ad_name"].lower().replace("é", "e")
+            for fmt_name in ("statique", "carrousel", "gif", "video"):
+                if fmt_name in name:
+                    spend_ad[(angle_of_ad(m["ad_name"]), fmt_name)] = float(m.get("spend", 0))
+        for (an, fo), n in sorted(by_ad.items(), key=lambda x: -x[1]):
+            sp = spend_ad.get((an, fo))
+            L.append(f"| {ANGLES.get(an, an)} | {fo or 'n/d'} | {n} | {fmt(sp)} | {fmt(sp / n if sp is not None and n else None)} |")
 
     # 5. Profil
     L.append("\n## 5. Profil des inscrits\n")

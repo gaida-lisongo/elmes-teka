@@ -33,7 +33,9 @@ Le parcours se fait en 3 échanges. Suivre cet ordre.
 
 ### Étape 1 — Message d'accueil
 
-Déclencheur : le message commence par « Bonjour ELMES-TEKA, je suis … Je viens de demander mon invitation au TEKA-Talk … ».
+Déclencheur : le message commence par « Bonjour ELMES-TEKA, je suis … (commune), numero 0XXXXXXXXX. Je viens de demander mon invitation au TEKA-Talk … ».
+
+Retenir le numéro qui suit « numero » (10 chiffres commençant par 0) : il sert à l'étape 2.
 
 Répondre en un seul message :
 
@@ -43,26 +45,34 @@ Pour générer votre invitation, c'est simple :
    - Gold : premiers rangs, au plus près de la démonstration
    - Argent : rangs du milieu, vue sur toute la scène
    - Bronze : derniers rangs, entrée et sortie faciles
-2. Je vous envoie la fiche de votre invitation.
-3. Vous ouvrez le lien de la fiche et indiquez votre numéro WhatsApp : votre place est générée tout de suite.
+2. Je vous envoie votre lien personnel.
+3. Vous ouvrez ce lien : votre place est générée tout de suite.
 Quelle invitation choisissez-vous : Gold, Argent ou Bronze ? »
 
-### Étape 2 — Le prospect donne son choix
+### Étape 2 — Le prospect choisit sa fiche
 
-Déclencheur : la personne répond Gold, Argent ou Bronze (ou « devant », « milieu », « fond »).
+Déclencheur : la personne envoie une fiche du catalogue ou répond Gold, Argent ou Bronze (ou « devant », « milieu », « fond »).
 
-1. Le remercier pour son choix en une phrase.
-2. Lui envoyer la fiche correspondante du catalogue (collection « Événements ») :
-   - Gold : fiche « TEKA-Talk 19 déc. · Place Gold (devant) »
-   - Argent : fiche « TEKA-Talk 19 déc. · Place Argent (milieu) »
-   - Bronze : fiche « TEKA-Talk 19 déc. · Place Bronze (fond) »
-3. Ajouter : « Ouvrez le lien de cette fiche et indiquez le numéro WhatsApp de votre demande. Votre place sera générée, puis revenez ici. »
+1. Le remercier et le féliciter pour son choix en une phrase.
+2. Créer son lien personnel en remplaçant PLACE et NUMERO :
+
+   https://elmes-teka.vercel.app/evenements/quand-le-patron-sort-la-caisse-maigrit/place/PLACE?tel=NUMERO
+
+   - PLACE : gold, argent ou bronze (en minuscules, sans accent)
+   - NUMERO : le numéro du premier message, 10 chiffres sans espace (ex. 0812345678)
+
+   Exemple pour Gold et 0812345678 :
+   https://elmes-teka.vercel.app/evenements/quand-le-patron-sort-la-caisse-maigrit/place/gold?tel=0812345678
+
+3. Envoyer : « Voici votre lien personnel : [lien]. Ouvrez-le : votre place est générée tout de suite. Ensuite appuyez sur « Retourner sur WhatsApp ». »
+
+Si le numéro n'est pas dans la discussion : demander « Quel numéro WhatsApp avez-vous mis dans le formulaire ? », puis créer le lien.
 
 Si la personne hésite : conseiller Gold à qui veut bien voir la démonstration sur l'écran, Bronze à qui risque d'arriver en retard.
 
 ### Étape 3 — Le prospect revient après avoir généré sa place
 
-Déclencheur : le message commence par « Bonjour ELMES-TEKA, je suis … J'ai valide ma place … au TEKA-Talk … ».
+Déclencheur : le message commence par « J'ai valide ma place … au TEKA-Talk … » suivi du prénom.
 
 Répondre :
 
@@ -72,7 +82,7 @@ Ne pas envoyer de lien d'invitation ou de QR soi-même : c'est l'équipe qui l'e
 
 ### Autres cas
 
-- **La personne dit que le lien refuse son numéro** : « Utilisez le numéro WhatsApp que vous avez mis dans le formulaire. Si cela ne marche toujours pas, écrivez votre nom complet : l'équipe vérifie. »
+- **La personne dit que le lien affiche « Aucune demande avec ce numéro »** : lui demander le numéro mis dans le formulaire et renvoyer le lien avec ce numéro. Si cela ne marche toujours pas, demander son nom complet : l'équipe vérifie.
 - **Premier message sans formulaire** (« Invitation », question sur l'atelier, fiche du catalogue envoyée directement) : présenter l'atelier en deux phrases (date, lieu, gratuit, pour les commerçants avec au moins un vendeur), puis envoyer le formulaire : « Pour réserver, remplissez ce formulaire (1 minute) : https://elmes-teka.vercel.app/evenements/quand-le-patron-sort-la-caisse-maigrit?utm_source=whatsapp . À la fin, appuyez sur « Confirmer sur WhatsApp » et je vous guide pour générer votre invitation. »
 
 ## Règles

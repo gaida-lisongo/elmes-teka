@@ -15,10 +15,10 @@ L'agent Meta Business Agent de l'application répond à partir de ses connaissan
 
 Parcours retenu (validé par le fondateur le 14/12/2026) :
 
-1. Le prospect remplit le formulaire du site, puis appuie sur « Confirmer sur WhatsApp » : WhatsApp reçoit « Bonjour ELMES-TEKA, je suis … Je viens de demander mon invitation au TEKA-Talk … ».
+1. Le prospect remplit le formulaire du site, puis appuie sur « Confirmer sur WhatsApp » : WhatsApp reçoit « Bonjour ELMES-TEKA, je suis … (commune), numero 0XXXXXXXXX. Je viens de demander mon invitation au TEKA-Talk … ».
 2. Message d'accueil de l'agent IA : remerciement, explication de la génération de l'invitation et des 3 types (Gold devant, Argent milieu, Bronze fond, tous gratuits), question « laquelle choisissez-vous ? ».
-3. Le prospect répond son choix ; l'agent lui envoie la fiche correspondante du catalogue.
-4. Le prospect ouvre le lien de la fiche (`/evenements/{slug}/place/{gold|argent|bronze}`) et indique son numéro WhatsApp. Le système retrouve sa demande, génère sa place (statut « Invité ») et affiche le bouton « Retourner sur WhatsApp » avec le message pré-rempli « … J'ai valide ma place Gold au TEKA-Talk … ».
+3. Le prospect choisit sa fiche dans le catalogue (ou répond son choix). L'agent crée son lien personnel `/evenements/{slug}/place/{gold|argent|bronze}?tel={numero}` avec le numéro du premier message et le lui envoie.
+4. Le prospect ouvre le lien : sans rien saisir, le système retrouve sa demande, génère sa place (statut « Invité ») et affiche le bouton « Retourner sur WhatsApp » avec le message « J'ai valide ma place Gold au TEKA-Talk … [prénom] ».
 5. L'agent reconnaît ce message, félicite et promet un très bon moment ; il annonce l'envoi du QR par l'équipe.
 5 bis. Le fondateur ouvre `/platform/evenements` > l'événement : colonne **Place**, bouton **Confirmer**. Demande « Confirmée », WhatsApp s'ouvre avec le message et le lien du QR : appuyer sur Envoyer.
 6. À l'entrée, l'équipe scanne le QR : la page d'invitation affiche le nom et la place, « Accueil : marquer présent » valide la présence en base.

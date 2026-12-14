@@ -49,7 +49,7 @@ export default function PlaceChoiceForm({
 
   if (done) {
     // Message pré-rempli reconnu par l'agent IA WhatsApp, qui félicite l'invité.
-    const text = `Bonjour ELMES-TEKA, je suis ${done.firstName}. J'ai valide ma place ${PLACE_LABELS[place]} au TEKA-Talk « ${title} ».`;
+    const text = `J'ai valide ma place ${PLACE_LABELS[place]} au TEKA-Talk « ${title} ». ${done.firstName}`;
     return (
       <div className="space-y-4 text-center">
         <CheckCircleIcon className="mx-auto h-10 w-10 text-success-500" />

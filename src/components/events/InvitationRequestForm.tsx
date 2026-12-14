@@ -81,7 +81,10 @@ export default function InvitationRequestForm({ slug, title, whatsapp }: { slug:
   };
 
   if (done) {
-    const text = `Bonjour ELMES-TEKA, je suis ${form.fullName.trim()} (${form.commune}). Je viens de demander mon invitation au TEKA-Talk « ${title} ».`;
+    // Numéro au format 0XXXXXXXXX : l'agent IA WhatsApp s'en sert pour créer le lien de la place choisie.
+    const digits = form.phone.replace(/\D/g, "");
+    const localPhone = `0${digits.startsWith("243") ? digits.slice(3) : digits.replace(/^0/, "")}`;
+    const text = `Bonjour ELMES-TEKA, je suis ${form.fullName.trim()} (${form.commune}), numero ${localPhone}. Je viens de demander mon invitation au TEKA-Talk « ${title} ».`;
     return (
       <div className="text-center">
         <span className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-success-50 text-success-600">

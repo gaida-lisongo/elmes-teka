@@ -37,7 +37,11 @@ Vidéos avec voix off + musique (13 déc.), en place dans les publicités vidéo
 A · Paix 1957027885652691, B · Liberté 29211957608474724, C · Perte 1175627458712243.
 Les créatives vidéo muettes ci-dessus ne sont plus utilisées.
 
-## Campagne et ensembles (actifs)
+## Changement du 14/12/2026, 17:00 (Kinshasa), validé par le fondateur
+
+Ensembles A · Paix et B · Liberté **en pause** ; C · Perte passé de 2 $ à **5 $/jour**. Raison : Perte apportait 11 demandes sur 12 (CPL ≈ 0,08 $), Paix 0, Liberté 1 ; avec 2 $/jour et 4 publicités par ensemble, Meta ne testait pas les autres formats. Test des formats reporté à la prochaine campagne (un ensemble par format, angle Perte).
+
+## Campagne et ensembles
 | Objet | ID |
 |---|---|
 | Campagne S1-01 · Prospects · Barumbu (OUTCOME_LEADS) | 52552047465790 |

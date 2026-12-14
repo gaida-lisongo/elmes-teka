@@ -34,6 +34,10 @@ La commune est celle du commerce, déclarée dans le formulaire. La séance du 1
 - Ne rien conclure sur un angle avant environ 5 demandes et 2 $ de dépense pour cet angle : l'écrire comme tendance.
 - Aucune action de dépense (budget, pause, nouvelle publicité) sans accord du fondateur : proposer seulement. Décision prévue le 17/12.
 
+## Changements de diffusion
+
+- 14/12 17:00 : A · Paix et B · Liberté en pause, C · Perte à 5 $/jour. À partir de là, comparer surtout l'évolution de Perte (CPL, demandes par jour, sessions) ; les angles en pause gardent leurs chiffres figés.
+
 ## Procédure (à chaque analyse)
 
 1. Chiffres Meta par publicité : `meta_insights` > `get`, `object=campaign`, `object_id=52552047465790`, `level=ad`, `date_preset=maximum`, `fields=ad_name,adset_name,spend,impressions,inline_link_clicks,actions`, `action_types=lead,offsite_conversion.fb_pixel_lead,landing_page_view,link_click`. En cas d'erreur 1504043, réessayer avec `since`/`until` explicites.

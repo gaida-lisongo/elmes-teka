@@ -3,9 +3,9 @@ import { Types } from "mongoose";
 
 import { requireTenantSession } from "@/lib/auth/require-tenant";
 import connectToDb from "@/lib/utils/db";
-import Annee from "@/lib/models/Annee";
 import Store from "@/lib/models/Store";
 import JournalClient from "./JournalClient";
+import { resolveExercice } from "@/lib/utils/exercice-param";
 
 import { getJournalOperations } from "@/actions/comptabilite.actions";
 
@@ -14,7 +14,7 @@ const PAGE_SIZE = 50;
 export default async function JournalPage({
   searchParams,
 }: {
-  searchParams: Promise<{ type?: string; page?: string }>;
+  searchParams: Promise<{ type?: string; page?: string; exercice?: string | string[] }>;
 }) {
   let tenantId: string;
   try {
@@ -30,13 +30,7 @@ export default async function JournalPage({
 
   await connectToDb();
 
-  const anneeActive = await Annee.findOne({
-    tenantId: new Types.ObjectId(tenantId!),
-    status: "ACTIVE",
-  })
-    .select("_id")
-    .sort({ debut: -1 })
-    .lean();
+  const anneeActive = await resolveExercice(tenantId!, sp.exercice);
 
   let initialData = null;
   try {
@@ -84,5 +78,16 @@ export default async function JournalPage({
     /* sera résolu après merge Agent 2 si le modèle n'est pas encore chargé */
   }
 
-  return <JournalClient initialData={initialData} anneeId={anneeActive?._id.toString() ?? null} />;
+  return (
+    <JournalClient
+      initialData={initialData}
+      anneeId={anneeActive?._id.toString() ?? null}
+      exerciceSlug={anneeActive?.slug ?? null}
+      exerciceLabel={
+        anneeActive
+          ? `${anneeActive.debut.getFullYear()} – ${anneeActive.fin.getFullYear()}`
+          : null
+      }
+    />
+  );
 }

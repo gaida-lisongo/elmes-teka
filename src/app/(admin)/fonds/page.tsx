@@ -3,13 +3,17 @@ import { Types } from "mongoose";
 
 import { requireTenantSession } from "@/lib/auth/require-tenant";
 import connectToDb from "@/lib/utils/db";
-import Annee from "@/lib/models/Annee";
 import Store from "@/lib/models/Store";
 import FondsClient from "./FondsClient";
+import { resolveExercice } from "@/lib/utils/exercice-param";
 
 import { getFonds } from "@/actions/fonds.actions";
 
-export default async function FondsPage() {
+export default async function FondsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ exercice?: string | string[] }>;
+}) {
   let tenantId: string;
   try {
     const session = await requireTenantSession();
@@ -18,16 +22,12 @@ export default async function FondsPage() {
     redirect("/");
   }
 
+  const { exercice } = await searchParams;
+
   await connectToDb();
 
   const [anneeActive, storeActive] = await Promise.all([
-    Annee.findOne({
-      tenantId: new Types.ObjectId(tenantId!),
-      status: "ACTIVE",
-    })
-      .select("_id")
-      .sort({ debut: -1 })
-      .lean(),
+    resolveExercice(tenantId!, exercice),
 
     Store.findOne({
       tenantId: new Types.ObjectId(tenantId!),
@@ -66,5 +66,17 @@ export default async function FondsPage() {
     /* sera résolu après merge Agent 2 si le modèle n'est pas encore chargé */
   }
 
-  return <FondsClient shopId={shopId} anneeId={anneeId} initialData={initialData} />;
+  return (
+    <FondsClient
+      shopId={shopId}
+      anneeId={anneeId}
+      slug={anneeActive?.slug ?? null}
+      exerciceLabel={
+        anneeActive
+          ? `${anneeActive.debut.getFullYear()} – ${anneeActive.fin.getFullYear()}`
+          : null
+      }
+      initialData={initialData}
+    />
+  );
 }

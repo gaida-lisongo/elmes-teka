@@ -5,14 +5,23 @@ import { AdminShellProvider } from "@/context/AdminShellContext";
 import { getAdminShellAccount } from "@/lib/auth/admin-shell";
 import Annee from "@/lib/models/Annee";
 import { Tenant } from "@/lib/models/User";
+import { CurrencyProvider } from "@/context/CurrencyContext";
 import AdminLayoutClient from "@/layout/AdminLayoutClient";
-import type { MenuAppSection } from "@/layout/AppSidebar";
+import type { MenuAppSection, NavItem } from "@/layout/AppSidebar";
 import type { Plan } from "@/lib/payments/plans";
+import { getPreferredCurrency } from "@/lib/utils/currency-server";
 
 function formatAnneeLabel(debut: Date, fin: Date): string {
   const from = debut.getFullYear();
   const to = fin.getFullYear();
   return from === to ? `Exercice ${from}` : `${from} - ${to}`;
+}
+
+/** Libellé de l'en-tête : « Exercice 2026 », jamais « 2026 - 2026 ». */
+function exerciceLabel(debut: Date, fin: Date): string {
+  const from = debut.getFullYear();
+  const to = fin.getFullYear();
+  return from === to ? `Exercice ${from}` : `Exercice ${from}-${to}`;
 }
 
 export default async function AdminLayout({
@@ -38,6 +47,7 @@ export default async function AdminLayout({
 
   // Résoudre l'exercice actif pour les menus conditionnels (tenant uniquement)
   let activePlan: Plan | null = null;
+  let activeAnneeIdForShell: string | null = null;
   if (shell.account.type === "TENANT" && shell.account.tenantId) {
     const tenantDoc = await Tenant.findById(shell.account.tenantId)
       .select("activeAnneeId")
@@ -45,6 +55,8 @@ export default async function AdminLayout({
 
     let activeAnneeId: Types.ObjectId | null =
       (tenantDoc?.activeAnneeId as Types.ObjectId | null | undefined) ?? null;
+
+    activeAnneeIdForShell = activeAnneeId?.toString() ?? null;
 
     // Fallback : dernier exercice ACTIVE+PAID si activeAnneeId non défini
     if (!activeAnneeId) {
@@ -57,6 +69,7 @@ export default async function AdminLayout({
         .sort({ fin: -1 })
         .lean();
       activeAnneeId = fallback?._id ?? null;
+      activeAnneeIdForShell = activeAnneeId?.toString() ?? null;
       if (fallback) activePlan = fallback.plan as Plan;
     } else {
       const activeAnnee = await Annee.findById(activeAnneeId)
@@ -66,97 +79,111 @@ export default async function AdminLayout({
     }
   }
 
-  const dashboardMenu: MenuAppSection = {
-    menuType: "APPLICATION",
-    navItems: [
-      {
-        icon: "grid",
-        name: "Dashboard",
-        path: "/dashboard",
-      },
-    ],
-  };
+  const exercices = annees.map((annee) => ({
+    slug: annee.slug,
+    label: exerciceLabel(annee.debut, annee.fin),
+  }));
+  const activeSlug =
+    annees.find((annee) => annee._id.toString() === activeAnneeIdForShell)
+      ?.slug ??
+    annees[0]?.slug ??
+    null;
 
-  const tenantGestionMenu: MenuAppSection = {
-    menuType: "GESTION COMMERCIALE",
-    navItems: [
-      {
-        icon: "user",
-        name: "Agents",
-        path: "/agents",
-      },
-      {
-        icon: "page",
-        name: "Articles",
-        path: "/products",
-      },
-      {
-        icon: "folder",
-        name: "Points de vente",
-        path: "/stores",
-      },
-      {
-        icon: "group",
-        name: "Clients",
-        path: "/clients",
-      },
-    ],
-  };
-
-  const tenantComptaMenu: MenuAppSection = {
-    menuType: "COMPTABILITÉ",
-    navItems: [
-      {
-        icon: "box",
-        name: "Immobilisations",
-        path: "/immobilisations",
-      },
-      {
-        icon: "boxCube",
-        name: "Stock",
-        path: "/stocks",
-      },
+  // Menu gestionnaire : 6 groupes. Les pages par exercice pointent vers
+  // l'exercice actif ; la barre latérale les redirige vers l'exercice courant.
+  const argentItems: NavItem[] = [];
+  if (activeSlug) {
+    argentItems.push(
       {
         icon: "dollar",
         name: "Liquidités",
-        subItems: annees.map((annee) => ({
-          name: formatAnneeLabel(annee.debut, annee.fin),
-          path: `/liquidites/${annee.slug}`,
-        })),
+        path: `/liquidites/${activeSlug}`,
+        exerciceBase: "/liquidites",
+        activePrefix: "/liquidites",
       },
       {
         icon: "list",
         name: "Créances",
-        subItems: annees.map((annee) => ({
-          name: formatAnneeLabel(annee.debut, annee.fin),
-          path: `/creances/${annee.slug}`,
-        })),
-      },
-      {
-        icon: "pie",
-        name: "Fonds",
-        path: "/fonds",
+        path: `/creances/${activeSlug}`,
+        exerciceBase: "/creances",
+        activePrefix: "/creances",
       },
       {
         icon: "table",
         name: "Dettes",
-        subItems: annees.map((annee) => ({
-          name: formatAnneeLabel(annee.debut, annee.fin),
-          path: `/dettes/${annee.slug}`,
-        })),
+        path: `/dettes/${activeSlug}`,
+        exerciceBase: "/dettes",
+        activePrefix: "/dettes",
       },
-      {
-        icon: "calendar",
-        name: "Journal",
-        path: "/comptabilite/journal",
-      },
-      {
-        icon: "folder",
-        name: "Clôture",
-        path: "/comptabilite/cloture",
-      },
-    ],
-  };
+    );
+  }
+  argentItems.push(
+    { icon: "pie", name: "Fonds", path: "/fonds", activePrefix: "/fonds" },
+    {
+      icon: "box",
+      name: "Immobilisations",
+      path: "/immobilisations",
+      activePrefix: "/immobilisations",
+    },
+  );
+
+  const bilanItems: NavItem[] = [
+    {
+      icon: "calendar",
+      name: "Journal",
+      path: "/comptabilite/journal",
+      activePrefix: "/comptabilite/journal",
+    },
+    {
+      icon: "task",
+      name: "Clôture",
+      path: "/comptabilite/cloture",
+      activePrefix: "/comptabilite/cloture",
+    },
+  ];
+  if (activePlan === "BUSINESS" || activePlan === "PREMIUM") {
+    bilanItems.push({
+      icon: "bolt",
+      name: "Analyses",
+      path: "/intelligence",
+      activePrefix: "/intelligence",
+    });
+  }
+
+  const tenantMenuSections: MenuAppSection[] = [
+    {
+      menuType: "Aujourd’hui",
+      plainTitle: true,
+      navItems: [
+        { icon: "grid", name: "Tableau de bord", path: "/dashboard", activePrefix: "/dashboard" },
+      ],
+    },
+    {
+      menuType: "Catalogue",
+      plainTitle: true,
+      navItems: [
+        { icon: "page", name: "Articles", path: "/products", activePrefix: "/products" },
+        { icon: "boxCube", name: "Stocks", path: "/stocks", activePrefix: "/stocks" },
+      ],
+    },
+    {
+      menuType: "Équipe",
+      plainTitle: true,
+      navItems: [
+        { icon: "folder", name: "Points de vente", path: "/stores", activePrefix: "/stores" },
+        { icon: "user", name: "Agents", path: "/agents", activePrefix: "/agents" },
+      ],
+    },
+    {
+      menuType: "Clients",
+      plainTitle: true,
+      navItems: [
+        { icon: "group", name: "Clients", path: "/clients", activePrefix: "/clients" },
+      ],
+    },
+    { menuType: "Argent", plainTitle: true, navItems: argentItems },
+    { menuType: "Bilan", plainTitle: true, navItems: bilanItems },
+  ];
 
   const salerMenu: MenuAppSection = {
     menuType: "VENDEUR",
@@ -223,48 +250,24 @@ export default async function AdminLayout({
     ],
   };
 
-  const intelligenceMenu: MenuAppSection = {
-    menuType: "INTELLIGENCE",
-    navItems: [
-      {
-        icon: "bolt",
-        name: "Analyses",
-        path: "/intelligence",
-      },
-    ],
-  };
-
-  const advisorMenu: MenuAppSection = {
-    menuType: "IA CONSEILLER",
-    navItems: [
-      {
-        icon: "chat",
-        name: "Conseiller IA",
-        path: "/advisor",
-      },
-    ],
-  };
-
-  const tenantMenuSections: MenuAppSection[] = [
-    dashboardMenu,
-    tenantGestionMenu,
-    tenantComptaMenu,
-  ];
-  if (activePlan === "BUSINESS" || activePlan === "PREMIUM") {
-    tenantMenuSections.push(intelligenceMenu);
-  }
-  if (activePlan === "PREMIUM") {
-    tenantMenuSections.push(advisorMenu);
-  }
-
   const menuApp: MenuAppSection[] =
     shell.account.type === "TENANT"
       ? tenantMenuSections
       : [salerMenu, salerComptaMenu];
 
+  const preferredCurrency = await getPreferredCurrency();
+
   return (
     <AdminShellProvider value={shell}>
-      <AdminLayoutClient menuApp={menuApp}>{children}</AdminLayoutClient>
+      <CurrencyProvider initialPreference={preferredCurrency}>
+        <AdminLayoutClient
+          menuApp={menuApp}
+          exercices={shell.account.type === "TENANT" ? exercices : []}
+          activeSlug={shell.account.type === "TENANT" ? activeSlug : null}
+        >
+          {children}
+        </AdminLayoutClient>
+      </CurrencyProvider>
     </AdminShellProvider>
   );
 }

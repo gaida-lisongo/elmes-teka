@@ -3,7 +3,7 @@
 import { useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 
-import type { PaginatedStores, StoreMetrics } from "@/actions/stores.actions";
+import type { PaginatedStores, StoreMetrics, StoreListItem } from "@/actions/stores.actions";
 import {
   createStoreStep1,
   initiateStorePayment,
@@ -20,13 +20,18 @@ import {
   getTenantProductsForSelect,
   getTenantAnneesForSelect,
 } from "@/actions/stores.actions";
+import CardActionMenu from "@/components/common/CardActionMenu";
+import EmptyState from "@/components/common/EmptyState";
+import ListToolbar from "@/components/common/ListToolbar";
+import Money from "@/components/common/Money";
 import ResourcePageShell from "@/components/common/ResourcePageShell";
 import Pagination from "@/components/tables/Pagination";
 import { Drawer } from "@/components/ui/drawer";
-import { Modal } from "@/components/ui/modal";
+import Badge from "@/components/ui/badge/Badge";
 import Input from "@/components/form/input/InputField";
 import Label from "@/components/form/Label";
-import { PlusIcon, PencilIcon, TrashBinIcon, FolderIcon, EyeIcon } from "@/icons";
+import { isCurrency, type Currency } from "@/lib/utils/money";
+import { PencilIcon, TrashBinIcon, EyeIcon } from "@/icons";
 
 interface StoresClientProps {
   initialData: PaginatedStores | null;
@@ -37,22 +42,75 @@ interface StoresClientProps {
   currentStatus: string;
 }
 
-function EmptyState({ onCreate }: { onCreate: () => void }) {
-  return (
-    <div className="flex flex-col items-center justify-center py-16 px-4">
-      <FolderIcon className="mb-4 h-16 w-16 text-gray-300 dark:text-gray-600" />
-      <h3 className="mb-2 text-lg font-semibold text-gray-800 dark:text-white/90">
-        Aucun point de vente enregistre
-      </h3>
-      <p className="mb-6 max-w-md text-center text-sm text-gray-500 dark:text-gray-400">
-        Créez votre première boutique pour commencer la supervision.
+const STATUS_LABELS: Record<string, { label: string; color: "success" | "light" | "warning" }> = {
+  ACTIVE: { label: "Actif", color: "success" },
+  INACTIVE: { label: "Inactif", color: "light" },
+  ARCHIVED: { label: "Archivé", color: "warning" },
+};
+
+const STATUS_OPTIONS = [
+  { value: "", label: "Tous les statuts" },
+  { value: "ACTIVE", label: "Actifs" },
+  { value: "INACTIVE", label: "Inactifs" },
+];
+
+const primaryBtn =
+  "inline-flex min-h-11 items-center justify-center rounded-lg bg-brand-500 px-5 py-2 text-body font-medium text-white hover:bg-brand-600 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500";
+const secondaryBtn =
+  "inline-flex min-h-11 items-center justify-center rounded-lg border border-gray-300 px-5 py-2 text-body font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/[0.05]";
+const selectClass =
+  "h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-body text-gray-800 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90";
+const textareaClass =
+  "w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-body text-gray-800 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90";
+
+type MoneyLine = { currency: string; amount: number };
+
+/** Une ligne par devise d'origine : ventes, dépenses et résultat ne se mélangent jamais entre devises. */
+function resultByCurrency(ventes: MoneyLine[] = [], depenses: MoneyLine[] = []) {
+  const currencies = Array.from(
+    new Set([...ventes, ...depenses].map((line) => line.currency)),
+  ).filter(isCurrency) as Currency[];
+  return currencies.map((currency) => {
+    const sales = ventes.find((l) => l.currency === currency)?.amount ?? 0;
+    const spent = depenses.find((l) => l.currency === currency)?.amount ?? 0;
+    return { currency, sales, spent, result: sales - spent };
+  });
+}
+
+function StoreFigures({ store }: { store: Pick<StoreListItem, "ventesParDevise" | "depensesParDevise"> }) {
+  const lines = resultByCurrency(store.ventesParDevise, store.depensesParDevise);
+  if (lines.length === 0) {
+    return (
+      <p className="text-body text-gray-500 dark:text-gray-400">
+        Aucune vente ni dépense enregistrée.
       </p>
-      <button
-        onClick={onCreate}
-        className="inline-flex items-center gap-2 rounded-lg bg-brand-500 px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-600"
-      >
-        <PlusIcon /> Créer un point de vente
-      </button>
+    );
+  }
+  return (
+    <div className="space-y-3">
+      {lines.map((line) => (
+        <dl key={line.currency} className="space-y-1 text-body">
+          <div className="flex items-baseline justify-between gap-3">
+            <dt className="text-gray-500 dark:text-gray-400">Ventes</dt>
+            <dd><Money amount={line.sales} currency={line.currency} className="font-medium text-gray-800 dark:text-white/90" /></dd>
+          </div>
+          <div className="flex items-baseline justify-between gap-3">
+            <dt className="text-gray-500 dark:text-gray-400">Dépenses</dt>
+            <dd><Money amount={line.spent} currency={line.currency} className="font-medium text-gray-800 dark:text-white/90" /></dd>
+          </div>
+          <div className="flex items-baseline justify-between gap-3">
+            <dt className="text-gray-500 dark:text-gray-400">Résultat</dt>
+            <dd>
+              <Money
+                amount={line.result}
+                currency={line.currency}
+               
+                className={`font-semibold ${line.result >= 0 ? "text-success-600 dark:text-success-500" : "text-error-600 dark:text-error-500"}`}
+              />
+            </dd>
+          </div>
+        </dl>
+      ))}
     </div>
   );
 }
@@ -65,72 +123,50 @@ function StoreCard({
   onAssociate,
   onCapitals,
 }: {
-  store: any;
+  store: StoreListItem;
   onView: () => void;
   onEdit: () => void;
   onArchive: () => void;
   onAssociate: () => void;
   onCapitals: () => void;
 }) {
-  const statusColors: Record<string, string> = {
-    ACTIVE: "bg-success-500/10 text-success-500",
-    INACTIVE: "bg-gray-500/10 text-gray-500",
-    ARCHIVED: "bg-error-500/10 text-error-500",
-  };
+  const status = STATUS_LABELS[store.status] ?? { label: store.status, color: "light" as const };
 
   return (
     <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
-      <div className="flex items-start justify-between">
-        <div className="min-w-0 flex-1">
-          <h4 className="text-base font-semibold text-gray-800 dark:text-white/90">
-            {store.designation}
-          </h4>
-          <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-            {store.reference}
-          </p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${statusColors[store.status] || ""}`}>
-              {store.status}
-            </span>
-          </div>
-          <div className="mt-2 flex items-center gap-3 text-xs text-gray-500">
-            <span>{store.nbAgents} agent(s)</span>
-            <span>{store.nbProducts} produit(s)</span>
-          </div>
+      <div className="min-w-0">
+        <h3 className="break-words text-value font-semibold text-brand-800 dark:text-white/90">
+          {store.designation}
+        </h3>
+        <p className="mt-0.5 text-body text-gray-500 dark:text-gray-400">{store.reference}</p>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <Badge color={status.color}>{status.label}</Badge>
+          <span className="text-body text-gray-500 dark:text-gray-400">
+            <span className="tabular-nums">{store.nbAgents}</span> agent{store.nbAgents > 1 ? "s" : ""} ·{" "}
+            <span className="tabular-nums">{store.nbProducts}</span> article{store.nbProducts > 1 ? "s" : ""}
+          </span>
         </div>
       </div>
-      <div className="mt-4 grid grid-cols-3 gap-3 border-t border-gray-100 pt-4 dark:border-gray-800">
-        <div>
-          <p className="text-xs text-gray-500">CA</p>
-          <p className="text-sm font-semibold">{store.chiffreAffaires}</p>
-        </div>
-        <div>
-          <p className="text-xs text-gray-500">Dépenses</p>
-          <p className="text-sm font-semibold">{store.depenses}</p>
-        </div>
-        <div>
-          <p className="text-xs text-gray-500">Résultat</p>
-          <p className={`text-sm font-semibold ${store.chiffreAffaires - store.depenses >= 0 ? "text-success-500" : "text-error-500"}`}>
-            {store.chiffreAffaires - store.depenses}
-          </p>
-        </div>
+      <div className="mt-4 border-t border-gray-100 pt-4 dark:border-gray-800">
+        <StoreFigures store={store} />
       </div>
-      <div className="mt-4 flex flex-wrap gap-2 border-t border-gray-100 pt-4 dark:border-gray-800">
-        <button onClick={onView} className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-100 dark:text-gray-400">
-          <EyeIcon className="h-4 w-4" /> Voir
+      <div className="mt-4 flex items-center gap-2 border-t border-gray-100 pt-4 dark:border-gray-800">
+        <button
+          type="button"
+          onClick={onView}
+          className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-brand-500 px-4 py-2 text-body font-medium text-white hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
+        >
+          <EyeIcon className="h-4 w-4" aria-hidden="true" /> Voir le détail
         </button>
-        <button onClick={onEdit} className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-100 dark:text-gray-400">
-          <PencilIcon className="h-4 w-4" /> Modifier
-        </button>
-        <button onClick={onAssociate} className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium text-brand-500 hover:bg-brand-500/10">
-          Associer produits
-        </button>
-        <button onClick={onCapitals} className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium text-brand-500 hover:bg-brand-500/10">
-          Gérer les capitaux
-        </button>
-        <button onClick={onArchive} className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium text-warning-500 hover:bg-warning-500/10">
-          Archiver
-        </button>
+        <CardActionMenu
+          label={`Plus d'actions pour le point de vente ${store.designation}`}
+          items={[
+            { label: "Modifier", onClick: onEdit },
+            { label: "Associer des articles", onClick: onAssociate },
+            { label: "Gérer les capitaux", onClick: onCapitals },
+            { label: "Archiver", onClick: onArchive, disabled: store.status === "ARCHIVED" },
+          ]}
+        />
       </div>
     </div>
   );
@@ -269,7 +305,7 @@ export default function StoresClient({
     if (res.success) {
       setPaymentStatus(res.data.status);
       if (res.data.paid) {
-        setActionMessage("Boutique activee avec succes!");
+        setActionMessage("Boutique activée avec succès.");
         setTimeout(async () => {
           setCreateDrawerOpen(false);
           setCreateStep(1);
@@ -280,9 +316,9 @@ export default function StoresClient({
           await refreshData();
         }, 1500);
       } else if (res.data.status === "FAILED") {
-        setActionMessage("Le paiement a echoue. Vous pouvez reessayer.");
+        setActionMessage("Le paiement a échoué. Vous pouvez réessayer.");
       } else {
-        setActionMessage("Paiement en attente. Veuillez verifier plus tard.");
+        setActionMessage("Paiement en attente. Vérifiez à nouveau dans quelques instants.");
       }
     } else {
       setActionMessage(res.message);
@@ -471,6 +507,17 @@ export default function StoresClient({
     }
   };
 
+  const openCreate = () => {
+    setCreateStep(1);
+    setCreateInfo({ designation: "", description: "", coordonnes: [{ title: "Adresse", content: "" }], phone: "" });
+    setStoreId(null);
+    setOrderNumber("");
+    setPaymentStatus("");
+    setFormErrors({});
+    setActionMessage("");
+    setCreateDrawerOpen(true);
+  };
+
   const handleSearch = () => {
     navigateWithParams({ search: searchQuery, status: statusFilter, page: "1" });
   };
@@ -482,61 +529,39 @@ export default function StoresClient({
     <>
       <ResourcePageShell
         title="Points de vente"
-        description="Gérer les points de vente de votre entreprise"
+        description="Vos boutiques, avec leurs ventes, dépenses et résultat par devise."
         metrics={
           metrics ? (
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-              <MetricCard label="Total" value={metrics.total} />
-              <MetricCard label="Actives" value={metrics.actives} />
-              <MetricCard label="Inactives" value={metrics.inactives} />
-              <MetricCard label="Agents" value={metrics.totalAgents} />
-            </div>
+            <p className="text-body text-gray-600 dark:text-gray-400">
+              <span className="tabular-nums font-semibold text-brand-800 dark:text-white/90">{metrics.total}</span>{" "}
+              point{metrics.total > 1 ? "s" : ""} de vente ·{" "}
+              <span className="tabular-nums">{metrics.actives}</span> actif{metrics.actives > 1 ? "s" : ""} ·{" "}
+              <span className="tabular-nums">{metrics.totalAgents}</span> agent{metrics.totalAgents > 1 ? "s" : ""}
+            </p>
           ) : null
         }
         toolbar={
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex flex-1 items-center gap-3">
-              <input
-                type="text"
-                placeholder="Rechercher un point de vente..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && handleSearch()}
-                className="h-10 w-full max-w-xs rounded-lg border border-gray-300 px-4 text-sm dark:border-gray-700 dark:bg-gray-900"
-              />
-              <select
-                value={statusFilter}
-                onChange={(e) => {
-                  setStatusFilter(e.target.value);
-                  navigateWithParams({ status: e.target.value, page: "1" });
-                }}
-                className="h-10 rounded-lg border border-gray-300 px-3 text-sm dark:border-gray-700 dark:bg-gray-900"
-              >
-                <option value="">Tous</option>
-                <option value="ACTIVE">Active</option>
-                <option value="INACTIVE">Inactive</option>
-              </select>
-            </div>
-            <button
-              onClick={() => {
-                setCreateStep(1);
-                setCreateInfo({ designation: "", description: "", coordonnes: [{ title: "Adresse", content: "" }], phone: "" });
-                setStoreId(null);
-                setOrderNumber("");
-                setPaymentStatus("");
-                setFormErrors({});
-                setActionMessage("");
-                setCreateDrawerOpen(true);
-              }}
-              className="inline-flex items-center gap-2 rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-600"
-            >
-              <PlusIcon /> Nouveau point de vente
-            </button>
-          </div>
+          <ListToolbar
+            idPrefix="pdv"
+            searchLabel="Rechercher un point de vente"
+            searchPlaceholder="Rechercher un point de vente"
+            searchValue={searchQuery}
+            onSearchChange={setSearchQuery}
+            onSearch={handleSearch}
+            statusLabel="Filtrer par statut"
+            statusValue={statusFilter}
+            statusOptions={STATUS_OPTIONS}
+            onStatusChange={(value) => {
+              setStatusFilter(value);
+              navigateWithParams({ search: searchQuery, status: value, page: "1" });
+            }}
+            actionLabel="Nouveau point de vente"
+            onAction={openCreate}
+          />
         }
         content={
           isEmpty ? null : (
-            <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {items.map((s) => (
                 <StoreCard
                   key={s.id}
@@ -558,12 +583,26 @@ export default function StoresClient({
         }
         emptyState={
           isEmpty ? (
-            <EmptyState
-              onCreate={() => {
-                setCreateStep(1);
-                setCreateDrawerOpen(true);
-              }}
-            />
+            currentSearch !== "" || currentStatus !== "" ? (
+              <EmptyState
+                title="Aucun point de vente trouvé"
+                description="Aucun point de vente ne correspond à votre recherche."
+                action={{
+                  label: "Afficher tous les points de vente",
+                  onClick: () => {
+                    setSearchQuery("");
+                    setStatusFilter("");
+                    navigateWithParams({ page: "1" });
+                  },
+                }}
+              />
+            ) : (
+              <EmptyState
+                title="Aucun point de vente"
+                description="Créez votre première boutique pour suivre ses ventes et son équipe."
+                action={{ label: "Créer un point de vente", onClick: openCreate }}
+              />
+            )
           ) : undefined
         }
         pagination={
@@ -571,7 +610,7 @@ export default function StoresClient({
             <Pagination
               currentPage={data.page}
               totalPages={data.totalPages}
-              onPageChange={(p) => navigateWithParams({ page: String(p) })}
+              onPageChange={(p) => navigateWithParams({ search: currentSearch, status: currentStatus, page: String(p) })}
             />
           ) : null
         }
@@ -587,10 +626,12 @@ export default function StoresClient({
       >
         {createStep === 1 && (
           <div className="space-y-4">
-            <h4 className="font-medium text-gray-800 dark:text-white/90">Informations</h4>
+            <h4 className="text-value font-semibold text-brand-800 dark:text-white/90">Informations</h4>
             <div>
-              <Label>Désignation *</Label>
+              <Label htmlFor="pdv-designation">Nom du point de vente *</Label>
               <Input
+                id="pdv-designation"
+                required
                 value={createInfo.designation}
                 onChange={(e) => setCreateInfo({ ...createInfo, designation: e.target.value })}
                 error={!!formErrors.designation}
@@ -598,72 +639,84 @@ export default function StoresClient({
               />
             </div>
             <div>
-              <Label>Description *</Label>
+              <Label htmlFor="pdv-description">Description *</Label>
               <textarea
+                id="pdv-description"
+                required
                 value={createInfo.description}
                 onChange={(e) => setCreateInfo({ ...createInfo, description: e.target.value })}
                 rows={3}
-                className="h-20 w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+                className={textareaClass}
               />
+              {formErrors.description && <p className="mt-1.5 text-body text-error-600 dark:text-error-500">{formErrors.description}</p>}
             </div>
             <div>
-              <Label>Adresse</Label>
+              <Label htmlFor="pdv-adresse">Adresse</Label>
               <Input
+                id="pdv-adresse"
+                autoComplete="street-address"
                 value={createInfo.coordonnes[0]?.content ?? ""}
                 onChange={(e) => setCreateInfo({ ...createInfo, coordonnes: [{ title: "Adresse", content: e.target.value }] })}
               />
             </div>
-            {actionMessage && <p className="text-sm text-error-500">{actionMessage}</p>}
+            {actionMessage && <p role="alert" className="text-body text-error-600 dark:text-error-500">{actionMessage}</p>}
             <button
+              type="button"
               onClick={handleCreateStep1}
               disabled={actionLoading}
-              className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-50"
+              className={primaryBtn}
             >
-              {actionLoading ? "Création..." : "Créer"}
+              {actionLoading ? "Création…" : "Créer le point de vente"}
             </button>
           </div>
         )}
 
         {createStep === 2 && (
           <div className="space-y-4">
-            <h4 className="font-medium text-gray-800 dark:text-white/90">Étape 2: Paiement</h4>
+            <p className="text-body text-gray-500 dark:text-gray-400">Étape 2 sur 3</p>
+            <h4 className="text-value font-semibold text-brand-800 dark:text-white/90">Paiement</h4>
             <p className="text-sm text-gray-500">
-              La creation d'un point de vente coute <strong>50 USD</strong>.
+              La création d&apos;un point de vente coûte <strong>50 USD</strong>.
             </p>
             <div>
-              <Label>Devise de paiement</Label>
+              <Label htmlFor="pdv-devise-paiement">Devise de paiement</Label>
               <select
+                id="pdv-devise-paiement"
                 value={paymentCurrency}
                 onChange={(e) => setPaymentCurrency(e.target.value as "USD" | "CDF")}
-                className="h-11 w-full rounded-lg border border-gray-300 px-4 text-sm dark:border-gray-700 dark:bg-gray-900"
+                className={selectClass}
               >
-                <option value="USD">USD - 50 USD</option>
-                <option value="CDF">CDF - 50 x TAUX</option>
+                <option value="USD">USD (50 USD)</option>
+                <option value="CDF">CDF (paiement en francs congolais)</option>
               </select>
             </div>
             <div>
-              <Label>Téléphone Mobile Money *</Label>
+              <Label htmlFor="pdv-telephone">Téléphone Mobile Money *</Label>
               <Input
+                id="pdv-telephone"
+                type="tel"
+                autoComplete="tel"
+                required
                 value={createInfo.phone}
                 onChange={(e) => setCreateInfo({ ...createInfo, phone: e.target.value })}
                 placeholder="+243XXXXXXXXX"
               />
             </div>
-            <p className="text-xs text-gray-500">
-              Référence: {storeRef}
+            <p className="text-body text-gray-500">
+              Référence : {storeRef}
             </p>
-            {actionMessage && <p className="text-sm text-error-500">{actionMessage}</p>}
-            <div className="flex gap-3 pt-2">
+            {actionMessage && <p role="alert" className="text-body text-error-600 dark:text-error-500">{actionMessage}</p>}
+            <div className="flex flex-wrap gap-3 pt-2">
               <button
                 onClick={() => setCreateStep(1)}
-                className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-50"
+                className={secondaryBtn}
               >
                 Retour
               </button>
               <button
                 onClick={handleInitiatePayment}
                 disabled={actionLoading}
-                className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-50"
+                className={primaryBtn}
               >
                 {actionLoading ? "Paiement en cours..." : "Payer maintenant"}
               </button>
@@ -673,12 +726,13 @@ export default function StoresClient({
 
         {createStep === 3 && (
           <div className="space-y-4">
-            <h4 className="font-medium text-gray-800 dark:text-white/90">Étape 3: Vérification</h4>
+            <p className="text-body text-gray-500 dark:text-gray-400">Étape 3 sur 3</p>
+            <h4 className="text-value font-semibold text-brand-800 dark:text-white/90">Vérification</h4>
             <p className="text-sm text-gray-500">
-              Order Number: <strong>{orderNumber}</strong>
+              Numéro de commande : <strong>{orderNumber}</strong>
             </p>
             <p className="text-sm text-gray-500">
-              Montant: <strong>{paymentAmount} {paymentCurrency}</strong>
+              Montant : <strong>{paymentAmount} {paymentCurrency}</strong>
             </p>
             {paymentStatus && (
               <div className={`rounded-lg p-3 text-sm ${
@@ -686,21 +740,21 @@ export default function StoresClient({
                 paymentStatus === "FAILED" ? "bg-error-500/10 text-error-500" :
                 "bg-warning-500/10 text-warning-500"
               }`}>
-                Statut: {paymentStatus === "PAID" ? "Paye" : paymentStatus === "FAILED" ? "Echoue" : "En attente"}
+                Statut : {paymentStatus === "PAID" ? "Payé" : paymentStatus === "FAILED" ? "Échoué" : "En attente"}
               </div>
             )}
-            {actionMessage && <p className="text-sm text-error-500">{actionMessage}</p>}
-            <div className="flex gap-3 pt-2">
+            {actionMessage && <p role="alert" className="text-body text-error-600 dark:text-error-500">{actionMessage}</p>}
+            <div className="flex flex-wrap gap-3 pt-2">
               <button
                 onClick={() => setCreateStep(2)}
-                className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-50"
+                className={secondaryBtn}
               >
                 Retour
               </button>
               <button
                 onClick={handleVerifyPayment}
                 disabled={verificationLoading}
-                className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-50"
+                className={primaryBtn}
               >
                 {verificationLoading ? "Vérification..." : "Vérifier le paiement"}
               </button>
@@ -718,26 +772,28 @@ export default function StoresClient({
       >
         <div className="space-y-4">
           <div>
-            <Label>Désignation</Label>
+            <Label htmlFor="pdv-edit-designation">Nom du point de vente</Label>
             <Input
+              id="pdv-edit-designation"
               value={editData.designation}
               onChange={(e) => setEditData({ ...editData, designation: e.target.value })}
             />
           </div>
           <div>
-            <Label>Description</Label>
+            <Label htmlFor="pdv-edit-description">Description</Label>
             <textarea
+              id="pdv-edit-description"
               value={editData.description}
               onChange={(e) => setEditData({ ...editData, description: e.target.value })}
               rows={3}
-              className="h-20 w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+              className={textareaClass}
             />
           </div>
-          {actionMessage && <p className="text-sm text-error-500">{actionMessage}</p>}
+          {actionMessage && <p role="alert" className="text-body text-error-600 dark:text-error-500">{actionMessage}</p>}
           <button
             onClick={handleEdit}
             disabled={actionLoading}
-            className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-50"
+            className={primaryBtn}
           >
             {actionLoading ? "Modification..." : "Enregistrer"}
           </button>
@@ -749,37 +805,40 @@ export default function StoresClient({
         loading={actionLoading || verificationLoading}
         isOpen={viewDrawerOpen}
         onClose={() => setViewDrawerOpen(false)}
-        title="Details du point de vente"
+        title="Détail du point de vente"
         description={viewStore?.designation ?? ""}
       >
         {viewStore && (
           <div className="space-y-4">
             <details open className="group rounded-xl border border-gray-200 dark:border-gray-700">
               <summary className="cursor-pointer list-none px-4 py-3 text-sm font-medium text-gray-800 dark:text-white/90">
-                Informations generales
+                Informations générales
               </summary>
-              <div className="grid grid-cols-2 gap-4 border-t border-gray-100 p-4 dark:border-gray-800">
-                <div><Label>Référence</Label><p className="text-sm">{viewStore.reference}</p></div>
-                <div><Label>Statut</Label><p className="text-sm">{viewStore.status}</p></div>
-                <div className="col-span-2">
-                  <Label>Description</Label>
+              <div className="grid grid-cols-1 gap-4 border-t sm:grid-cols-2 border-gray-100 p-4 dark:border-gray-800">
+                <div><p className="text-body text-gray-500 dark:text-gray-400">Référence</p><p className="text-sm">{viewStore.reference}</p></div>
+                <div><p className="text-body text-gray-500 dark:text-gray-400">Statut</p><p className="text-body">{(STATUS_LABELS[viewStore.status]?.label) ?? viewStore.status}</p></div>
+                <div className="sm:col-span-2">
+                  <p className="text-body text-gray-500 dark:text-gray-400">Description</p>
                   <p className="whitespace-pre-wrap break-words text-sm">{viewStore.description}</p>
                 </div>
-                <div><Label>Agents</Label><p className="text-sm">{viewStore.nbAgents}</p></div>
-                <div><Label>Produits</Label><p className="text-sm">{viewStore.nbProducts}</p></div>
-                <div><Label>Chiffre d'affaires</Label><p className="text-sm">{viewStore.chiffreAffaires}</p></div>
+                <div><p className="text-body text-gray-500 dark:text-gray-400">Agents</p><p className="text-sm">{viewStore.nbAgents}</p></div>
+                <div><p className="text-body text-gray-500 dark:text-gray-400">Articles</p><p className="text-body">{viewStore.nbProducts}</p></div>
+                <div className="sm:col-span-2">
+                  <p className="mb-2 text-body text-gray-500 dark:text-gray-400">Ventes, dépenses et résultat</p>
+                  <StoreFigures store={viewStore} />
+                </div>
               </div>
             </details>
 
             {viewStore.coordonnes?.length > 0 && (
               <details className="group rounded-xl border border-gray-200 dark:border-gray-700">
                 <summary className="cursor-pointer list-none px-4 py-3 text-sm font-medium text-gray-800 dark:text-white/90">
-                  Coordonnees ({viewStore.coordonnes.length})
+                  Coordonnées ({viewStore.coordonnes.length})
                 </summary>
                 <div className="space-y-3 border-t border-gray-100 p-4 dark:border-gray-800">
                   {viewStore.coordonnes.map((c: any, i: number) => (
                     <div key={i}>
-                      <Label>{c.title}</Label>
+                      <p className="text-body font-medium text-gray-600 dark:text-gray-400">{c.title}</p>
                       <p className="whitespace-pre-wrap break-words text-sm text-gray-500">{c.content}</p>
                     </div>
                   ))}
@@ -789,23 +848,24 @@ export default function StoresClient({
 
             <details className="group rounded-xl border border-gray-200 dark:border-gray-700">
               <summary className="cursor-pointer list-none px-4 py-3 text-sm font-medium text-gray-800 dark:text-white/90">
-                Produits associés ({storeProducts.length})
+                Articles associés ({storeProducts.length})
               </summary>
               <div className="space-y-2 border-t border-gray-100 p-4 dark:border-gray-800">
                 {storeProducts.length === 0 ? (
-                  <p className="text-sm text-gray-500">Aucun produit associé.</p>
+                  <p className="text-sm text-gray-500">Aucun article associé à ce point de vente.</p>
                 ) : storeProducts.map((sp) => (
                   <details key={`${sp.productId}-${sp.anneeId}`} className="rounded-lg border border-gray-200 dark:border-gray-700">
-                    <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2 text-sm font-medium">
+                    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 py-2 text-body font-medium">
                       <span>{sp.designation}</span>
-                      <span className="text-xs text-gray-500">Qte: {sp.qte}</span>
+                      <span className="text-body text-gray-500">Quantité : {sp.qte}</span>
                     </summary>
                     <div className="space-y-3 border-t border-gray-100 px-3 py-3 dark:border-gray-800">
-                      <p className="text-xs text-gray-500">{sp.anneeLabel}</p>
+                      <p className="text-body text-gray-500">{sp.anneeLabel}</p>
                       <div className="flex flex-wrap items-end gap-3">
                         <div className="min-w-32 flex-1">
-                          <Label>Quantité en stock</Label>
+                          <Label htmlFor={`pdv-qte-${sp.productId}-${sp.anneeId}`}>Quantité en stock</Label>
                           <Input
+                            id={`pdv-qte-${sp.productId}-${sp.anneeId}`}
                             type="number"
                             min="0"
                             step={1}
@@ -821,17 +881,17 @@ export default function StoresClient({
                         <button
                           onClick={() => handleUpdateStockQuantity(sp.productId, sp.anneeId)}
                           disabled={actionLoading}
-                          className="h-11 rounded-lg bg-brand-500 px-3 text-xs font-medium text-white hover:bg-brand-600 disabled:opacity-50"
+                          className={primaryBtn}
                         >
                           Enregistrer
                         </button>
                         <button
                           onClick={() => handleRemoveStoreProduct(sp.productId, sp.anneeId)}
                           disabled={actionLoading || sp.qte > 0}
-                          className="inline-flex h-11 items-center gap-1 rounded-lg px-3 text-xs font-medium text-error-500 hover:bg-error-500/10 disabled:cursor-not-allowed disabled:opacity-50"
-                          title={sp.qte > 0 ? "Ramenez la quantite a zero avant le retrait" : "Retirer ce produit"}
+                          className="inline-flex min-h-11 items-center gap-1 rounded-lg px-3 text-body font-medium text-error-600 hover:bg-error-50 disabled:cursor-not-allowed disabled:opacity-50"
+                          title={sp.qte > 0 ? "Ramenez la quantité à zéro avant le retrait" : "Retirer cet article"}
                         >
-                          <TrashBinIcon className="h-4 w-4" /> Retirer
+                          <TrashBinIcon className="h-4 w-4" aria-hidden="true" /> Retirer
                         </button>
                       </div>
                     </div>
@@ -839,7 +899,7 @@ export default function StoresClient({
                 ))}
               </div>
             </details>
-            {actionMessage && <p className="text-sm text-error-500">{actionMessage}</p>}
+            {actionMessage && <p role="alert" className="text-body text-error-600 dark:text-error-500">{actionMessage}</p>}
           </div>
         )}
       </Drawer>
@@ -854,14 +914,14 @@ export default function StoresClient({
         <div className="space-y-5">
           {capitalStore?.capitals?.length > 0 && (
             <div className="space-y-2">
-              <h4 className="text-sm font-medium text-gray-800 dark:text-white/90">Capitaux enregistres</h4>
+              <h4 className="text-value font-semibold text-brand-800 dark:text-white/90">Capitaux enregistrés</h4>
               {capitalStore.capitals.map((capital: any) => (
                 <div key={capital.id} className="flex items-center justify-between rounded-lg border border-gray-200 p-3 dark:border-gray-700">
                   <div>
                     <p className="text-sm font-medium text-gray-800 dark:text-white/90">
-                      {capital.amount.toLocaleString("fr-FR")} {capital.currency}
+                      <Money amount={capital.amount} currency={capital.currency} />
                     </p>
-                    <p className="text-xs text-gray-500">
+                    <p className="text-body text-gray-500">
                       {availableAnnees.find((annee) => annee.id === capital.anneeId)?.label ?? "Exercice"} - {capital.status}
                     </p>
                   </div>
@@ -877,18 +937,18 @@ export default function StoresClient({
                         });
                         setActionMessage("");
                       }}
-                      className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
+                      className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
                       aria-label="Modifier le capital"
                     >
-                      <PencilIcon className="h-4 w-4" />
+                      <PencilIcon className="h-4 w-4" aria-hidden="true" />
                     </button>
                     <button
                       onClick={() => handleDeleteCapital(capital.id)}
                       disabled={actionLoading}
-                      className="rounded-lg p-2 text-error-500 hover:bg-error-500/10 disabled:opacity-50"
+                      className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-error-600 hover:bg-error-50 disabled:opacity-50"
                       aria-label="Supprimer le capital"
                     >
-                      <TrashBinIcon className="h-4 w-4" />
+                      <TrashBinIcon className="h-4 w-4" aria-hidden="true" />
                     </button>
                   </div>
                 </div>
@@ -902,11 +962,12 @@ export default function StoresClient({
             </h4>
             <div className="space-y-4">
               <div>
-                <Label>Exercice *</Label>
+                <Label htmlFor="pdv-capital-exercice">Exercice *</Label>
                 <select
+                  id="pdv-capital-exercice"
                   value={capitalForm.anneeId}
                   onChange={(e) => setCapitalForm({ ...capitalForm, anneeId: e.target.value })}
-                  className="h-11 w-full rounded-lg border border-gray-300 px-4 text-sm dark:border-gray-700 dark:bg-gray-900"
+                  className={selectClass}
                 >
                   <option value="">Sélectionner un exercice actif</option>
                   {availableAnnees.map((annee) => (
@@ -914,10 +975,11 @@ export default function StoresClient({
                   ))}
                 </select>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <Label>Montant *</Label>
+                  <Label htmlFor="pdv-capital-montant">Montant *</Label>
                   <Input
+                    id="pdv-capital-montant"
                     type="number"
                     min="0"
                     value={capitalForm.amount}
@@ -925,11 +987,12 @@ export default function StoresClient({
                   />
                 </div>
                 <div>
-                  <Label>Devise *</Label>
+                  <Label htmlFor="pdv-capital-devise">Devise *</Label>
                   <select
+                    id="pdv-capital-devise"
                     value={capitalForm.currency}
                     onChange={(e) => setCapitalForm({ ...capitalForm, currency: e.target.value as "USD" | "CDF" })}
-                    className="h-11 w-full rounded-lg border border-gray-300 px-4 text-sm dark:border-gray-700 dark:bg-gray-900"
+                    className={selectClass}
                   >
                     <option value="CDF">CDF</option>
                     <option value="USD">USD</option>
@@ -937,24 +1000,25 @@ export default function StoresClient({
                 </div>
               </div>
               <div>
-                <Label>Statut *</Label>
+                <Label htmlFor="pdv-capital-statut">Statut *</Label>
                 <select
+                  id="pdv-capital-statut"
                   value={capitalForm.status}
                   onChange={(e) => setCapitalForm({ ...capitalForm, status: e.target.value as typeof capitalForm.status })}
-                  className="h-11 w-full rounded-lg border border-gray-300 px-4 text-sm dark:border-gray-700 dark:bg-gray-900"
+                  className={selectClass}
                 >
                   <option value="PENDING">En attente</option>
                   <option value="ACTIVE">Actif</option>
-                  <option value="CLOSED">Clôture</option>
-                  <option value="CANCELLED">Annule</option>
+                  <option value="CLOSED">Clôturé</option>
+                  <option value="CANCELLED">Annulé</option>
                 </select>
               </div>
-              {actionMessage && <p className="text-sm text-error-500">{actionMessage}</p>}
-              <div className="flex gap-3">
+              {actionMessage && <p role="alert" className="text-body text-error-600 dark:text-error-500">{actionMessage}</p>}
+              <div className="flex flex-wrap gap-3">
                 {capitalId && (
                   <button
                     onClick={resetCapitalForm}
-                    className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-50"
+                    className={secondaryBtn}
                   >
                     Annuler
                   </button>
@@ -962,7 +1026,7 @@ export default function StoresClient({
                 <button
                   onClick={handleSaveCapital}
                   disabled={actionLoading || !capitalForm.anneeId}
-                  className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-50"
+                  className={primaryBtn}
                 >
                   {actionLoading ? "Enregistrement..." : capitalId ? "Modifier" : "Ajouter"}
                 </button>
@@ -977,16 +1041,17 @@ export default function StoresClient({
         loading={actionLoading || verificationLoading}
         isOpen={associateDrawerOpen}
         onClose={() => setAssociateDrawerOpen(false)}
-        title="Associer des produits"
-        description="Selectionnez les produits a associer a cette boutique"
+        title="Associer des articles"
+        description="Choisissez l'exercice, puis les articles à associer à ce point de vente."
       >
         <div className="space-y-4">
           <div>
-            <Label>Exercice *</Label>
+            <Label htmlFor="pdv-associer-exercice">Exercice *</Label>
             <select
+              id="pdv-associer-exercice"
               value={selectedAnneeId}
               onChange={(e) => setSelectedAnneeId(e.target.value)}
-              className="h-11 w-full rounded-lg border border-gray-300 px-4 text-sm dark:border-gray-700 dark:bg-gray-900"
+              className={selectClass}
             >
               <option value="">Sélectionner un exercice</option>
               {availableAnnees.map((a) => (
@@ -995,14 +1060,22 @@ export default function StoresClient({
             </select>
           </div>
           <div>
-            <Label>Produits *</Label>
-            <div className="max-h-60 overflow-y-auto rounded-lg border border-gray-200 dark:border-gray-700">
-              {availableProducts.map((p) => (
-                <details key={p.id} className="border-b border-gray-100 last:border-b-0 dark:border-gray-800">
-                  <summary className="cursor-pointer list-none px-4 py-3 text-sm font-medium hover:bg-gray-50 dark:hover:bg-white/[0.05]">
-                    {p.designation}
-                  </summary>
-                  <label className="flex cursor-pointer items-center gap-3 border-t border-gray-100 px-4 py-3 text-sm text-gray-500 dark:border-gray-800">
+            <p className="mb-1.5 text-body font-medium text-gray-700 dark:text-gray-400" id="pdv-associer-articles">Articles *</p>
+            {availableProducts.length === 0 ? (
+              <p className="text-body text-gray-500 dark:text-gray-400">
+                Aucun article disponible. Créez d&apos;abord un article dans le catalogue.
+              </p>
+            ) : (
+              <div
+                role="group"
+                aria-labelledby="pdv-associer-articles"
+                className="max-h-72 overflow-y-auto rounded-lg border border-gray-200 dark:border-gray-700"
+              >
+                {availableProducts.map((p) => (
+                  <label
+                    key={p.id}
+                    className="flex min-h-11 cursor-pointer items-center gap-3 border-b border-gray-100 px-4 py-2 text-body last:border-b-0 hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-white/[0.05]"
+                  >
                     <input
                       type="checkbox"
                       checked={selectedProductIds.includes(p.id)}
@@ -1013,35 +1086,27 @@ export default function StoresClient({
                           setSelectedProductIds(selectedProductIds.filter((id) => id !== p.id));
                         }
                       }}
-                      className="h-4 w-4 rounded border-gray-300"
+                      className="h-5 w-5 rounded border-gray-300"
                     />
-                    Associer le produit - {p.code}
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-medium text-gray-800 dark:text-white/90">{p.designation}</span>
+                      <span className="block text-body text-gray-500">{p.code}</span>
+                    </span>
                   </label>
-                </details>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
-          {actionMessage && <p className="text-sm text-error-500">{actionMessage}</p>}
+          {actionMessage && <p role="alert" className="text-body text-error-600 dark:text-error-500">{actionMessage}</p>}
           <button
             onClick={handleAssociate}
             disabled={actionLoading || !selectedAnneeId || selectedProductIds.length === 0}
-            className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-50"
+            className={primaryBtn}
           >
-            {actionLoading ? "Association..." : "Associer les produits"}
+            {actionLoading ? "Association…" : "Associer les articles"}
           </button>
         </div>
       </Drawer>
     </>
-  );
-}
-
-function MetricCard({ label, value }: { label: string; value: number | string }) {
-  return (
-    <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-white/[0.03]">
-      <p className="text-sm text-gray-500 dark:text-gray-400">{label}</p>
-      <p className="mt-1 text-2xl font-bold text-gray-800 dark:text-white/90">
-        {typeof value === "number" ? value.toLocaleString("fr-FR") : value}
-      </p>
-    </div>
   );
 }

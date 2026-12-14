@@ -101,7 +101,7 @@ export default function ContactForm() {
             setErrors({});
             setSent(false);
           }}
-          className="mt-6 rounded-lg border border-gray-200 bg-white px-5 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"
+          className="mt-6 min-h-11 rounded-lg border border-gray-200 bg-white px-5 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"
         >
           Envoyer un autre message
         </button>
@@ -135,7 +135,7 @@ export default function ContactForm() {
           className={errors.name ? errorInputClass : inputClass}
         />
         {errors.name && (
-          <p className="mt-1 text-xs text-red-500">{errors.name}</p>
+          <p className="mt-1 text-sm text-red-500">{errors.name}</p>
         )}
       </div>
 
@@ -158,7 +158,7 @@ export default function ContactForm() {
           className={errors.email ? errorInputClass : inputClass}
         />
         {errors.email && (
-          <p className="mt-1 text-xs text-red-500">{errors.email}</p>
+          <p className="mt-1 text-sm text-red-500">{errors.email}</p>
         )}
       </div>
 
@@ -206,7 +206,7 @@ export default function ContactForm() {
           <option value="autre">Autre</option>
         </select>
         {errors.subject && (
-          <p className="mt-1 text-xs text-red-500">{errors.subject}</p>
+          <p className="mt-1 text-sm text-red-500">{errors.subject}</p>
         )}
       </div>
 
@@ -228,7 +228,7 @@ export default function ContactForm() {
           className={`${errors.message ? errorInputClass : inputClass} resize-y`}
         />
         {errors.message && (
-          <p className="mt-1 text-xs text-red-500">{errors.message}</p>
+          <p className="mt-1 text-sm text-red-500">{errors.message}</p>
         )}
       </div>
 

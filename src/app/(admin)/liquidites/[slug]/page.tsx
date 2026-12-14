@@ -52,6 +52,7 @@ export default async function LiquiditesPage({
     storeDesignation = store.designation;
   }
 
+
   let initialData: any = null;
   try {
     const result = await getLiquidites(anneeId, shopId);
@@ -84,6 +85,7 @@ export default async function LiquiditesPage({
     <LiquiditesClient
       shopId={shopId}
       anneeId={anneeId}
+      slug={slug}
       initialData={initialData}
       role={shell.account.type}
     />

@@ -547,6 +547,9 @@ export async function createAnnee(input: {
   }
 }
 
+/** Délai avant de pouvoir relancer une demande de paiement encore en attente (évite un double prélèvement). */
+const PENDING_RETRY_DELAY_MS = 5 * 60 * 1000;
+
 export async function initiateAnneePayment(input: {
   anneeId: string;
   phone: string;
@@ -569,11 +572,22 @@ export async function initiateAnneePayment(input: {
       return { success: false, message: "Seul un exercice en attente peut être payé." };
     }
     if (annee.provider?.orderNumber && annee.provider.status === "PENDING") {
-      return {
-        success: true,
-        message: "Paiement déjà initié.",
-        data: { orderNumber: annee.provider.orderNumber },
-      };
+      /* Relance sûre : on interroge d'abord l'opérateur sur la demande existante. */
+      const previous = await checkStatus(annee.provider.orderNumber);
+      if (previous.success && previous.status === "SUCCES") {
+        const applied = await applyAnneePayment(input.anneeId, previous, tenantId);
+        revalidatePath("/annees");
+        return { success: true, message: applied.message, data: { orderNumber: annee.provider.orderNumber } };
+      }
+      const waitingSince = (annee as { updatedAt?: Date }).updatedAt?.getTime() ?? 0;
+      const stillLive = !previous.success || previous.status === "EN_ATTENTE";
+      if (stillLive && Date.now() - waitingSince < PENDING_RETRY_DELAY_MS) {
+        return {
+          success: true,
+          message: "Paiement déjà initié. Validez-le sur votre téléphone, ou relancez dans quelques minutes.",
+          data: { orderNumber: annee.provider.orderNumber },
+        };
+      }
     }
 
     /* Le code promo choisi à la création est reconduit, revalidé (période, quota). */
@@ -719,7 +733,12 @@ export async function updateAnnee(
       return { success: false, message: "Exercice introuvable." };
     }
 
-    if (annee.status !== "PENDING" || annee.provider?.status === "PAID" || annee.provider?.orderNumber) {
+    const datesLocked =
+      annee.status !== "PENDING" ||
+      annee.provider?.status === "PAID" ||
+      Boolean(annee.provider?.orderNumber);
+
+    if (datesLocked) {
       return { success: false, message: "Les dates d’un exercice payé ou en cours de paiement ne peuvent pas être modifiées." };
     }
 
@@ -750,7 +769,13 @@ export async function updateAnnee(
       return { success: false, message: "Un exercice pour cette année calendaire existe déjà." };
     }
 
-    await Annee.updateOne({ _id: id, tenantId, status: "PENDING", "provider.status": { $ne: "PAID" }, "provider.orderNumber": null }, { $set: { debut, fin, slug: slugify(`${anneeNumerique}-${anneeNumerique}`) } });
+    const changes: Record<string, unknown> = {
+      debut,
+      fin,
+      slug: slugify(`${anneeNumerique}-${anneeNumerique}`),
+    };
+
+    await Annee.updateOne({ _id: id, tenantId, status: "PENDING", "provider.status": { $ne: "PAID" }, "provider.orderNumber": null }, { $set: changes });
 
     revalidatePath("/annees");
 

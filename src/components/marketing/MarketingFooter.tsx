@@ -27,7 +27,7 @@ const FEATURES = [
   .filter((topic) => topic !== undefined);
 
 const heading = "mb-4 text-sm font-semibold uppercase tracking-wider text-white";
-const linkClass = "text-sm transition hover:text-white";
+const linkClass = "inline-flex min-h-11 items-center text-sm transition hover:text-white";
 const muted = { color: "rgba(255,255,255,0.6)" };
 
 export default function MarketingFooter() {
@@ -42,7 +42,7 @@ export default function MarketingFooter() {
       <div className="mx-auto grid max-w-7xl gap-10 px-6 py-14 sm:grid-cols-2 lg:grid-cols-4 lg:px-8">
         {/* Marque */}
         <div>
-          <Link href="/" aria-label="ELMES-TEKA">
+          <Link href="/" aria-label="ELMES-TEKA, accueil" className="inline-flex min-h-11 items-center">
             <Image src="/images/logo/logo-horizontal-blanc.svg" alt="ELMES-TEKA" width={180} height={40} className="h-10 w-auto" />
           </Link>
           <p className="mt-5 text-base font-semibold text-white">Votre activité, en temps réel.</p>
@@ -54,7 +54,7 @@ export default function MarketingFooter() {
         {/* Accès rapide */}
         <nav aria-label="Accès rapide">
           <h2 className={heading}>Accès rapide</h2>
-          <ul className="space-y-2.5">
+          <ul className="space-y-0">
             {QUICK_LINKS.map((link) => (
               <li key={link.href}>
                 <Link href={link.href} className={linkClass} style={muted}>{link.label}</Link>
@@ -66,7 +66,7 @@ export default function MarketingFooter() {
         {/* Fonctionnalités */}
         <nav aria-label="Fonctionnalités">
           <h2 className={heading}>Fonctionnalités</h2>
-          <ul className="space-y-2.5">
+          <ul className="space-y-0">
             {FEATURES.map((topic) => (
               <li key={topic.slug}>
                 <Link href={`/guide/${topic.slug}`} className={linkClass} style={muted}>{topic.title}</Link>
@@ -86,7 +86,7 @@ export default function MarketingFooter() {
       </div>
 
       <div className="border-t" style={{ borderColor: "rgba(255,255,255,0.08)" }}>
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-6 py-5 text-xs sm:flex-row lg:px-8" style={{ color: "rgba(255,255,255,0.35)" }}>
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-6 py-5 text-sm sm:flex-row lg:px-8" style={{ color: "rgba(255,255,255,0.65)" }}>
           <span>© 2026 ELMES · Tous droits réservés</span>
           <span>Conçu et développé pour l&apos;Afrique</span>
         </div>

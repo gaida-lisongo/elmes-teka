@@ -109,11 +109,12 @@
   .et-dock-link {
     display: flex;
     align-items: center;
-    padding: 7px 14px;
+    min-height: 44px;
+    padding: 0 14px;
     border-radius: 100px;
-    font-size: 0.8125rem;
+    font-size: 0.875rem;
     font-weight: 500;
-    color: rgba(255,255,255,0.60);
+    color: rgba(255,255,255,0.78);
     transition: color 0.2s ease, background 0.2s ease;
     white-space: nowrap;
     text-decoration: none;
@@ -135,17 +136,20 @@
   /* Téléphone : menu compact (logo, Packs, Événements, Commencer) qui tient en 320 px. */
   @media (max-width: 639px) {
     .et-dock-link {
-      padding: 6px 9px;
-      font-size: 0.78rem;
+      padding: 0 8px;
+      font-size: 0.875rem;
     }
   }
 }
 
 .et-dock-cta {
   margin-left: 2px;
-  padding: 7px 18px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 18px;
   border-radius: 100px;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   font-weight: 700;
   color: #fff;
   background: linear-gradient(135deg, #3988FF 0%, #124A99 100%);
@@ -445,7 +449,7 @@
     padding: 4px 5px;
   }
   .et-dock-cta {
-    padding: 6px 13px;
-    font-size: 0.78rem;
+    padding: 0 12px;
+    font-size: 0.875rem;
   }
 }

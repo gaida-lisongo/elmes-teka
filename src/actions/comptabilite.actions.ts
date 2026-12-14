@@ -3,6 +3,7 @@
 import { Types } from "mongoose";
 
 import { requireTenantSession } from "@/lib/auth/require-tenant";
+import { getCurrencyScope } from "@/lib/utils/currency-server";
 import connectToDb from "@/lib/utils/db";
 import Commande from "@/lib/models/Commande";
 import Depense from "@/lib/models/Depense";
@@ -48,11 +49,13 @@ export async function getJournalOperations(
 
     const tenantOid = new Types.ObjectId(tenantId);
     const anneeOid = new Types.ObjectId(anneeId);
+    const { match: currencyFilter } = await getCurrencyScope();
 
     const [commandes, depenses, liquidites, creances, fonds, dettes] =
       await Promise.all([
         Commande.find({
           tenantId: tenantOid,
+          ...currencyFilter,
           anneeId: anneeOid,
           status: { $nin: ["CANCELLED", "DRAFT"] },
         })
@@ -61,6 +64,7 @@ export async function getJournalOperations(
 
         Depense.find({
           tenantId: tenantOid,
+          ...currencyFilter,
           anneeId: anneeOid,
           status: { $nin: ["REJECTED", "CANCELLED"] },
         })
@@ -69,6 +73,7 @@ export async function getJournalOperations(
 
         Liquidite.find({
           tenantId: tenantOid,
+          ...currencyFilter,
           anneeId: anneeOid,
           status: "VALIDE",
         })
@@ -77,6 +82,7 @@ export async function getJournalOperations(
 
         Creance.find({
           tenantId: tenantOid,
+          ...currencyFilter,
           anneeId: anneeOid,
         })
           .select("montant currency reference shopId dateCreation")
@@ -84,6 +90,7 @@ export async function getJournalOperations(
 
         Fonds.find({
           tenantId: tenantOid,
+          ...currencyFilter,
           anneeId: anneeOid,
           status: "VALIDE",
         })
@@ -92,6 +99,7 @@ export async function getJournalOperations(
 
         Dette.find({
           tenantId: tenantOid,
+          ...currencyFilter,
           anneeId: anneeOid,
         })
           .select("montant currency designation reference shopId dateCreation")
@@ -160,7 +168,7 @@ export async function getJournalOperations(
 
     return {
       success: true,
-      message: "Journal charge.",
+      message: "Journal chargé.",
       data: entries,
     };
   } catch (error: any) {
@@ -175,6 +183,9 @@ export interface ClosureStats {
   depensesNonValidees: number;
   creancesEnCours: number;
   dettesEnCours: number;
+  /** Montants restant à régler, un total par devise (jamais mélangées). */
+  creancesParDevise: { amount: number; currency: string }[];
+  dettesParDevise: { amount: number; currency: string }[];
 }
 
 export async function getClosureData(
@@ -190,43 +201,60 @@ export async function getClosureData(
 
     const tenantOid = new Types.ObjectId(tenantId);
     const anneeOid = new Types.ObjectId(anneeId);
+    const { match: currencyFilter } = await getCurrencyScope();
 
     const [
       commandesEnAttente,
       depensesNonValidees,
       creancesEnCours,
       dettesEnCours,
+      creancesParDevise,
+      dettesParDevise,
     ] = await Promise.all([
       Commande.countDocuments({
         tenantId: tenantOid,
         anneeId: anneeOid,
+        ...currencyFilter,
         status: "PENDING",
       }),
       Depense.countDocuments({
         tenantId: tenantOid,
         anneeId: anneeOid,
+        ...currencyFilter,
         status: "PENDING",
       }),
       Creance.countDocuments({
         tenantId: tenantOid,
         anneeId: anneeOid,
+        ...currencyFilter,
         status: "EN_COURS",
       }),
       Dette.countDocuments({
         tenantId: tenantOid,
         anneeId: anneeOid,
+        ...currencyFilter,
         status: "EN_COURS",
       }),
+      Creance.aggregate([
+        { $match: { tenantId: tenantOid, anneeId: anneeOid, status: "EN_COURS", ...currencyFilter } },
+        { $group: { _id: "$currency", amount: { $sum: "$montant" } } },
+      ]),
+      Dette.aggregate([
+        { $match: { tenantId: tenantOid, anneeId: anneeOid, status: "EN_COURS", ...currencyFilter } },
+        { $group: { _id: "$currency", amount: { $sum: "$montant" } } },
+      ]),
     ]);
 
     return {
       success: true,
-      message: "Donnees de cloture chargees.",
+      message: "Données de clôture chargées.",
       data: {
         commandesEnAttente,
         depensesNonValidees,
         creancesEnCours,
         dettesEnCours,
+        creancesParDevise: creancesParDevise.map((r) => ({ amount: r.amount, currency: r._id })),
+        dettesParDevise: dettesParDevise.map((r) => ({ amount: r.amount, currency: r._id })),
       },
     };
   } catch (error: any) {

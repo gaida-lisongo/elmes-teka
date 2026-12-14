@@ -65,6 +65,7 @@ export default async function CreancesPage({
     nom: c.name,
   }));
 
+
   let initialData: any = null;
   try {
     const result = await getCreances(anneeId, shopId);
@@ -99,6 +100,7 @@ export default async function CreancesPage({
     <CreancesClient
       shopId={shopId}
       anneeId={anneeId}
+      slug={slug}
       initialData={initialData}
       role={shell.account.type}
     />

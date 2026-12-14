@@ -31,8 +31,8 @@ export default async function GuideTopicPage({ params }: { params: Promise<{ slu
       {/* ── En-tête ───────────────────────────────────────────── */}
       <section className="pb-12 pt-32 lg:pt-36" style={{ background: "#102B50" }}>
         <div className="mx-auto max-w-6xl px-6 lg:px-8">
-          <nav className="text-sm" style={{ color: "rgba(255,255,255,0.55)" }} aria-label="Fil d'Ariane">
-            <Link href="/guide" className="hover:text-white">Guide</Link>
+          <nav className="text-sm" style={{ color: "rgba(255,255,255,0.75)" }} aria-label="Fil d'Ariane">
+            <Link href="/guide" className="inline-flex min-h-11 items-center hover:text-white">Guide</Link>
             <span className="mx-2">›</span>
             <span>{topic.category}</span>
           </nav>
@@ -45,7 +45,7 @@ export default async function GuideTopicPage({ params }: { params: Promise<{ slu
               ["Où le trouver", topic.where],
             ].map(([label, value]) => (
               <div key={label} className="rounded-xl px-4 py-3" style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)" }}>
-                <dt className="text-xs uppercase tracking-wider" style={{ color: "#4ADE80" }}>{label}</dt>
+                <dt className="text-sm uppercase tracking-wider" style={{ color: "#4ADE80" }}>{label}</dt>
                 <dd className="mt-1 text-sm font-medium text-white">{value}</dd>
               </div>
             ))}
@@ -57,20 +57,20 @@ export default async function GuideTopicPage({ params }: { params: Promise<{ slu
         {/* ── Sommaire ────────────────────────────────────────── */}
         <aside className="hidden lg:block">
           <nav className="sticky top-28 space-y-1 text-sm" aria-label="Étapes">
-            <p className="mb-3 text-xs font-semibold uppercase tracking-wider" style={{ color: "#64748B" }}>Étapes</p>
+            <p className="mb-3 text-sm font-semibold uppercase tracking-wider" style={{ color: "#64748B" }}>Étapes</p>
             {topic.steps.map((step, i) => (
-              <a key={step.title} href={`#etape-${i + 1}`} className="flex gap-2 rounded-lg px-2 py-1.5 hover:bg-[#F2F6FC]" style={{ color: "#334155" }}>
+              <a key={step.title} href={`#etape-${i + 1}`} className="flex min-h-11 items-center gap-2 rounded-lg px-2 hover:bg-[#F2F6FC]" style={{ color: "#334155" }}>
                 <span className="font-semibold" style={{ color: "#124A99" }}>{i + 1}.</span> {step.title}
               </a>
             ))}
-            <a href="#faq" className="block rounded-lg px-2 py-1.5 hover:bg-[#F2F6FC]" style={{ color: "#334155" }}>Questions fréquentes</a>
+            <a href="#faq" className="flex min-h-11 items-center rounded-lg px-2 hover:bg-[#F2F6FC]" style={{ color: "#334155" }}>Questions fréquentes</a>
           </nav>
         </aside>
 
         <div className="min-w-0 space-y-12">
           {/* ── Ce que ça vous apporte ─────────────────────────── */}
           <div className="rounded-2xl p-6" style={{ background: "#F0FDF4", border: "1px solid #BBF7D0" }}>
-            <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: "#15803D" }}>Ce que ça vous apporte</p>
+            <p className="text-sm font-semibold uppercase tracking-wider" style={{ color: "#15803D" }}>Ce que ça vous apporte</p>
             <p className="mt-2 text-lg font-medium" style={{ color: "#14532D" }}>{topic.benefit}</p>
             {topic.prerequisites.length > 0 && (
               <p className="mt-3 text-sm" style={{ color: "#166534" }}>
@@ -155,7 +155,7 @@ export default async function GuideTopicPage({ params }: { params: Promise<{ slu
           <nav className="grid gap-4 border-t pt-8 sm:grid-cols-2" style={{ borderColor: "#E2E8F0" }} aria-label="Parcours suivant">
             {previous ? (
               <Link href={`/guide/${previous.slug}`} className="rounded-xl p-4 hover:bg-[#F2F6FC]">
-                <span className="text-xs" style={{ color: "#64748B" }}>← Précédent</span>
+                <span className="text-sm" style={{ color: "#64748B" }}>← Précédent</span>
                 <span className="mt-1 block font-semibold" style={{ color: "#102B50" }}>{previous.title}</span>
               </Link>
             ) : (
@@ -163,7 +163,7 @@ export default async function GuideTopicPage({ params }: { params: Promise<{ slu
             )}
             {next && (
               <Link href={`/guide/${next.slug}`} className="rounded-xl p-4 text-right hover:bg-[#F2F6FC]">
-                <span className="text-xs" style={{ color: "#64748B" }}>Suivant →</span>
+                <span className="text-sm" style={{ color: "#64748B" }}>Suivant →</span>
                 <span className="mt-1 block font-semibold" style={{ color: "#102B50" }}>{next.title}</span>
               </Link>
             )}

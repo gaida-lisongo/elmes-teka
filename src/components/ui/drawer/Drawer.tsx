@@ -67,7 +67,7 @@ export default function Drawer({
         role="dialog"
         aria-modal="true"
         aria-busy={loading}
-        className={`relative flex max-h-[92vh] w-full ${sizeClass} flex-col overflow-hidden rounded-t-2xl bg-white shadow-theme-xl dark:bg-gray-900 sm:rounded-2xl ${className}`}
+        className={`relative flex max-h-[92vh] max-h-[92dvh] w-full ${sizeClass} flex-col overflow-hidden rounded-t-2xl bg-white shadow-theme-xl dark:bg-gray-900 sm:rounded-2xl ${className}`}
         onClick={(e) => e.stopPropagation()}
       >
         {loading && <ProgressBar className="absolute left-0 top-0 z-20" />}

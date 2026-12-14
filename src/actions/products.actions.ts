@@ -10,6 +10,7 @@ import Product from "@/lib/models/Product";
 import Commande from "@/lib/models/Commande";
 import Stock from "@/lib/models/Stock";
 import { Tenant } from "@/lib/models/User";
+import { getCurrencyScope } from "@/lib/utils/currency-server";
 
 export type ActionResponse<T = undefined> =
   | { success: true; message: string; data: T }
@@ -77,6 +78,7 @@ export async function getProductMetrics(): Promise<ActionResponse<ProductMetrics
     await connectToDb();
 
     const tenantOid = new Types.ObjectId(tenantId);
+    const { match: currencyMatch } = await getCurrencyScope();
 
     const [counts] = await Product.aggregate([
       { $match: { tenantId: tenantOid } },
@@ -110,7 +112,7 @@ export async function getProductMetrics(): Promise<ActionResponse<ProductMetrics
         },
       },
       { $unwind: "$_product" },
-      { $match: { "_product.tenantId": tenantOid, status: { $nin: ["CANCELLED", "DRAFT"] } } },
+      { $match: { "_product.tenantId": tenantOid, ...currencyMatch, status: { $nin: ["CANCELLED", "DRAFT"] } } },
       {
         $group: {
           _id: "$_product._id",
@@ -157,6 +159,7 @@ export async function getProducts(
     const skip = (safePage - 1) * safeLimit;
 
     const tenantOid = new Types.ObjectId(tenantId);
+    const { match: currencyMatch } = await getCurrencyScope();
 
     const match: Record<string, unknown> = { tenantId: tenantOid };
     if (status && ["ACTIVE", "INACTIVE", "ARCHIVED"].includes(status)) {
@@ -194,6 +197,7 @@ export async function getProducts(
           {
             $match: {
               "commandes.product": productOid,
+              ...currencyMatch,
               status: { $nin: ["CANCELLED", "DRAFT"] },
             },
           },
@@ -238,6 +242,22 @@ export async function getProducts(
   }
 }
 
+/* ───── Validation des prix ───── */
+
+/** Un prix doit être un nombre supérieur à 0, en USD ou en CDF. */
+function validatePrices(prices: Array<{ amount: number; currency: string }> | undefined): string {
+  if (!Array.isArray(prices) || prices.length === 0) return "Au moins un prix est requis.";
+  for (const price of prices) {
+    if (typeof price?.amount !== "number" || !Number.isFinite(price.amount) || price.amount <= 0) {
+      return "Le prix doit être supérieur à 0.";
+    }
+    if (price.currency !== "USD" && price.currency !== "CDF") {
+      return "La devise du prix doit être USD ou CDF.";
+    }
+  }
+  return "";
+}
+
 /* ───── Création ───── */
 
 export async function createProduct(input: {
@@ -261,9 +281,8 @@ export async function createProduct(input: {
     if (!input.categorie || input.categorie.trim().length < 2) {
       errors.categorie = "La categorie est requise.";
     }
-    if (!input.price || input.price.length === 0) {
-      errors.price = "Au moins un prix est requis.";
-    }
+    const priceError = validatePrices(input.price);
+    if (priceError) errors.price = priceError;
 
     if (Object.keys(errors).length > 0) {
       return { success: false, message: "Champs invalides.", errors };
@@ -319,6 +338,13 @@ export async function updateProduct(
     const product = await Product.findOne({ _id: id, tenantId }).lean();
     if (!product) {
       return { success: false, message: "Produit introuvable." };
+    }
+
+    if (input.price) {
+      const priceError = validatePrices(input.price);
+      if (priceError) {
+        return { success: false, message: "Champs invalides.", errors: { price: priceError } };
+      }
     }
 
     const update: Record<string, unknown> = {};

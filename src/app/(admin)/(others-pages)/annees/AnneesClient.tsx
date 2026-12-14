@@ -52,13 +52,20 @@ function EmptyState({ onCreate }: { onCreate: () => void }) {
       </p>
       <button
         onClick={onCreate}
-        className="inline-flex items-center gap-2 rounded-lg bg-brand-500 px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-600"
+        className="inline-flex items-center gap-2 rounded-lg bg-brand-500 min-h-11 px-5 py-2.5 text-body font-medium text-white hover:bg-brand-600"
       >
         <PlusIcon /> Créer un exercice
       </button>
     </div>
   );
 }
+
+const EMPTY_FORM = {
+  debut: "",
+  fin: "",
+  phone: "",
+  currency: "USD" as "USD" | "CDF",
+};
 
 function AnneeCard({
   annee,
@@ -99,25 +106,25 @@ function AnneeCard({
 
   return (
     <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
-      <div className="flex items-start justify-between">
-        <div>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
           <h4 className="text-base font-semibold text-gray-800 dark:text-white/90">
             {new Date(annee.debut).getFullYear()} - {new Date(annee.fin).getFullYear()}
           </h4>
-          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+          <p className="mt-1 text-body text-gray-500 dark:text-gray-400">
             {new Date(annee.debut).toLocaleDateString("fr-FR")} au{" "}
             {new Date(annee.fin).toLocaleDateString("fr-FR")}
           </p>
-          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-            Slug: {annee.slug}
+          <p className="mt-1 text-body text-gray-500 dark:text-gray-400">
+            Adresse : <span className="break-all">{annee.slug}</span>
           </p>
         </div>
-        <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${statusClasses[annee.status]}`}>
+        <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-body font-medium ${statusClasses[annee.status]}`}>
           {statusLabels[annee.status]}
         </span>
       </div>
 
-      <div className="mt-3 rounded-lg bg-gray-50 p-3 text-xs text-gray-500 dark:bg-gray-800">
+      <div className="mt-3 rounded-lg bg-gray-50 p-3 text-body text-gray-500 dark:bg-gray-800">
         <p>Formule : {PLANS[(annee.plan ?? "STARTER") as Plan].name}</p>
         <p>Paiement: {annee.provider.status}</p>
         <p>Montant: {annee.provider.amount} {annee.provider.currency}</p>
@@ -125,21 +132,21 @@ function AnneeCard({
         {annee.provider.message && <p className="mt-1">{annee.provider.message}</p>}
       </div>
 
-      <div className="mt-4 grid grid-cols-3 gap-3 border-t border-gray-100 pt-4 dark:border-gray-800">
+      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3 border-t border-gray-100 pt-4 dark:border-gray-800">
         <div>
-          <p className="text-xs text-gray-500">Recettes</p>
+          <p className="text-body text-gray-500">Recettes</p>
           <p className="text-sm font-semibold text-gray-800 dark:text-white/90">
             {annee.totalRecettesUSD} USD<br />{annee.totalRecettesCDF} CDF
           </p>
         </div>
         <div>
-          <p className="text-xs text-gray-500">Dépenses</p>
+          <p className="text-body text-gray-500">Dépenses</p>
           <p className="text-sm font-semibold text-gray-800 dark:text-white/90">
             {annee.totalDepensesUSD} USD<br />{annee.totalDepensesCDF} CDF
           </p>
         </div>
         <div>
-          <p className="text-xs text-gray-500">Solde enregistré</p>
+          <p className="text-body text-gray-500">Solde enregistré</p>
           <p className={`text-sm font-semibold ${resultatClass}`}>
             {annee.totalRecettesUSD - annee.totalDepensesUSD} USD<br />
             {annee.totalRecettesCDF - annee.totalDepensesCDF} CDF
@@ -150,7 +157,7 @@ function AnneeCard({
       <div className="mt-4 flex flex-wrap gap-2 border-t border-gray-100 pt-4 dark:border-gray-800">
         {annee.status === "ACTIVE" && annee.provider.status === "PAID" && (
           isActive ? (
-            <span className="inline-flex items-center gap-1.5 rounded-lg bg-success-50 px-3 py-1.5 text-xs font-medium text-success-700 dark:bg-success-500/10 dark:text-success-400">
+            <span className="inline-flex items-center gap-1.5 rounded-lg bg-success-50 min-h-11 px-3 py-2 text-body font-medium text-success-700 dark:bg-success-500/10 dark:text-success-400">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-success-500" />
               Exercice actif
             </span>
@@ -158,35 +165,35 @@ function AnneeCard({
             <button
               onClick={onSetActive}
               disabled={busy}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-brand-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-600 disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-brand-500 min-h-11 px-3 py-2 text-body font-medium text-white hover:bg-brand-600 disabled:opacity-60"
             >
               {busy ? <Spinner className="h-3.5 w-3.5" label="..." /> : "Travailler sur cet exercice"}
             </button>
           )
         )}
         {annee.status === "PENDING" && annee.provider.orderNumber && (
-          <button onClick={onVerify} disabled={busy} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-brand-500 hover:bg-brand-500/10 disabled:opacity-60">
+          <button onClick={onVerify} disabled={busy} className="inline-flex items-center gap-1.5 rounded-lg min-h-11 px-3 py-2 text-body font-medium text-brand-500 hover:bg-brand-500/10 disabled:opacity-60">
             {busy ? <Spinner className="h-3.5 w-3.5" label="Vérification..." /> : "Vérifier le paiement"}
           </button>
         )}
         {annee.status === "PENDING" && annee.provider.status === "FAILED" && (
-          <button onClick={onRetryPayment} className="inline-flex items-center rounded-lg px-3 py-1.5 text-xs font-medium text-warning-500 hover:bg-warning-500/10">
+          <button onClick={onRetryPayment} className="inline-flex items-center rounded-lg min-h-11 px-3 py-2 text-body font-medium text-warning-500 hover:bg-warning-500/10">
             Relancer le paiement
           </button>
         )}
         {annee.status === "ACTIVE" && (
-          <button onClick={onComplete} disabled={busy} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-warning-500 hover:bg-warning-500/10 disabled:opacity-60">
+          <button onClick={onComplete} disabled={busy} className="inline-flex items-center gap-1.5 rounded-lg min-h-11 px-3 py-2 text-body font-medium text-warning-500 hover:bg-warning-500/10 disabled:opacity-60">
             {busy ? <Spinner className="h-3.5 w-3.5" label="Clôture..." /> : "Clôturer"}
           </button>
         )}
-        {annee.status === "ACTIVE" && annee.plan !== "PREMIUM" && <button onClick={onUpgrade} className="rounded-lg px-3 py-1.5 text-xs font-medium text-brand-500">Gérer la formule</button>}
-        {annee.status === "PENDING" && !annee.provider.orderNumber && <button onClick={onEdit} className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-100 dark:text-gray-400">
+        {annee.status === "ACTIVE" && annee.plan !== "PREMIUM" && <button onClick={onUpgrade} className="rounded-lg min-h-11 px-3 py-2 text-body font-medium text-brand-500">Gérer la formule</button>}
+        <button onClick={onEdit} className="inline-flex items-center gap-1 rounded-lg min-h-11 px-3 py-2 text-body font-medium text-gray-600 hover:bg-gray-100 dark:text-gray-400">
           <PencilIcon className="h-4 w-4" /> Modifier
-        </button>}
-        <button onClick={onExport} disabled={!hasPlanFeature(annee.plan, "advancedReports")} title={!hasPlanFeature(annee.plan, "advancedReports") ? "Disponible avec Business ou Premium" : undefined} className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium text-brand-500 hover:bg-brand-500/10">
+        </button>
+        <button onClick={onExport} disabled={!hasPlanFeature(annee.plan, "advancedReports")} title={!hasPlanFeature(annee.plan, "advancedReports") ? "Disponible avec Business ou Premium" : undefined} className="inline-flex items-center gap-1 rounded-lg min-h-11 px-3 py-2 text-body font-medium text-brand-500 hover:bg-brand-500/10">
           <DownloadIcon className="h-4 w-4" /> Exporter le journal
         </button>
-        <button onClick={onDelete} className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium text-error-500 hover:bg-error-500/10">
+        <button onClick={onDelete} className="inline-flex items-center gap-1 rounded-lg min-h-11 px-3 py-2 text-body font-medium text-error-500 hover:bg-error-500/10">
           <TrashBinIcon className="h-4 w-4" /> Supprimer
         </button>
       </div>
@@ -213,12 +220,8 @@ export default function AnneesClient({
   const [paymentDrawerOpen, setPaymentDrawerOpen] = useState(false);
 
   /* Form */
-  const [formData, setFormData] = useState({
-    debut: "",
-    fin: "",
-    phone: "",
-    currency: "USD" as "USD" | "CDF",
-  });
+  const [formData, setFormData] = useState({ ...EMPTY_FORM });
+  const [editLocked, setEditLocked] = useState(false);
   const [paymentAnneeId, setPaymentAnneeId] = useState<string | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
@@ -294,7 +297,14 @@ export default function AnneesClient({
     setActionLoading(true);
     setFormErrors({});
     setActionMessage("");
-    const res = await createAnnee({ ...formData, promoCode, plan });
+    const res = await createAnnee({
+      debut: formData.debut,
+      fin: formData.fin,
+      phone: formData.phone,
+      currency: formData.currency,
+      promoCode,
+      plan,
+    });
     setActionLoading(false);
     if (res.success) {
       setNotice({
@@ -306,7 +316,7 @@ export default function AnneesClient({
       });
       setPromoCode("");
       setCreateDrawerOpen(false);
-      setFormData({ debut: "", fin: "", phone: "", currency: "USD" });
+      setFormData({ ...EMPTY_FORM });
       await refreshData();
     } else {
       if (res.errors) setFormErrors(res.errors);
@@ -320,12 +330,15 @@ export default function AnneesClient({
     setActionLoading(true);
     setFormErrors({});
     setActionMessage("");
-    const res = await updateAnnee(editId, formData);
+    const res = await updateAnnee(editId, {
+      debut: formData.debut,
+      fin: formData.fin,
+    });
     setActionLoading(false);
     if (res.success) {
       setEditDrawerOpen(false);
       setEditId(null);
-      setFormData({ debut: "", fin: "", phone: "", currency: "USD" });
+      setFormData({ ...EMPTY_FORM });
       await refreshData();
     } else {
       if (res.errors) setFormErrors(res.errors);
@@ -462,16 +475,15 @@ export default function AnneesClient({
           ) : null
         }
         toolbar={
-          <div className="flex items-center justify-between">
-            <div />
+          <div className="flex items-center justify-end">
             <button
               onClick={() => {
-                setFormData({ debut: "", fin: "", phone: "", currency: "USD" });
+                setFormData({ ...EMPTY_FORM });
                 setFormErrors({});
                 setActionMessage("");
                 setCreateDrawerOpen(true);
               }}
-              className="inline-flex items-center gap-2 rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-600"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-brand-500 min-h-11 px-4 py-2.5 text-body font-medium text-white hover:bg-brand-600 sm:w-auto"
             >
               <PlusIcon /> Nouvel exercice
             </button>
@@ -495,6 +507,7 @@ export default function AnneesClient({
                       phone: "",
                       currency: a.provider.currency,
                     });
+                    setEditLocked(a.status !== "PENDING" || a.provider.status === "PAID" || Boolean(a.provider.orderNumber));
                     setFormErrors({});
                     setActionMessage("");
                     setEditDrawerOpen(true);
@@ -527,7 +540,7 @@ export default function AnneesClient({
           isEmpty ? (
             <EmptyState
               onCreate={() => {
-                setFormData({ debut: "", fin: "", phone: "", currency: "USD" });
+                setFormData({ ...EMPTY_FORM });
                 setCreateDrawerOpen(true);
               }}
             />
@@ -553,8 +566,9 @@ export default function AnneesClient({
       >
         <div className="space-y-4">
           <div>
-            <Label>Date de début *</Label>
+            <Label htmlFor="create-debut">Date de début *</Label>
             <Input
+              id="create-debut"
               type="date"
               value={formData.debut}
               onChange={(e) => setFormData({ ...formData, debut: e.target.value })}
@@ -563,8 +577,9 @@ export default function AnneesClient({
             />
           </div>
           <div>
-            <Label>Date de fin *</Label>
+            <Label htmlFor="create-fin">Date de fin *</Label>
             <Input
+              id="create-fin"
               type="date"
               value={formData.fin}
               onChange={(e) => setFormData({ ...formData, fin: e.target.value })}
@@ -621,7 +636,7 @@ export default function AnneesClient({
                   <span className="mr-2 text-gray-400 line-through">{price.baseAmount} {price.currency}</span>
                 )}
                 <span className="font-semibold text-gray-800 dark:text-white/90">{price.amount} {price.currency}</span>
-                {price.label && <span className="block text-xs text-success-600">{price.label}</span>}
+                {price.label && <span className="block text-body text-success-600">{price.label}</span>}
               </span>
             )}
           </div>
@@ -670,13 +685,15 @@ export default function AnneesClient({
         isOpen={editDrawerOpen}
         onClose={() => setEditDrawerOpen(false)}
         title="Modifier l'exercice"
-        description="Modifiez les dates de l'exercice."
+        description={editLocked ? "Les dates de cet exercice sont verrouillées. " : "Modifiez les dates de l'exercice."}
       >
         <div className="space-y-4">
           <div>
-            <Label>Date de début *</Label>
+            <Label htmlFor="edit-debut">Date de début *</Label>
             <Input
+              id="edit-debut"
               type="date"
+              disabled={editLocked}
               value={formData.debut}
               onChange={(e) => setFormData({ ...formData, debut: e.target.value })}
               error={!!formErrors.debut}
@@ -684,9 +701,11 @@ export default function AnneesClient({
             />
           </div>
           <div>
-            <Label>Date de fin *</Label>
+            <Label htmlFor="edit-fin">Date de fin *</Label>
             <Input
+              id="edit-fin"
               type="date"
+              disabled={editLocked}
               value={formData.fin}
               onChange={(e) => setFormData({ ...formData, fin: e.target.value })}
               error={!!formErrors.fin}
@@ -718,7 +737,7 @@ export default function AnneesClient({
         <Label>Numéro de transaction reçu (si vérification nécessaire)</Label>
         <Input value={upgradeOrderNumber} onChange={e => setUpgradeOrderNumber(e.target.value)} />
         <p className="my-4 text-sm" role="status">{actionMessage}</p>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           <Button disabled={actionLoading || !upgradeQuote} onClick={async () => {
             if (!upgradeId || !upgradeQuote) return;
             setActionLoading(true);
@@ -743,14 +762,14 @@ export default function AnneesClient({
           <div className="flex justify-center gap-3">
             <button
               onClick={() => setDeleteModalOpen(false)}
-              className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-50"
+              className="min-h-11 rounded-lg border border-gray-300 px-4 py-2 text-body font-medium hover:bg-gray-50"
             >
               Annuler
             </button>
             <button
               onClick={handleDeleteConfirm}
               disabled={actionLoading}
-              className="rounded-lg bg-error-500 px-4 py-2 text-sm font-medium text-white hover:bg-error-600 disabled:opacity-50"
+              className="min-h-11 rounded-lg bg-error-500 px-4 py-2 text-body font-medium text-white hover:bg-error-600 disabled:opacity-50"
             >
               {actionLoading ? "Suppression..." : "Supprimer"}
             </button>

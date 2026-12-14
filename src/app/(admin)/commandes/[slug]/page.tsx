@@ -18,15 +18,11 @@ export default async function Page({
     listSales(slug, Number(sp.page) || 1, sp.search ?? "", sp.status ?? ""),
   ]);
   if (!header.success) redirect("/");
-  const taux = Number(process.env.TAUX) || 0;
-  const exchange = Number(process.env.EXCHANGE) || 0;
   return (
     <SalesClient
       slug={slug}
       header={header.data}
       initialSales={sales.success ? sales.data : null}
-      taux={taux}
-      exchange={exchange}
     />
   );
 }

@@ -1,4 +1,5 @@
 import { Types } from "mongoose";
+import type { Currency } from "@/lib/utils/money";
 import connectToDb from "@/lib/utils/db";
 import Commande from "@/lib/models/Commande";
 import Depense from "@/lib/models/Depense";
@@ -41,6 +42,7 @@ export interface SolvabilityScore {
 export async function computeSolvabilityScore(
   tenantId: string,
   anneeId: string,
+  currency: Currency,
 ): Promise<SolvabilityScore> {
   await connectToDb();
   const tid = new Types.ObjectId(tenantId);
@@ -53,6 +55,7 @@ export async function computeSolvabilityScore(
       $match: {
         tenantId: tid,
         anneeId: aid,
+        currency,
         status: { $in: ["CONFIRMED", "PAID", "DELIVERED"] },
         createdAt: { $gte: eightWeeksAgo },
       },
@@ -94,6 +97,7 @@ export async function computeSolvabilityScore(
         $match: {
           tenantId: tid,
           anneeId: aid,
+          currency,
           status: { $in: ["CONFIRMED", "PAID", "DELIVERED"] },
         },
       },
@@ -104,6 +108,7 @@ export async function computeSolvabilityScore(
         $match: {
           tenantId: tid,
           anneeId: aid,
+          currency,
           status: { $in: ["CONFIRMED", "PAID", "DELIVERED"] },
         },
       },
@@ -116,6 +121,7 @@ export async function computeSolvabilityScore(
         $match: {
           tenantId: tid,
           anneeId: aid,
+          currency,
           status: { $in: ["APPROVED", "PAID"] },
         },
       },

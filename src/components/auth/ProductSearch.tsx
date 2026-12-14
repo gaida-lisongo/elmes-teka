@@ -3,7 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import Input from "@/components/form/input/InputField";
 import { getSaleProducts } from "@/actions/workspace.actions";
+import Money from "@/components/common/Money";
 import { PlusIcon } from "@/icons";
+import {
+  isCurrency,
+  matchesPreference,
+  type CurrencyPreference,
+} from "@/lib/utils/money";
 
 export interface ProductResult {
   id: string;
@@ -16,24 +22,22 @@ export interface ProductResult {
 
 interface ProductSearchProps {
   slug: string;
-  taux: number;
-  exchange: number;
   selectedIds: string[];
   onAdd: (product: ProductResult) => void;
+  /** USD ou CDF : seul le prix dans cette devise (jamais converti) ; « ALL » : tous les prix existants. */
+  currency?: CurrencyPreference;
 }
 
 export default function ProductSearch({
   slug,
-  taux,
-  exchange,
   selectedIds,
   onAdd,
+  currency = "ALL",
 }: ProductSearchProps) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<ProductResult[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [message, setMessage] = useState("");
-  const [displayCurrency, setDisplayCurrency] = useState<"ORIGINAL" | "USD" | "CDF">("CDF");
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -46,7 +50,7 @@ export default function ProductSearch({
       const r = await getSaleProducts(slug, query);
       if (r.success) {
         setResults(r.data.filter((p: ProductResult) => !selectedIds.includes(p.id)));
-        setMessage(r.data.length ? "" : "Aucun produit trouve.");
+        setMessage(r.data.length ? "" : "Aucun produit trouvé.");
       } else {
         setResults([]);
         setMessage(r.message);
@@ -56,97 +60,77 @@ export default function ProductSearch({
     return () => window.clearTimeout(timer);
   }, [query, slug, selectedIds]);
 
-  function convertPrice(price: { amount: number; currency: string }) {
-    if (displayCurrency === "ORIGINAL") return price;
-    if (displayCurrency === "USD" && price.currency === "CDF" && exchange > 0) {
-      return { amount: Math.round((price.amount / exchange) * 100) / 100, currency: "USD" };
-    }
-    if (displayCurrency === "CDF" && price.currency === "USD" && taux > 0) {
-      return { amount: Math.round(price.amount * taux), currency: "CDF" };
-    }
-    return price;
-  }
-
-  function formatPrice(price: { amount: number; currency: string }) {
-    const p = convertPrice(price);
-    if (p.currency === "USD") return `$${p.amount.toFixed(2)}`;
-    return `${p.amount.toLocaleString("fr-FR")} FC`;
-  }
-
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-2">
         <div className="relative flex-1">
           <Input
             type="text"
-            placeholder="Rechercher un produit par nom ou code..."
+            id="product-search"
+            ariaLabel="Rechercher un article par nom ou code"
+            placeholder="Rechercher un article par nom ou code"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
           {isLoading && (
-            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400">
+            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-body text-gray-500">
               ...
             </span>
           )}
-        </div>
-        <div className="flex rounded-lg border border-gray-300 dark:border-gray-700">
-          {(["ORIGINAL", "USD", "CDF"] as const).map((c) => (
-            <button
-              key={c}
-              type="button"
-              onClick={() => setDisplayCurrency(c)}
-              className={`px-2 py-2 text-xs font-medium first:rounded-l-lg last:rounded-r-lg ${
-                displayCurrency === c
-                  ? "bg-brand-500 text-white"
-                  : "bg-white text-gray-600 hover:bg-gray-50 dark:bg-gray-900 dark:text-gray-400"
-              }`}
-            >
-              {c === "ORIGINAL" ? "Orig." : c}
-            </button>
-          ))}
         </div>
       </div>
 
       {results.length > 0 && (
         <div className="max-h-80 space-y-1 overflow-y-auto rounded-xl border border-gray-200 dark:border-gray-700">
           {results.map((p) => {
-            const price = p.price?.[0];
-            const converted = price ? convertPrice(price) : null;
+            const prices = (p.price ?? []).filter((x) =>
+              matchesPreference(x.currency, currency),
+            );
+            const missing = currency !== "ALL" && prices.length === 0;
             return (
               <button
                 key={p.id}
                 type="button"
                 onClick={() => onAdd(p)}
-                className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-gray-50 dark:hover:bg-white/[0.03]"
+                disabled={missing}
+                className="flex min-h-11 w-full items-center gap-3 px-4 py-3 text-left hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:bg-white/[0.03]"
               >
                 <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-50 text-brand-500 dark:bg-brand-500/10">
                   {p.photo ? (
                     <img src={p.photo} alt="" className="h-10 w-10 rounded-lg object-cover" />
                   ) : (
-                    <span className="text-xs font-bold">{p.code?.slice(0, 2) || "PR"}</span>
+                    <span className="text-body font-bold">{p.code?.slice(0, 2) || "PR"}</span>
                   )}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="truncate text-sm font-medium text-gray-800 dark:text-white/90">
+                  <p className="truncate text-body font-medium text-gray-800 dark:text-white/90">
                     {p.designation}
                   </p>
-                  <p className="text-xs text-gray-500">
-                    {p.code} — Stock: {p.quantity}
+                  <p className="text-body text-gray-500">
+                    {p.code} — Stock : {p.quantity}
                   </p>
                 </div>
                 <div className="text-right">
-                  {converted ? (
-                    <p className="text-sm font-semibold text-gray-800 dark:text-white/90">
-                      {formatPrice(price!)}
+                  {missing ? (
+                    <p className="text-body text-gray-500">
+                      Pas de prix en {currency}
                     </p>
+                  ) : prices.length ? (
+                    prices.map((x) =>
+                      isCurrency(x.currency) ? (
+                        <p
+                          key={x.currency}
+                          className="text-body font-semibold text-gray-800 dark:text-white/90"
+                        >
+                          <Money amount={x.amount} currency={x.currency} />
+                        </p>
+                      ) : null,
+                    )
                   ) : (
-                    <p className="text-xs text-gray-400">—</p>
-                  )}
-                  {displayCurrency !== "ORIGINAL" && price && displayCurrency !== price.currency && (
-                    <p className="text-xs text-gray-400">converti</p>
+                    <p className="text-body text-gray-500">Pas de prix</p>
                   )}
                 </div>
-                <PlusIcon className="text-brand-500" />
+                {!missing && <PlusIcon className="text-brand-500" />}
               </button>
             );
           })}
@@ -154,7 +138,7 @@ export default function ProductSearch({
       )}
 
       {!isLoading && message && query.trim().length >= 2 && results.length === 0 && (
-        <p className="text-sm text-gray-500">{message}</p>
+        <p className="text-body text-gray-500">{message}</p>
       )}
     </div>
   );

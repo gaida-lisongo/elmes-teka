@@ -20,16 +20,12 @@ export default async function Page({
     getSaleProducts(slug),
   ]);
   if (!h.success) redirect("/");
-  const taux = Number(process.env.TAUX) || 0;
-  const exchange = Number(process.env.EXCHANGE) || 0;
   return (
     <StocksClient
       slug={slug}
       header={h.data}
       initialData={d.success ? d.data : null}
       products={p.success ? p.data : []}
-      taux={taux}
-      exchange={exchange}
     />
   );
 }

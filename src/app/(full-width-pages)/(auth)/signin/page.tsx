@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 
 export const metadata: Metadata = {
   title: "Connexion | ELMES-TEKA",
-  description: "Connexion a ELMES-TEKA.",
+  description: "Connexion à ELMES-TEKA.",
 };
 
 export default async function SignIn() {

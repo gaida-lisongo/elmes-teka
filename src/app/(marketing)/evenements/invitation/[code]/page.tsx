@@ -28,7 +28,7 @@ export default async function InvitationPage({ params }: { params: Promise<{ cod
     <section className="min-h-[80vh] px-6 pb-20 pt-32" style={{ background: "#F2F6FC" }}>
       <div className="mx-auto max-w-md overflow-hidden rounded-3xl bg-white shadow-sm" style={{ border: "1px solid #E2E8F0" }}>
         <div className="px-7 py-6" style={{ background: "#102B50" }}>
-          <p className="text-xs font-semibold uppercase tracking-[0.25em]" style={{ color: "#4ADE80" }}>Invitation personnelle</p>
+          <p className="text-sm font-semibold uppercase tracking-[0.25em]" style={{ color: "#4ADE80" }}>Invitation personnelle</p>
           <h1 className="mt-2 text-2xl font-bold leading-tight text-white">{event.title}</h1>
           <p className="mt-1 text-sm" style={{ color: "rgba(255,255,255,0.7)" }}>TEKA-Talk · {invitation.fullName}</p>
         </div>
@@ -44,24 +44,24 @@ export default async function InvitationPage({ params }: { params: Promise<{ cod
           ) : (
             <dl className="space-y-3 text-sm">
               <div>
-                <dt className="text-xs uppercase tracking-wider" style={{ color: "#64748B" }}>Quand</dt>
+                <dt className="text-sm uppercase tracking-wider" style={{ color: "#64748B" }}>Quand</dt>
                 <dd className="mt-0.5 font-medium first-letter:uppercase" style={{ color: "#0F172A" }}>
                   {formatEventDate(event.startsAt)} à {formatEventTime(event.startsAt)}
                 </dd>
               </div>
               <div>
-                <dt className="text-xs uppercase tracking-wider" style={{ color: "#64748B" }}>Où</dt>
+                <dt className="text-sm uppercase tracking-wider" style={{ color: "#64748B" }}>Où</dt>
                 <dd className="mt-0.5 font-medium" style={{ color: "#0F172A" }}>
                   {[event.venueName, event.venueAddress, event.commune].filter(Boolean).join(", ")}
                 </dd>
               </div>
               <div>
-                <dt className="text-xs uppercase tracking-wider" style={{ color: "#64748B" }}>Statut</dt>
+                <dt className="text-sm uppercase tracking-wider" style={{ color: "#64748B" }}>Statut</dt>
                 <dd className="mt-0.5 font-medium" style={{ color: "#0F172A" }}>{REQUEST_STATUS_LABELS[invitation.status]}</dd>
               </div>
               {invitation.place && (
                 <div>
-                  <dt className="text-xs uppercase tracking-wider" style={{ color: "#64748B" }}>Place</dt>
+                  <dt className="text-sm uppercase tracking-wider" style={{ color: "#64748B" }}>Place</dt>
                   <dd className="mt-0.5 font-medium" style={{ color: "#0F172A" }}>{PLACE_LABELS[invitation.place]}</dd>
                 </div>
               )}
@@ -73,7 +73,7 @@ export default async function InvitationPage({ params }: { params: Promise<{ cod
               {/* SVG généré côté serveur par la librairie qrcode à partir de l'URL de cette page. */}
               <div className="mx-auto w-56" dangerouslySetInnerHTML={{ __html: qr }} />
               <p className="mt-3 font-mono text-lg font-semibold tracking-widest" style={{ color: "#102B50" }}>{invitation.code}</p>
-              <p className="mt-1 text-xs" style={{ color: "#64748B" }}>Présentez ce QR code à l&apos;entrée. Invitation nominative.</p>
+              <p className="mt-1 text-sm" style={{ color: "#64748B" }}>Présentez ce QR code à l&apos;entrée. Invitation nominative.</p>
             </div>
           )}
 
@@ -86,7 +86,7 @@ export default async function InvitationPage({ params }: { params: Promise<{ cod
                 Offre réservée aux participants sur le pack {PACK_LABELS[event.pack]}
                 {event.promoCode ? <> avec le code <span className="font-mono font-semibold">{event.promoCode}</span></> : null}.
               </p>
-              <Link href={signupHref} className="mt-3 inline-flex rounded-lg px-4 py-2 font-semibold text-white" style={{ background: "#22C55E" }}>
+              <Link href={signupHref} className="mt-3 inline-flex min-h-11 items-center rounded-lg px-4 py-2 font-semibold text-white" style={{ background: "#15803D" }}>
                 Créer mon compte
               </Link>
             </div>

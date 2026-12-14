@@ -52,6 +52,7 @@ export default async function DettesPage({
     storeDesignation = store.designation;
   }
 
+
   let initialData: any = null;
   try {
     const result = await getDettes(anneeId, shopId);
@@ -85,6 +86,7 @@ export default async function DettesPage({
     <DettesClient
       shopId={shopId}
       anneeId={anneeId}
+      slug={slug}
       initialData={initialData}
       role={shell.account.type}
     />

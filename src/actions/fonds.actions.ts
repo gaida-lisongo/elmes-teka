@@ -5,6 +5,8 @@ import { randomBytes } from "node:crypto";
 import { Types } from "mongoose";
 
 import { requireTenantSession } from "@/lib/auth/require-tenant";
+import { getCurrencyScope } from "@/lib/utils/currency-server";
+import { isCurrency } from "@/lib/utils/money";
 import connectToDb from "@/lib/utils/db";
 import Fonds from "@/lib/models/Fonds";
 import Store from "@/lib/models/Store";
@@ -68,7 +70,9 @@ export async function getFonds(
       return { success: false, message: "Exercice invalide." };
     }
 
+    const { match: currencyFilter } = await getCurrencyScope();
     const items = await Fonds.find({
+      ...currencyFilter,
       tenantId: new Types.ObjectId(tenantId),
       anneeId: new Types.ObjectId(anneeId),
     })
@@ -77,7 +81,7 @@ export async function getFonds(
 
     return {
       success: true,
-      message: "Liste recuperee.",
+      message: "Liste récupérée.",
       data: items.map((f) => ({
         id: f._id.toString(),
         libelle: f.libelle,
@@ -94,7 +98,7 @@ export async function getFonds(
       })),
     };
   } catch (error: any) {
-    return { success: false, message: error.message || "Erreur liste fonds." };
+    return { success: false, message: error.message || "Erreur lors du chargement de la liste." };
   }
 }
 
@@ -118,14 +122,18 @@ export async function createFonds(data: {
     if (!scope.success) return scope;
 
     const errors: Record<string, string> = {};
-    if (!data.libelle?.trim()) errors.libelle = "Libelle requis.";
-    if (!Number.isFinite(data.montant) || data.montant <= 0) errors.montant = "Montant invalide.";
-    if (!["APPORT", "RETRAIT"].includes(data.type)) errors.type = "Type invalide.";
+    if (!data.libelle?.trim()) errors.libelle = "Le libellé est obligatoire.";
+    if (!Number.isFinite(data.montant) || data.montant <= 0) errors.montant = "Le montant doit être supérieur à 0.";
+    if (!["APPORT", "RETRAIT"].includes(data.type)) errors.type = "Le type est invalide.";
     if (!data.dateOperation || isNaN(new Date(data.dateOperation).getTime()))
-      errors.dateOperation = "Date d'operation invalide.";
+      errors.dateOperation = "La date de l'opération est invalide.";
 
     if (Object.keys(errors).length > 0) {
-      return { success: false, message: "Champs invalides.", errors };
+      return {
+        success: false,
+        message: Object.values(errors)[0] ?? "Champs invalides.",
+        errors,
+      };
     }
 
     /* Pas de quota pour les fonds propres */
@@ -138,7 +146,7 @@ export async function createFonds(data: {
       anneeId: scope.data.anneeOid,
       libelle: data.libelle.trim(),
       montant: data.montant,
-      currency: data.currency?.toUpperCase() ?? "CDF",
+      currency: isCurrency(data.currency?.toUpperCase()) ? (data.currency!.toUpperCase() as "USD" | "CDF") : "CDF",
       type: data.type,
       reference,
       dateOperation: new Date(data.dateOperation),
@@ -149,11 +157,11 @@ export async function createFonds(data: {
     revalidatePath("/fonds");
     return {
       success: true,
-      message: "Fonds cree.",
+      message: "Fonds créé.",
       data: { id: fonds._id.toString(), reference: fonds.reference },
     };
   } catch (error: any) {
-    return { success: false, message: error.message || "Erreur creation fonds." };
+    return { success: false, message: error.message || "Erreur lors de la création des fonds." };
   }
 }
 
@@ -184,13 +192,13 @@ export async function updateFonds(
     }).lean();
     if (!fonds) return { success: false, message: "Fonds introuvable." };
     if (fonds.status === "ANNULE") {
-      return { success: false, message: "Impossible de modifier un fonds annule." };
+      return { success: false, message: "Impossible de modifier un fonds annulé." };
     }
 
     const update: Record<string, unknown> = {};
     if (data.libelle) update.libelle = data.libelle.trim();
     if (Number.isFinite(data.montant) && data.montant! > 0) update.montant = data.montant;
-    if (data.currency) update.currency = data.currency.toUpperCase();
+    if (isCurrency(data.currency?.toUpperCase())) update.currency = data.currency!.toUpperCase();
     if (data.type) update.type = data.type;
     if (data.dateOperation && !isNaN(new Date(data.dateOperation).getTime()))
       update.dateOperation = new Date(data.dateOperation);
@@ -199,9 +207,9 @@ export async function updateFonds(
     await Fonds.updateOne({ _id: id }, { $set: update });
 
     revalidatePath("/fonds");
-    return { success: true, message: "Fonds mis a jour.", data: null };
+    return { success: true, message: "Fonds mis à jour.", data: null };
   } catch (error: any) {
-    return { success: false, message: error.message || "Erreur modification fonds." };
+    return { success: false, message: error.message || "Erreur lors de la modification des fonds." };
   }
 }
 
@@ -226,8 +234,8 @@ export async function deleteFonds(id: string): Promise<ActionResponse<null>> {
     }
 
     revalidatePath("/fonds");
-    return { success: true, message: "Fonds supprime.", data: null };
+    return { success: true, message: "Fonds supprimé.", data: null };
   } catch (error: any) {
-    return { success: false, message: error.message || "Erreur suppression fonds." };
+    return { success: false, message: error.message || "Erreur lors de la suppression des fonds." };
   }
 }

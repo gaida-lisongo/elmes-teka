@@ -5,6 +5,8 @@ import { randomBytes } from "node:crypto";
 import { Types } from "mongoose";
 
 import { requireTenantSession } from "@/lib/auth/require-tenant";
+import { getCurrencyScope } from "@/lib/utils/currency-server";
+import { isCurrency } from "@/lib/utils/money";
 import connectToDb from "@/lib/utils/db";
 import Dette from "@/lib/models/Dette";
 import Store from "@/lib/models/Store";
@@ -72,7 +74,9 @@ export async function getDettes(
       return { success: false, message: "Exercice invalide." };
     }
 
+    const scope = await getCurrencyScope();
     const match: Record<string, unknown> = {
+      ...scope.match,
       tenantId: new Types.ObjectId(tenantId),
       anneeId: new Types.ObjectId(anneeId),
     };
@@ -84,7 +88,7 @@ export async function getDettes(
 
     return {
       success: true,
-      message: "Liste recuperee.",
+      message: "Liste récupérée.",
       data: items.map((d) => ({
         id: d._id.toString(),
         fournisseurNom: d.fournisseurNom,
@@ -103,7 +107,7 @@ export async function getDettes(
       })),
     };
   } catch (error: any) {
-    return { success: false, message: error.message || "Erreur liste dettes." };
+    return { success: false, message: error.message || "Erreur lors du chargement de la liste." };
   }
 }
 
@@ -128,14 +132,18 @@ export async function createDette(data: {
     if (!scope.success) return scope;
 
     const errors: Record<string, string> = {};
-    if (!data.fournisseurNom?.trim()) errors.fournisseurNom = "Nom du fournisseur requis.";
-    if (!data.designation?.trim()) errors.designation = "Designation requise.";
-    if (!Number.isFinite(data.montant) || data.montant <= 0) errors.montant = "Montant invalide.";
+    if (!data.fournisseurNom?.trim()) errors.fournisseurNom = "Le nom du fournisseur est obligatoire.";
+    if (!data.designation?.trim()) errors.designation = "La désignation est obligatoire.";
+    if (!Number.isFinite(data.montant) || data.montant <= 0) errors.montant = "Le montant doit être supérieur à 0.";
     if (!data.dateEcheance || isNaN(new Date(data.dateEcheance).getTime()))
-      errors.dateEcheance = "Date d'echeance invalide.";
+      errors.dateEcheance = "La date d'échéance est invalide.";
 
     if (Object.keys(errors).length > 0) {
-      return { success: false, message: "Champs invalides.", errors };
+      return {
+        success: false,
+        message: Object.values(errors)[0] ?? "Champs invalides.",
+        errors,
+      };
     }
 
     /* Vérification et incrément du quota */
@@ -151,7 +159,7 @@ export async function createDette(data: {
       fournisseurTel: data.fournisseurTel?.trim() ?? "",
       designation: data.designation.trim(),
       montant: data.montant,
-      currency: data.currency?.toUpperCase() ?? "CDF",
+      currency: isCurrency(data.currency?.toUpperCase()) ? (data.currency!.toUpperCase() as "USD" | "CDF") : "CDF",
       dateEcheance: new Date(data.dateEcheance),
       dateCreation: new Date(),
       status: "EN_COURS",
@@ -162,11 +170,11 @@ export async function createDette(data: {
     revalidatePath("/dettes");
     return {
       success: true,
-      message: "Dette creee.",
+      message: "Dette créée.",
       data: { id: dette._id.toString(), reference: dette.reference },
     };
   } catch (error: any) {
-    return { success: false, message: error.message || "Erreur creation dette." };
+    return { success: false, message: error.message || "Erreur lors de la création de la dette." };
   }
 }
 
@@ -204,7 +212,7 @@ export async function updateDette(
     if (data.fournisseurTel !== undefined) update.fournisseurTel = data.fournisseurTel.trim();
     if (data.designation) update.designation = data.designation.trim();
     if (Number.isFinite(data.montant) && data.montant! > 0) update.montant = data.montant;
-    if (data.currency) update.currency = data.currency.toUpperCase();
+    if (isCurrency(data.currency?.toUpperCase())) update.currency = data.currency!.toUpperCase();
     if (data.dateEcheance && !isNaN(new Date(data.dateEcheance).getTime()))
       update.dateEcheance = new Date(data.dateEcheance);
     if (data.status) update.status = data.status;
@@ -213,9 +221,9 @@ export async function updateDette(
     await Dette.updateOne({ _id: id }, { $set: update });
 
     revalidatePath("/dettes");
-    return { success: true, message: "Dette mise a jour.", data: null };
+    return { success: true, message: "Dette mise à jour.", data: null };
   } catch (error: any) {
-    return { success: false, message: error.message || "Erreur modification dette." };
+    return { success: false, message: error.message || "Erreur lors de la modification de la dette." };
   }
 }
 
@@ -244,7 +252,7 @@ export async function marquerRemboursee(id: string): Promise<ActionResponse<null
     }
 
     revalidatePath("/dettes");
-    return { success: true, message: "Dette marquee comme remboursee.", data: null };
+    return { success: true, message: "Dette marquée comme remboursée.", data: null };
   } catch (error: any) {
     return { success: false, message: error.message || "Erreur remboursement." };
   }
@@ -271,8 +279,8 @@ export async function deleteDette(id: string): Promise<ActionResponse<null>> {
     }
 
     revalidatePath("/dettes");
-    return { success: true, message: "Dette supprimee.", data: null };
+    return { success: true, message: "Dette supprimée.", data: null };
   } catch (error: any) {
-    return { success: false, message: error.message || "Erreur suppression dette." };
+    return { success: false, message: error.message || "Erreur lors de la suppression de la dette." };
   }
 }

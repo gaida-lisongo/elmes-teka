@@ -6,6 +6,10 @@ interface FileInputProps {
   multiple?: boolean;
   name?: string;
   disabled?: boolean;
+  /** À associer à <Label htmlFor={id}>. */
+  id?: string;
+  /** Nom accessible quand aucun libellé n'est affiché. */
+  ariaLabel?: string;
   onChange?: (event: React.ChangeEvent<HTMLInputElement>) => void;
 }
 
@@ -15,12 +19,16 @@ const FileInput: FC<FileInputProps> = ({
   multiple = false,
   name,
   disabled = false,
+  id,
+  ariaLabel,
   onChange,
 }) => {
   return (
     <input
       type="file"
+      id={id}
       name={name}
+      aria-label={ariaLabel}
       accept={accept}
       multiple={multiple}
       disabled={disabled}

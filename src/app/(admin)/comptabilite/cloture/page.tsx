@@ -2,13 +2,16 @@ import { redirect } from "next/navigation";
 
 import { requireTenantSession } from "@/lib/auth/require-tenant";
 import connectToDb from "@/lib/utils/db";
-import Annee from "@/lib/models/Annee";
-import { Types } from "mongoose";
+import { resolveExercice } from "@/lib/utils/exercice-param";
 import ClotureClient from "./ClotureClient";
 
 import { getClosureData } from "@/actions/comptabilite.actions";
 
-export default async function CloturePage() {
+export default async function CloturePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ exercice?: string | string[] }>;
+}) {
   let tenantId: string;
   try {
     const session = await requireTenantSession();
@@ -17,18 +20,12 @@ export default async function CloturePage() {
     redirect("/");
   }
 
+  const { exercice } = await searchParams;
+
   await connectToDb();
 
-  const tenantOid = new Types.ObjectId(tenantId!);
-
-  // Exercice actif
-  const anneeActive = await Annee.findOne({
-    tenantId: tenantOid,
-    status: "ACTIVE",
-  })
-    .select("_id debut fin slug status")
-    .sort({ debut: -1 })
-    .lean();
+  // Exercice choisi (?exercice=slug) ou, à défaut, exercice actif
+  const anneeActive = await resolveExercice(tenantId!, exercice);
 
   let stats = null;
   try {
@@ -40,6 +37,8 @@ export default async function CloturePage() {
           nbCommandesPending: d.commandesEnAttente,
           nbCreancesEnCours: d.creancesEnCours,
           nbDettesEnCours: d.dettesEnCours,
+          creancesParDevise: d.creancesParDevise,
+          dettesParDevise: d.dettesParDevise,
           stocksValides: 0,
         };
       }

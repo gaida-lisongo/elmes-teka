@@ -5,6 +5,7 @@ import { randomBytes } from "node:crypto";
 import { Types } from "mongoose";
 
 import { requireTenantSession } from "@/lib/auth/require-tenant";
+import { getCurrencyScope } from "@/lib/utils/currency-server";
 import connectToDb from "@/lib/utils/db";
 import Immobilisation from "@/lib/models/Immobilisation";
 import Store from "@/lib/models/Store";
@@ -24,6 +25,7 @@ export interface ImmobilisationListItem {
   categorie: ImmobilisationCategorie;
   valeurAchat: number;
   valeurNette: number;
+  currency: "USD" | "CDF";
   dureeVieAns: number;
   dateAcquisition: string;
   reference: string;
@@ -33,6 +35,14 @@ export interface ImmobilisationListItem {
   anneeId: string;
   createdAt: string;
 }
+
+const IMMO_CATEGORIES: ImmobilisationCategorie[] = [
+  "MOBILIER",
+  "MATERIEL",
+  "VEHICULE",
+  "IMMEUBLE",
+  "AUTRE",
+];
 
 const ref = (prefix: string) =>
   `${prefix}-${new Date().getFullYear()}-${randomBytes(3).toString("hex").toUpperCase()}`;
@@ -73,7 +83,9 @@ export async function getImmobilisations(
       return { success: false, message: "Exercice invalide." };
     }
 
+    const scope = await getCurrencyScope();
     const match: Record<string, unknown> = {
+      ...scope.match,
       tenantId: new Types.ObjectId(tenantId),
       anneeId: new Types.ObjectId(anneeId),
     };
@@ -89,7 +101,7 @@ export async function getImmobilisations(
 
     return {
       success: true,
-      message: "Liste recuperee.",
+      message: "Liste récupérée.",
       data: items.map((immo) => {
         const anneeEcoulees =
           (now.getTime() - new Date(immo.dateAcquisition).getTime()) /
@@ -104,6 +116,7 @@ export async function getImmobilisations(
           categorie: immo.categorie,
           valeurAchat: immo.valeurAchat,
           valeurNette: Math.round(valeurNette * 100) / 100,
+          currency: immo.currency === "USD" ? "USD" : "CDF",
           dureeVieAns: immo.dureeVieAns,
           dateAcquisition: immo.dateAcquisition.toISOString(),
           reference: immo.reference,
@@ -116,7 +129,7 @@ export async function getImmobilisations(
       }),
     };
   } catch (error: any) {
-    return { success: false, message: error.message || "Erreur liste immobilisations." };
+    return { success: false, message: error.message || "Erreur lors du chargement de la liste." };
   }
 }
 
@@ -128,6 +141,7 @@ export async function createImmobilisation(data: {
   designation: string;
   categorie: ImmobilisationCategorie;
   valeurAchat: number;
+  currency?: "USD" | "CDF";
   dureeVieAns: number;
   dateAcquisition: string;
   description?: string;
@@ -140,17 +154,24 @@ export async function createImmobilisation(data: {
     if (!scope.success) return scope;
 
     const errors: Record<string, string> = {};
-    if (!data.designation?.trim()) errors.designation = "Designation requise.";
-    if (!data.categorie) errors.categorie = "Categorie requise.";
-    if (!Number.isFinite(data.valeurAchat) || data.valeurAchat < 0)
-      errors.valeurAchat = "Valeur d'achat invalide.";
+    if (!data.designation?.trim()) errors.designation = "La désignation est obligatoire.";
+    if (!data.categorie || !IMMO_CATEGORIES.includes(data.categorie))
+      errors.categorie = "La catégorie est invalide.";
+    if (!Number.isFinite(data.valeurAchat) || data.valeurAchat <= 0)
+      errors.valeurAchat = "La valeur d'achat doit être supérieure à 0.";
+    if (data.currency !== undefined && data.currency !== "USD" && data.currency !== "CDF")
+      errors.currency = "La devise doit être USD ou CDF.";
     if (!Number.isInteger(data.dureeVieAns) || data.dureeVieAns < 1)
-      errors.dureeVieAns = "Duree de vie invalide.";
+      errors.dureeVieAns = "La durée de vie doit être d'au moins 1 an.";
     if (!data.dateAcquisition || isNaN(new Date(data.dateAcquisition).getTime()))
-      errors.dateAcquisition = "Date d'acquisition invalide.";
+      errors.dateAcquisition = "La date d'acquisition est invalide.";
 
     if (Object.keys(errors).length > 0) {
-      return { success: false, message: "Champs invalides.", errors };
+      return {
+        success: false,
+        message: Object.values(errors)[0] ?? "Champs invalides.",
+        errors,
+      };
     }
 
     const reference = ref("IMM");
@@ -163,6 +184,7 @@ export async function createImmobilisation(data: {
       designation: data.designation.trim(),
       categorie: data.categorie,
       valeurAchat: data.valeurAchat,
+      currency: data.currency === "USD" ? "USD" : "CDF",
       dureeVieAns: data.dureeVieAns,
       dateAcquisition: new Date(data.dateAcquisition),
       reference,
@@ -173,11 +195,11 @@ export async function createImmobilisation(data: {
     revalidatePath("/immobilisations");
     return {
       success: true,
-      message: "Immobilisation creee.",
+      message: "Immobilisation créée.",
       data: { id: immo._id.toString(), reference: immo.reference },
     };
   } catch (error: any) {
-    return { success: false, message: error.message || "Erreur creation immobilisation." };
+    return { success: false, message: error.message || "Erreur lors de la création de l'immobilisation." };
   }
 }
 
@@ -189,6 +211,7 @@ export async function updateImmobilisation(
     designation?: string;
     categorie?: ImmobilisationCategorie;
     valeurAchat?: number;
+    currency?: "USD" | "CDF";
     dureeVieAns?: number;
     dateAcquisition?: string;
     status?: ImmobilisationStatus;
@@ -209,24 +232,52 @@ export async function updateImmobilisation(
     }).lean();
     if (!immo) return { success: false, message: "Immobilisation introuvable." };
 
+    const errors: Record<string, string> = {};
+    if (data.designation !== undefined && !data.designation.trim())
+      errors.designation = "La désignation est obligatoire.";
+    if (data.categorie !== undefined && !IMMO_CATEGORIES.includes(data.categorie))
+      errors.categorie = "La catégorie est invalide.";
+    if (
+      data.valeurAchat !== undefined &&
+      (!Number.isFinite(data.valeurAchat) || data.valeurAchat <= 0)
+    )
+      errors.valeurAchat = "La valeur d'achat doit être supérieure à 0.";
+    if (data.currency !== undefined && data.currency !== "USD" && data.currency !== "CDF")
+      errors.currency = "La devise doit être USD ou CDF.";
+    if (
+      data.dureeVieAns !== undefined &&
+      (!Number.isInteger(data.dureeVieAns) || data.dureeVieAns < 1)
+    )
+      errors.dureeVieAns = "La durée de vie doit être d'au moins 1 an.";
+    if (
+      data.dateAcquisition !== undefined &&
+      isNaN(new Date(data.dateAcquisition).getTime())
+    )
+      errors.dateAcquisition = "La date d'acquisition est invalide.";
+    if (Object.keys(errors).length > 0) {
+      return {
+        success: false,
+        message: Object.values(errors)[0] ?? "Champs invalides.",
+        errors,
+      };
+    }
+
     const update: Record<string, unknown> = {};
     if (data.designation) update.designation = data.designation.trim();
     if (data.categorie) update.categorie = data.categorie;
-    if (Number.isFinite(data.valeurAchat) && data.valeurAchat! >= 0)
-      update.valeurAchat = data.valeurAchat;
-    if (Number.isInteger(data.dureeVieAns) && data.dureeVieAns! >= 1)
-      update.dureeVieAns = data.dureeVieAns;
-    if (data.dateAcquisition && !isNaN(new Date(data.dateAcquisition).getTime()))
-      update.dateAcquisition = new Date(data.dateAcquisition);
+    if (data.valeurAchat !== undefined) update.valeurAchat = data.valeurAchat;
+    if (data.currency !== undefined) update.currency = data.currency;
+    if (data.dureeVieAns !== undefined) update.dureeVieAns = data.dureeVieAns;
+    if (data.dateAcquisition) update.dateAcquisition = new Date(data.dateAcquisition);
     if (data.status) update.status = data.status;
     if (data.description !== undefined) update.description = data.description.trim();
 
     await Immobilisation.updateOne({ _id: id }, { $set: update });
 
     revalidatePath("/immobilisations");
-    return { success: true, message: "Immobilisation mise a jour.", data: null };
+    return { success: true, message: "Immobilisation mise à jour.", data: null };
   } catch (error: any) {
-    return { success: false, message: error.message || "Erreur modification immobilisation." };
+    return { success: false, message: error.message || "Erreur lors de la modification de l'immobilisation." };
   }
 }
 
@@ -251,8 +302,8 @@ export async function deleteImmobilisation(id: string): Promise<ActionResponse<n
     }
 
     revalidatePath("/immobilisations");
-    return { success: true, message: "Immobilisation supprimee.", data: null };
+    return { success: true, message: "Immobilisation supprimée.", data: null };
   } catch (error: any) {
-    return { success: false, message: error.message || "Erreur suppression immobilisation." };
+    return { success: false, message: error.message || "Erreur lors de la suppression de l'immobilisation." };
   }
 }

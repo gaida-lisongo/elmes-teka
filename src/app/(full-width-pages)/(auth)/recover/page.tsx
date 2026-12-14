@@ -3,8 +3,17 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { recoverAccount } from "@/actions/auth.actions";
+import Input from "@/components/form/input/InputField";
+import Label from "@/components/form/Label";
+import Button from "@/components/ui/button/Button";
+import { CheckLineIcon } from "@/icons";
 
 type Step = "identity" | "credentials" | "done";
+
+const STEPS = [
+  { id: "identity", label: "Identification" },
+  { id: "credentials", label: "Nouvelles informations" },
+] as const;
 
 export default function RecoverAccountPage() {
   const [step, setStep] = useState<Step>("identity");
@@ -20,7 +29,7 @@ export default function RecoverAccountPage() {
   function handleIdentitySubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!matricule.trim() || !telephone.trim()) {
-      setError("Veuillez remplir tous les champs.");
+      setError("Remplissez le matricule et le numéro de téléphone.");
       return;
     }
     setError(null);
@@ -40,145 +49,160 @@ export default function RecoverAccountPage() {
     });
   }
 
+  const stepNumber = step === "identity" ? 1 : 2;
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-50 px-4 dark:bg-gray-950">
+    <div className="flex w-full flex-1 items-center justify-center overflow-y-auto px-4 py-10 lg:w-1/2">
       <div className="w-full max-w-md">
-        {/* En-tête */}
-        <div className="mb-8 text-center">
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Récupérer votre compte</h1>
-          <p className="mt-2 text-sm text-gray-500">
-            Vous avez perdu l'accès à votre email ? Identifiez-vous avec votre matricule et numéro de téléphone.
+        <div className="mb-8">
+          <h1 className="text-page font-bold text-brand-800 dark:text-white">Récupérer votre compte</h1>
+          <p className="mt-2 text-body text-gray-600 dark:text-gray-400">
+            Vous n&apos;avez plus accès à votre e-mail ? Identifiez-vous avec votre matricule et votre numéro de téléphone.
           </p>
         </div>
 
-        {/* Indicateur d'étape */}
         {step !== "done" && (
-          <div className="mb-6 flex gap-2">
-            {(["identity", "credentials"] as const).map((s, i) => (
-              <div key={s} className="flex flex-1 items-center gap-2">
-                <div className={`flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                  step === s ? "bg-brand-500 text-white" :
-                  (step === "credentials" && s === "identity") ? "bg-green-500 text-white" :
-                  "bg-gray-200 text-gray-500 dark:bg-gray-700"
-                }`}>
-                  {step === "credentials" && s === "identity" ? "✓" : i + 1}
-                </div>
-                <span className={`text-xs ${step === s ? "font-semibold text-gray-800 dark:text-white" : "text-gray-400"}`}>
-                  {s === "identity" ? "Identification" : "Nouvelles informations"}
-                </span>
-              </div>
-            ))}
-          </div>
+          <ol className="mb-6 flex gap-4" aria-label={`Étape ${stepNumber} sur 2`}>
+            {STEPS.map((s, i) => {
+              const done = step === "credentials" && s.id === "identity";
+              return (
+                <li
+                  key={s.id}
+                  aria-current={step === s.id ? "step" : undefined}
+                  className="flex flex-1 items-center gap-2"
+                >
+                  <span
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-body font-semibold ${
+                      step === s.id
+                        ? "bg-brand-500 text-white"
+                        : done
+                          ? "bg-brand-500 text-white"
+                          : "bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-300"
+                    }`}
+                  >
+                    {done ? <CheckLineIcon aria-hidden="true" className="h-4 w-4" /> : i + 1}
+                  </span>
+                  <span className={`text-body ${step === s.id ? "font-semibold text-gray-800 dark:text-white" : "text-gray-600 dark:text-gray-400"}`}>
+                    {s.label}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
         )}
 
-        <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-800 dark:bg-gray-900 sm:p-8">
-
-          {/* Étape 1 : Identification */}
+        <div className="rounded-xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-gray-900 sm:p-8">
           {step === "identity" && (
-            <form onSubmit={handleIdentitySubmit} className="space-y-4">
+            <form onSubmit={handleIdentitySubmit} className="space-y-5" noValidate>
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">Matricule</label>
-                <input
+                <Label htmlFor="recover-matricule">Matricule</Label>
+                <Input
+                  id="recover-matricule"
+                  name="matricule"
                   value={matricule}
-                  onChange={e => setMatricule(e.target.value)}
-                  placeholder="ex: TEN-2024-AB12CD34"
-                  autoCapitalize="characters"
-                  className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm uppercase outline-none focus:border-brand-400 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                  onChange={(e) => setMatricule(e.target.value)}
+                  placeholder="Exemple : TEN-2024-AB12CD34"
+                  autoComplete="username"
+                  className="uppercase"
+                  required
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">Numéro de téléphone</label>
-                <input
-                  value={telephone}
-                  onChange={e => setTelephone(e.target.value)}
-                  placeholder="+243 8XX XXX XXX"
+                <Label htmlFor="recover-telephone">Numéro de téléphone</Label>
+                <Input
+                  id="recover-telephone"
+                  name="telephone"
                   type="tel"
-                  className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm outline-none focus:border-brand-400 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                  value={telephone}
+                  onChange={(e) => setTelephone(e.target.value)}
+                  placeholder="+243 81 234 5678"
+                  autoComplete="tel"
+                  required
                 />
               </div>
-              {error && <p className="text-sm text-error-500">{error}</p>}
-              <button
-                type="submit"
-                className="w-full rounded-xl bg-brand-500 py-2.5 text-sm font-semibold text-white hover:bg-brand-600 transition"
-              >
+              {error && <p role="alert" className="text-body text-error-600 dark:text-error-400">{error}</p>}
+              <Button type="submit" className="w-full" size="sm">
                 Continuer
-              </button>
+              </Button>
             </form>
           )}
 
-          {/* Étape 2 : Nouvelles informations */}
           {step === "credentials" && (
-            <form onSubmit={handleCredentialsSubmit} className="space-y-4">
-              <div className="rounded-xl bg-brand-50 px-4 py-3 text-sm text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">
+            <form onSubmit={handleCredentialsSubmit} className="space-y-5">
+              <div className="rounded-lg bg-brand-50 px-4 py-3 text-body text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">
                 Matricule vérifié : <strong>{matricule.toUpperCase()}</strong>
               </div>
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">Nouvelle adresse e-mail</label>
-                <input
-                  value={newEmail}
-                  onChange={e => setNewEmail(e.target.value)}
+                <Label htmlFor="recover-email">Nouvelle adresse e-mail</Label>
+                <Input
+                  id="recover-email"
+                  name="email"
                   type="email"
-                  placeholder="nouvelle@email.com"
-                  className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm outline-none focus:border-brand-400 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                  value={newEmail}
+                  onChange={(e) => setNewEmail(e.target.value)}
+                  placeholder="nom@exemple.com"
+                  autoComplete="email"
+                  required
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">Nouveau mot de passe</label>
-                <input
+                <Label htmlFor="recover-password">Nouveau mot de passe</Label>
+                <Input
+                  id="recover-password"
+                  name="new-password"
+                  type="password"
                   value={newPassword}
-                  onChange={e => setNewPassword(e.target.value)}
-                  type="password"
-                  placeholder="Min. 8 caractères, majuscule, chiffre"
-                  className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm outline-none focus:border-brand-400 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  autoComplete="new-password"
+                  required
+                  hint="8 caractères minimum, avec une majuscule, une minuscule et un chiffre."
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">Confirmer le mot de passe</label>
-                <input
-                  value={confirm}
-                  onChange={e => setConfirm(e.target.value)}
+                <Label htmlFor="recover-confirm">Confirmer le mot de passe</Label>
+                <Input
+                  id="recover-confirm"
+                  name="confirm-password"
                   type="password"
-                  placeholder="Répétez le mot de passe"
-                  className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm outline-none focus:border-brand-400 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                  value={confirm}
+                  onChange={(e) => setConfirm(e.target.value)}
+                  autoComplete="new-password"
+                  required
                 />
               </div>
-              {error && <p className="text-sm text-error-500">{error}</p>}
+              {error && <p role="alert" className="text-body text-error-600 dark:text-error-400">{error}</p>}
               <div className="flex gap-3">
-                <button
+                <Button
                   type="button"
-                  onClick={() => { setStep("identity"); setError(null); }}
-                  className="flex-1 rounded-xl border border-gray-200 py-2.5 text-sm font-medium text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-400"
+                  variant="outline"
+                  size="sm"
+                  className="flex-1"
+                  onClick={() => {
+                    setStep("identity");
+                    setError(null);
+                  }}
                 >
                   Retour
-                </button>
-                <button
-                  type="submit"
-                  disabled={isPending}
-                  className="flex-1 rounded-xl bg-brand-500 py-2.5 text-sm font-semibold text-white hover:bg-brand-600 transition disabled:opacity-50"
-                >
+                </Button>
+                <Button type="submit" size="sm" className="flex-1" loading={isPending}>
                   {isPending ? "Récupération…" : "Récupérer mon compte"}
-                </button>
+                </Button>
               </div>
             </form>
           )}
 
-          {/* Étape 3 : Succès */}
           {step === "done" && (
-            <div className="space-y-4 text-center">
-              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-green-100 mx-auto dark:bg-green-500/10">
-                <svg className="h-8 w-8 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                </svg>
-              </div>
-              <div>
-                <h2 className="text-lg font-bold text-gray-800 dark:text-white">Compte récupéré !</h2>
-                <p className="mt-1 text-sm text-gray-500">
-                  Votre email et mot de passe ont été mis à jour. Vous pouvez maintenant vous connecter.
-                </p>
-              </div>
+            <div className="space-y-4">
+              <h2 className="flex items-center gap-2 text-section font-bold text-gray-800 dark:text-white">
+                <CheckLineIcon aria-hidden="true" className="h-6 w-6 text-success-600" />
+                Compte récupéré
+              </h2>
+              <p className="text-body text-gray-600 dark:text-gray-400">
+                Votre e-mail et votre mot de passe ont été mis à jour. Vous pouvez maintenant vous connecter.
+              </p>
               <Link
                 href="/signin"
-                className="block w-full rounded-xl bg-brand-500 py-2.5 text-sm font-semibold text-white hover:bg-brand-600 transition text-center"
+                className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-brand-500 px-4 text-body font-medium text-white hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
               >
                 Se connecter
               </Link>
@@ -187,9 +211,9 @@ export default function RecoverAccountPage() {
         </div>
 
         {step === "identity" && (
-          <p className="mt-4 text-center text-sm text-gray-500">
-            Vous vous souvenez de votre email ?{" "}
-            <Link href="/signin" className="font-medium text-brand-600 hover:underline dark:text-brand-400">
+          <p className="mt-4 text-body text-gray-600 dark:text-gray-400">
+            Vous vous souvenez de votre e-mail ?{" "}
+            <Link href="/signin" className="inline-flex min-h-11 items-center font-medium text-brand-600 underline dark:text-brand-400">
               Connexion normale
             </Link>
           </p>

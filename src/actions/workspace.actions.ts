@@ -18,6 +18,8 @@ import Stock from "@/lib/models/Stock";
 import Depense, { type IDepenseItem } from "@/lib/models/Depense";
 import SupplyRequest from "@/lib/models/SupplyRequest";
 import { requireTenantSession } from "@/lib/auth/require-tenant";
+import { getCurrencyScope } from "@/lib/utils/currency-server";
+import { formCurrency, isCurrency, type Currency } from "@/lib/utils/money";
 
 const oid = (value: string) => new Types.ObjectId(value);
 const escapeRegex = (value: string) =>
@@ -32,7 +34,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   CLIENT_INVALID: "Client introuvable. Choisissez ou créez le client.",
   INSUFFICIENT_STOCK: "Stock insuffisant pour un des produits. Vérifiez les quantités.",
   MIXED_CURRENCY: "Une vente ne peut pas mélanger USD et CDF.",
-  PRICE_MISSING: "Un produit n'a pas de prix. Le patron doit le compléter.",
+  PRICE_MISSING: "Un produit n'a pas de prix dans la devise de la vente. Choisissez l'autre devise ou demandez au patron de compléter le prix.",
+  CURRENCY_INVALID: "Devise invalide. Choisissez USD ou CDF.",
   PRODUCT_INVALID: "Un produit est introuvable ou désactivé.",
   QUANTITY_INVALID: "Quantité invalide.",
   REQUEST_NOT_PENDING: "Cette demande a déjà été traitée.",
@@ -155,12 +158,12 @@ export async function createWorkspaceCustomer(input: {
     const context = await requireSalerSession();
     const phone = normalizePhone(input.phone);
     if (input.name.trim().length < 2 || phone.length < 8)
-      return { success: false, message: "Nom ou telephone invalide." };
+      return { success: false, message: "Nom ou téléphone invalide." };
     const existing = await Customer.findOne({
       tenantId: oid(context.tenantId),
       phone,
     }).lean();
-    if (existing) return { success: false, message: "Ce client existe deja." };
+    if (existing) return { success: false, message: "Ce client existe déjà." };
     const customer = await Customer.create({
       tenantId: oid(context.tenantId),
       name: input.name.trim(),
@@ -242,6 +245,8 @@ export async function createSale(
     customerId: string;
     lines: Array<{ productId: string; quantity: number }>;
     promotionId?: string;
+    /** Devise de la vente (USD ou CDF), modifiable par vente ; par défaut la préférence du vendeur. */
+    currency?: string;
   },
 ): Promise<ActionResult<{ id: string; reference: string }>> {
   const db = await connectToDb();
@@ -250,6 +255,12 @@ export async function createSale(
     const { context, annee } = await scope(slug);
     if (!Types.ObjectId.isValid(input.customerId) || !input.lines.length)
       return { success: false, message: "Client ou produits invalides." };
+    // Devise de la vente : validée côté serveur, jamais convertie.
+    if (input.currency !== undefined && !isCurrency(input.currency))
+      return { success: false, message: ERROR_MESSAGES.CURRENCY_INVALID };
+    const saleCurrency: Currency = isCurrency(input.currency)
+      ? input.currency
+      : formCurrency((await getCurrencyScope()).preference);
     let created: any;
     await session.withTransaction(async () => {
       const customer = await Customer.findOne({
@@ -273,7 +284,7 @@ export async function createSale(
         .session(session)
         .lean();
       if (products.length !== ids.length) throw new Error("PRODUCT_INVALID");
-      let currency: "USD" | "CDF" | "" = "";
+      const currency: Currency = saleCurrency;
       let subtotal = 0;
       const lines = input.lines.map((line) => {
         if (!Number.isInteger(line.quantity) || line.quantity < 1)
@@ -281,11 +292,8 @@ export async function createSale(
         const product = products.find(
           (p) => p._id.toString() === line.productId,
         )!;
-        const price = product.price[0];
+        const price = product.price.find((p) => p.currency === currency);
         if (!price) throw new Error("PRICE_MISSING");
-        if (currency && currency !== price.currency)
-          throw new Error("MIXED_CURRENCY");
-        currency = price.currency as ('USD' | 'CDF');
         const total = price.amount * line.quantity;
         subtotal += total;
         return {
@@ -347,7 +355,7 @@ export async function createSale(
             commandes: lines,
             anneeId: oid(annee.id),
             clientId: oid(input.customerId),
-            currency: currency as "USD" | "CDF",
+            currency,
             shopId: oid(context.storeId),
             promotion,
             subtotal,
@@ -380,7 +388,7 @@ export async function createSale(
     revalidatePath(`/commandes/${slug}`);
     return {
       success: true,
-      message: "Vente enregistree.",
+      message: "Vente enregistrée.",
       data: { id: created._id.toString(), reference: created.reference },
     };
   } catch (error: unknown) {
@@ -401,15 +409,18 @@ export async function listSales(
 ) {
   try {
     const { context, annee } = await scope(slug);
-    const match: any = {
+    const { match: currencyFilter } = await getCurrencyScope();
+    const base = {
       tenantId: oid(context.tenantId),
       shopId: oid(context.storeId),
       anneeId: oid(annee.id),
+      ...currencyFilter,
     };
+    const match: Record<string, unknown> = { ...base };
     if (status) match.status = status;
     if (search)
       match.reference = { $regex: escapeRegex(search), $options: "i" };
-    const [items, total] = await Promise.all([
+    const [items, total, grouped] = await Promise.all([
       Commande.find(match)
         .populate("clientId", "name phone")
         .sort({ createdAt: -1 })
@@ -417,11 +428,38 @@ export async function listSales(
         .limit(12)
         .lean(),
       Commande.countDocuments(match),
+      // Synthèse sur toutes les ventes de la monnaie de travail, groupée par devise (jamais de somme croisée).
+      Commande.aggregate<{
+        _id: { currency: string; cancelled: boolean };
+        count: number;
+        amount: number;
+      }>([
+        { $match: base },
+        {
+          $group: {
+            _id: { currency: "$currency", cancelled: { $eq: ["$status", "CANCELLED"] } },
+            count: { $sum: 1 },
+            amount: { $sum: "$totalAmount" },
+          },
+        },
+      ]),
     ]);
+    const confirmed = grouped.filter((g) => !g._id.cancelled);
     return {
       success: true,
       message: "Ventes chargees.",
       data: {
+        summary: {
+          confirmedCount: confirmed.reduce((s, g) => s + g.count, 0),
+          cancelledCount: grouped
+            .filter((g) => g._id.cancelled)
+            .reduce((s, g) => s + g.count, 0),
+          byCurrency: confirmed.map((g) => ({
+            currency: g._id.currency as string,
+            count: g.count as number,
+            amount: g.amount as number,
+          })),
+        },
         items: items.map((c) => ({
           id: c._id.toString(),
           reference: c.reference,
@@ -483,7 +521,7 @@ export async function cancelSale(slug: string, id: string, reason = "") {
       { new: true },
     ).lean();
     if (!sale)
-      return { success: false, message: "Vente introuvable ou demande deja en attente." } as const;
+      return { success: false, message: "Vente introuvable ou demande déjà en attente." } as const;
     await publishTenantEvent(
       context.tenantId,
       "commandes",
@@ -496,7 +534,7 @@ export async function cancelSale(slug: string, id: string, reason = "") {
       },
     );
     revalidatePath(`/commandes/${slug}`);
-    return { success: true, message: "Demande d'annulation envoyee au patron.", data: null } as const;
+    return { success: true, message: "Demande d'annulation envoyée au gestionnaire.", data: null } as const;
   } catch (error: unknown) {
     return {
       success: false,
@@ -513,26 +551,55 @@ export async function listExpenses(
 ) {
   try {
     const { context, annee } = await scope(slug);
-    const match: any = {
+    const { match: currencyFilter } = await getCurrencyScope();
+    const base = {
       tenantId: oid(context.tenantId),
       shopId: oid(context.storeId),
       anneeId: oid(annee.id),
+      ...currencyFilter,
     };
+    const match: Record<string, unknown> = { ...base };
     if (status) match.status = status;
     if (search)
       match.reference = { $regex: escapeRegex(search), $options: "i" };
-    const [items, total] = await Promise.all([
+    const [items, total, grouped] = await Promise.all([
       Depense.find(match)
         .sort({ createdAt: -1 })
         .skip((page - 1) * 12)
         .limit(12)
         .lean(),
       Depense.countDocuments(match),
+      Depense.aggregate<{
+        _id: { currency: string; status: string };
+        count: number;
+        amount: number;
+      }>([
+        { $match: { ...base, status: { $in: ["PENDING", "APPROVED"] } } },
+        {
+          $group: {
+            _id: { currency: "$currency", status: "$status" },
+            count: { $sum: 1 },
+            amount: { $sum: "$totalAmount" },
+          },
+        },
+      ]),
     ]);
     return {
       success: true,
       message: "Depenses chargees.",
       data: {
+        summary: {
+          pendingCount: grouped
+            .filter((g) => g._id.status === "PENDING")
+            .reduce((s, g) => s + g.count, 0),
+          approvedCount: grouped
+            .filter((g) => g._id.status === "APPROVED")
+            .reduce((s, g) => s + g.count, 0),
+          byCurrency: grouped.map((g) => ({
+            currency: g._id.currency as string,
+            amount: g.amount as number,
+          })),
+        },
         items: items.map((d) => ({
           id: d._id.toString(),
           reference: d.reference,
@@ -616,13 +683,13 @@ export async function createExpense(
     revalidatePath(`/depenses/${slug}`);
     return {
       success: true,
-      message: "Depense creee.",
+      message: "Dépense créée.",
       data: { id: expense._id.toString() },
     } as const;
   } catch (error: unknown) {
     return {
       success: false,
-      message: failureMessage(error, "Erreur depense."),
+      message: failureMessage(error, "Erreur lors du traitement de la dépense."),
     } as const;
   }
 }
@@ -642,7 +709,7 @@ export async function cancelExpense(slug: string, id: string) {
       { $set: { status: "CANCELLED" } },
     );
     if (result.modifiedCount !== 1)
-      return { success: false, message: "Depense non modifiable." } as const;
+      return { success: false, message: "Dépense non modifiable." } as const;
     await publishTenantEvent(context.tenantId, "depenses", "depense.updated", {
       id,
       storeId: context.storeId,
@@ -652,7 +719,7 @@ export async function cancelExpense(slug: string, id: string) {
       createdAt: new Date().toISOString(),
     });
     revalidatePath(`/depenses/${slug}`);
-    return { success: true, message: "Depense annulee.", data: null } as const;
+    return { success: true, message: "Dépense annulée.", data: null } as const;
   } catch (error: unknown) {
     return {
       success: false,
@@ -742,7 +809,7 @@ export async function createSupplyRequest(
       .select("_id")
       .lean();
     if (products.length !== ids.length)
-      return { success: false, message: "Produit non autorise." } as const;
+      return { success: false, message: "Produit non autorisé." } as const;
     const request = await SupplyRequest.create({
       tenantId: context.tenantId,
       anneeId: annee.id,
@@ -769,7 +836,7 @@ export async function createSupplyRequest(
     revalidatePath("/", "layout");
     return {
       success: true,
-      message: "Demande envoyee.",
+      message: "Demande envoyée.",
       data: { id: request._id.toString() },
     } as const;
   } catch (error: unknown) {
@@ -805,7 +872,7 @@ export async function cancelSupplyRequest(slug: string, id: string) {
       createdAt: new Date().toISOString(),
     });
     revalidatePath(`/stocks/${slug}`);
-    return { success: true, message: "Demande annulee.", data: null } as const;
+    return { success: true, message: "Demande annulée.", data: null } as const;
   } catch (error: unknown) {
     return {
       success: false,
@@ -834,11 +901,19 @@ export async function listCustomers(page = 1, search = "") {
       Customer.countDocuments(match),
     ]);
     const ids = items.map((i) => i._id);
+    const { match: currencyFilter } = await getCurrencyScope();
+    // Un total par client ET par devise : jamais de somme de devises différentes.
     const stats = await Commande.aggregate([
-      { $match: { tenantId: oid(context.tenantId), clientId: { $in: ids } } },
+      {
+        $match: {
+          tenantId: oid(context.tenantId),
+          clientId: { $in: ids },
+          ...currencyFilter,
+        },
+      },
       {
         $group: {
-          _id: "$clientId",
+          _id: { clientId: "$clientId", currency: "$currency" },
           count: { $sum: 1 },
           total: { $sum: "$totalAmount" },
           last: { $max: "$createdAt" },
@@ -850,7 +925,13 @@ export async function listCustomers(page = 1, search = "") {
       message: "Clients charges.",
       data: {
         items: items.map((c) => {
-          const s = stats.find((x) => x._id.toString() === c._id.toString());
+          const own = stats.filter(
+            (x) => x._id.clientId.toString() === c._id.toString(),
+          );
+          const last = own.reduce<Date | null>(
+            (m, x) => (!m || x.last > m ? x.last : m),
+            null,
+          );
           return {
             id: c._id.toString(),
             name: c.name,
@@ -858,9 +939,12 @@ export async function listCustomers(page = 1, search = "") {
             email: c.email ?? "",
             matricule: c.matricule,
             promotions: (c.promotions as any[]) ?? [],
-            orderCount: s?.count ?? 0,
-            total: s?.total ?? 0,
-            lastOrder: s?.last?.toISOString() ?? null,
+            orderCount: own.reduce((n, x) => n + x.count, 0),
+            totals: own.map((x) => ({
+              currency: x._id.currency as string,
+              amount: x.total as number,
+            })),
+            lastOrder: last?.toISOString() ?? null,
             createdAt: c.createdAt.toISOString(),
           };
         }),
@@ -890,9 +974,11 @@ export async function getCustomerDetail(id: string) {
       .lean();
     if (!customer)
       return { success: false, message: "Client introuvable." } as const;
+    const { match: currencyFilter } = await getCurrencyScope();
     const orders = await Commande.find({
       tenantId: context.tenantId,
       clientId: id,
+      ...currencyFilter,
     })
       .select("reference totalAmount currency status invoice createdAt")
       .sort({ createdAt: -1 })
@@ -925,7 +1011,7 @@ export async function getCustomerDetail(id: string) {
   } catch (error: unknown) {
     return {
       success: false,
-      message: failureMessage(error, "Erreur detail."),
+      message: failureMessage(error, "Erreur lors du chargement du détail."),
     } as const;
   }
 }
@@ -1045,7 +1131,7 @@ export async function reviewSupplyRequest(
       !Types.ObjectId.isValid(id) ||
       !["APPROVED", "REJECTED"].includes(decision)
     )
-      return { success: false, message: "Decision invalide." } as const;
+      return { success: false, message: "Décision invalide." } as const;
     let request: any;
     await mongoSession.withTransaction(async () => {
       request = await SupplyRequest.findOne({
@@ -1085,7 +1171,7 @@ export async function reviewSupplyRequest(
       message:
         decision === "APPROVED"
           ? "Approvisionnement valide."
-          : "Demande rejetee.",
+          : "Demande rejetée.",
       data: null,
     } as const;
   } catch (error: unknown) {
@@ -1146,7 +1232,7 @@ export async function reviewSaleCancellation(
       !Types.ObjectId.isValid(id) ||
       !["APPROVED", "REJECTED"].includes(decision)
     )
-      return { success: false, message: "Decision invalide." } as const;
+      return { success: false, message: "Décision invalide." } as const;
     // Valeurs relevées dans la transaction pour l'événement temps réel.
     let result = { reference: "", storeId: "", status: "" };
     await mongoSession.withTransaction(async () => {
@@ -1156,7 +1242,7 @@ export async function reviewSaleCancellation(
         status: { $ne: "CANCELLED" },
         "cancellation.status": "PENDING",
       }).session(mongoSession);
-      if (!sale) throw new Error("Demande deja traitee ou introuvable.");
+      if (!sale) throw new Error("Demande déjà traitée ou introuvable.");
       if (decision === "APPROVED") {
         for (const line of sale.commandes) {
           await Stock.updateOne(
@@ -1185,7 +1271,7 @@ export async function reviewSaleCancellation(
     return {
       success: true,
       message:
-        decision === "APPROVED" ? "Vente annulee, stock restitue." : "Annulation refusee.",
+        decision === "APPROVED" ? "Vente annulée, stock restitué." : "Annulation refusee.",
       data: null,
     } as const;
   } catch (error: unknown) {
@@ -1242,7 +1328,7 @@ export async function reviewExpense(
       !Types.ObjectId.isValid(id) ||
       !["APPROVED", "REJECTED"].includes(decision)
     )
-      return { success: false, message: "Decision invalide." } as const;
+      return { success: false, message: "Décision invalide." } as const;
     const result = await Depense.updateOne(
       {
         _id: id,
@@ -1252,7 +1338,7 @@ export async function reviewExpense(
       { $set: { status: decision } },
     );
     if (result.modifiedCount !== 1)
-      return { success: false, message: "Depense non modifiable." } as const;
+      return { success: false, message: "Dépense non modifiable." } as const;
     await publishTenantEvent(tenantId, "depenses", "depense.updated", {
       id,
       status: decision,
@@ -1261,13 +1347,13 @@ export async function reviewExpense(
     return {
       success: true,
       message:
-        decision === "APPROVED" ? "Depense approuvee." : "Depense rejetee.",
+        decision === "APPROVED" ? "Dépense approuvée." : "Dépense rejetée.",
       data: null,
     } as const;
   } catch (error: unknown) {
     return {
       success: false,
-      message: failureMessage(error, "Erreur validation depense."),
+      message: failureMessage(error, "Erreur lors de la validation de la dépense."),
     } as const;
   }
 }

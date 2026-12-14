@@ -65,8 +65,8 @@ export default function PromoSpotlightCard({ promo }: { promo: Promo }) {
 
         <div className="relative z-10 flex flex-col justify-center gap-6 p-7 sm:p-10 md:col-span-3">
           <div className="flex flex-wrap items-center gap-3">
-            <span className="et-promo-pulse inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wider" style={{ background: "rgba(34,197,94,0.15)", color: "#4ADE80" }}>
-              <span className="h-2 w-2 rounded-full" style={{ background: "#22C55E" }} />
+            <span className="et-promo-pulse inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-semibold uppercase tracking-wider" style={{ background: "rgba(34,197,94,0.15)", color: "#4ADE80" }}>
+              <span className="h-2 w-2 rounded-full" style={{ background: "#15803D" }} />
               Offre limitee
             </span>
             <span className="text-sm" style={{ color: "rgba(255,255,255,0.6)" }}>{promo.label}</span>
@@ -87,7 +87,7 @@ export default function PromoSpotlightCard({ promo }: { promo: Promo }) {
                 <span key={part.value ?? "x"} className="et-promo-tick text-2xl font-bold tabular-nums text-white sm:text-3xl">
                   {part.value === null ? "--" : String(part.value).padStart(2, "0")}
                 </span>
-                <span className="text-[11px] uppercase tracking-wider" style={{ color: "rgba(255,255,255,0.5)" }}>{part.label}</span>
+                <span className="text-sm uppercase tracking-wider" style={{ color: "rgba(255,255,255,0.5)" }}>{part.label}</span>
               </div>
             ))}
           </div>
@@ -102,19 +102,19 @@ export default function PromoSpotlightCard({ promo }: { promo: Promo }) {
             <button
               type="button"
               onClick={copy}
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-dashed px-5 py-3 font-mono text-lg font-bold tracking-widest text-white transition hover:bg-white/5"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-dashed px-5 py-3 font-mono text-lg font-bold tracking-widest text-white transition hover:bg-white/5"
               style={{ borderColor: "rgba(255,255,255,0.35)" }}
               aria-label={`Copier le code ${promo.code}`}
             >
               {promo.code}
-              <span className="font-sans text-xs font-medium tracking-normal" style={{ color: "rgba(255,255,255,0.6)" }}>
-                {copied ? "Copie !" : "Copier"}
+              <span className="font-sans text-sm font-medium tracking-normal" style={{ color: "rgba(255,255,255,0.6)" }}>
+                {copied ? "Copié !" : "Copier"}
               </span>
             </button>
             <Link
               href={`/signup?code=${encodeURIComponent(promo.code)}`}
-              className="et-promo-cta inline-flex items-center justify-center rounded-xl px-6 py-3.5 text-base font-semibold text-white transition hover:brightness-110"
-              style={{ background: "#22C55E" }}
+              className="et-promo-cta inline-flex min-h-11 items-center justify-center rounded-xl px-6 py-3.5 text-base font-semibold text-white transition hover:brightness-110"
+              style={{ background: "#15803D" }}
             >
               J&apos;en profite maintenant
             </Link>
@@ -122,11 +122,11 @@ export default function PromoSpotlightCard({ promo }: { promo: Promo }) {
         </div>
 
         <div className="relative min-h-[220px] md:col-span-2 md:min-h-full">
-          <Image src={MARKET_PHOTO} alt="Commercante comptant sa recette au marche" fill sizes="(min-width: 768px) 40vw, 100vw" className="et-promo-photo object-cover" />
+          <Image src={MARKET_PHOTO} alt="Commerçante comptant sa recette au marché" fill sizes="(min-width: 768px) 40vw, 100vw" className="et-promo-photo object-cover" />
           <div className="et-promo-fade absolute inset-0" />
-          <div className="et-promo-float absolute bottom-6 right-6 flex h-24 w-24 flex-col items-center justify-center rounded-full text-white shadow-xl" style={{ background: "#22C55E" }}>
+          <div className="et-promo-float absolute bottom-6 right-6 flex h-24 w-24 flex-col items-center justify-center rounded-full text-white shadow-xl" style={{ background: "#15803D" }}>
             <span className="text-2xl font-extrabold leading-none">-{promo.reduction}%</span>
-            <span className="text-[10px] font-semibold uppercase tracking-wider">Promo</span>
+            <span className="text-sm font-semibold uppercase tracking-wider">Promo</span>
           </div>
         </div>
       </div>

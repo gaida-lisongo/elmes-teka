@@ -99,7 +99,7 @@ const toastText = async () => (await page.locator('[role=alert], [class*=error-]
   };
   if (want('article')) await run('A01', 'Article TEST-DOC : créer (3 étapes), retrouver, modifier, exporter les ventes, archiver, supprimer', async () => {
     await go('/products'); await shot('A01', '01-liste');
-    await btn(page, /Nouveau produit/).click(); await dlg().waitFor();
+    await btn(page, /Nouvel article|Nouveau produit/).click(); await dlg().waitFor();
     await btn(dlg(), /Suivant/).click(); await page.waitForTimeout(600);
     note('etape1_vide_puis_suivant', (await txt(dlg())).replace(/\n/g, ' / ').slice(0, 200)); await shot('A01', '02-etape1-vide-suivant');
     await btn(dlg(), /Retour/).click(); await page.waitForTimeout(400);
@@ -142,22 +142,22 @@ const toastText = async () => (await page.locator('[role=alert], [class*=error-]
   });
 
   // ───────────── Vendeur (agent) ─────────────
-  const agentCard = (t) => page.locator('div.rounded-2xl').filter({ hasText: t }).filter({ has: page.getByRole('button', { name: /^Voir$/ }) }).first();
+  const agentCard = (t) => page.locator('div.rounded-2xl').filter({ hasText: t }).filter({ has: page.getByRole('button', { name: /^Voir( la fiche)?$/ }) }).first();
   if (want('vendeur')) await run('V01', 'Vendeur TEST-DOC : créer, retrouver, modifier, affecter, retirer, suspendre, supprimer', async () => {
     const pwd = 'Td1-' + require('crypto').randomBytes(8).toString('hex'); // aléatoire, jamais affiché ni écrit
     await go('/agents'); await shot('V01', '01-liste');
     await btn(page, /Nouvel agent/).click(); await dlg().waitFor(); await page.waitForTimeout(600); await shot('V01', '02-recherche-ou-creation');
-    await btn(dlg(), /Creer un nouvel utilisateur/).click(); await page.waitForTimeout(500);
-    await btn(dlg(), /Creer l'agent/).click(); await page.waitForTimeout(1500);
+    await btn(dlg(), /Cr[ée]er un nouvel utilisateur/).click(); await page.waitForTimeout(500);
+    await btn(dlg(), /Cr[ée]er l'agent/).click(); await page.waitForTimeout(1500);
     note('envoi_vide', (await txt(dlg())).replace(/\n/g, ' / ').slice(0, 500)); await shot('V01', '03-formulaire-vide-erreurs');
-    await field(dlg(), 'Pseudo').fill('TEST-DOC Vendeur'); await field(dlg(), 'Telephone').fill('+243800000099');
+    await field(dlg(), 'Pseudo').fill('TEST-DOC Vendeur'); await field(dlg(), 'phone').fill('+243800000099');
     await field(dlg(), 'Email').fill('test-doc-vendeur@elmes-test.dev'); await field(dlg(), 'Mot de passe').fill('abc');
-    await btn(dlg(), /Creer l'agent/).click(); await page.waitForTimeout(1500);
+    await btn(dlg(), /Cr[ée]er l'agent/).click(); await page.waitForTimeout(1500);
     note('mot_de_passe_faible', (await txt(dlg())).replace(/\n/g, ' / ').slice(-250)); await shot('V01', '04-mot-de-passe-faible');
     await field(dlg(), 'Mot de passe').fill(pwd);
     await field(dlg(), 'Mot de passe').evaluate(el => { el.type = 'password'; });
     await shot('V01', '05-formulaire-rempli');
-    await btn(dlg(), /Creer l'agent/).click(); await page.waitForTimeout(3500);
+    await btn(dlg(), /Cr[ée]er l'agent/).click(); await page.waitForTimeout(3500);
     note('apres_creation', (await dlg().isVisible().catch(() => false)) ? (await txt(dlg())).replace(/\n/g, ' / ').slice(0, 400) : 'dialogue fermé'); await shot('V01', '06-apres-creation');
     await go('/agents'); let c = agentCard('TEST-DOC Vendeur'); await c.waitFor(); note('carte', (await txt(c)).replace(/\n/g, ' / ')); await shot('V01', '07-dans-la-liste');
     // modifier
@@ -166,12 +166,12 @@ const toastText = async () => (await page.locator('[role=alert], [class*=error-]
     await btn(dlg(), /Enregistrer/).click(); await page.waitForTimeout(3000); await go('/agents');
     c = agentCard('TEST-DOC Vendeur'); note('carte_apres_modif', (await txt(c)).replace(/\n/g, ' / ')); await shot('V01', '09-apres-modification');
     // affecter
-    await btn(c, /Affecter boutique/).click(); await dlg().waitFor(); await page.waitForTimeout(500);
+    await btn(c, /Affecter (à un point de vente|boutique)/).click(); await dlg().waitFor(); await page.waitForTimeout(500);
     note('options_boutique', (await dlg().locator('option').allInnerTexts()).join(' | ')); await dlg().locator('select').selectOption({ index: 1 }); await shot('V01', '10-affectation');
     await btn(dlg(), /^Affecter$/).click(); await page.waitForTimeout(3000); await go('/agents');
     c = agentCard('TEST-DOC Vendeur'); note('carte_apres_affectation', (await txt(c)).replace(/\n/g, ' / ')); await shot('V01', '11-apres-affectation');
     // retirer
-    const rb = btn(c, /Retirer boutique/); if (await rb.count()) { await rb.click(); await page.waitForTimeout(2500); note('confirm_retirer', (current.confirms || []).join(' | ')); await go('/agents'); c = agentCard('TEST-DOC Vendeur'); note('carte_apres_retrait', (await txt(c)).replace(/\n/g, ' / ')); await shot('V01', '12-apres-retrait'); }
+    const rb = btn(c, /Retirer boutique/); if (!(await rb.count())) { const more = btn(c, /Plus d'actions/); if (await more.count()) { await more.click(); } } const rb2 = (await rb.count()) ? rb : c.locator('ul[role=menu] li').filter({ hasText: /Retirer du point de vente/ }).first(); if (await rb2.count()) { await rb2.click(); await page.waitForTimeout(2500); note('confirm_retirer', (current.confirms || []).join(' | ')); await go('/agents'); c = agentCard('TEST-DOC Vendeur'); note('carte_apres_retrait', (await txt(c)).replace(/\n/g, ' / ')); await shot('V01', '12-apres-retrait'); }
     // suspendre
     await btn(c, /Suspendre/).click(); await page.waitForTimeout(2500); await go('/agents'); c = agentCard('TEST-DOC Vendeur');
     note('apres_suspension', (await txt(c)).replace(/\n/g, ' / ')); await shot('V01', '13-suspendu');

@@ -1,4 +1,5 @@
 import { Types } from "mongoose";
+import type { Currency } from "@/lib/utils/money";
 import connectToDb from "@/lib/utils/db";
 import Commande from "@/lib/models/Commande";
 import Customer from "@/lib/models/Customer";
@@ -475,6 +476,7 @@ export interface SegmentComparisonResult {
 export async function computeRFM(
   tenantId: string,
   anneeId: string,
+  currency: Currency,
 ): Promise<RFMEntry[]> {
   await connectToDb();
   const now = new Date();
@@ -484,6 +486,7 @@ export async function computeRFM(
       $match: {
         tenantId: new Types.ObjectId(tenantId),
         anneeId: new Types.ObjectId(anneeId),
+        currency,
         status: { $in: ["CONFIRMED", "PAID", "DELIVERED"] },
       },
     },

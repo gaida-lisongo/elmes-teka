@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 
 export const metadata: Metadata = {
   title: "Inscription entrepreneur | ELMES-TEKA",
-  description: "Creation d'un compte entrepreneur ELMES-TEKA.",
+  description: "Création d'un compte entrepreneur ELMES-TEKA.",
 };
 
 export default async function SignUp({

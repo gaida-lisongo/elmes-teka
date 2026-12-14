@@ -1,6 +1,7 @@
 import { Types } from "mongoose";
 
 import { getSession } from "@/lib/auth/session";
+import { getCurrencyScope } from "@/lib/utils/currency-server";
 import { requireSalerSession } from "@/lib/auth/require-saler";
 import { requireTenantSession } from "@/lib/auth/require-tenant";
 import Annee from "@/lib/models/Annee";
@@ -45,10 +46,14 @@ export async function getDashboardData(input: {
   productSearch?: string;
 }): Promise<DashboardData> {
   const scope = await resolveScope();
-  const base = {
+  // Devise de travail (cookie validé côté serveur) : jamais de conversion.
+  const { preference, match: currencyMatch } = await getCurrencyScope();
+  const tenantBase = {
     tenantId: oid(scope.tenantId),
     ...(scope.accountType === "SALER" ? { shopId: oid(scope.storeId) } : {}),
   };
+  // Les requêtes financières ne remontent que la devise choisie (ou les deux, séparées).
+  const base = { ...tenantBase, ...currencyMatch };
 
   const todayStart = new Date();
   todayStart.setUTCHours(0, 0, 0, 0);
@@ -169,6 +174,9 @@ export async function getDashboardData(input: {
         },
       },
       { $unwind: "$commandes" },
+      ...(currencyMatch.currency
+        ? [{ $match: { "commandes.currency": currencyMatch.currency } }]
+        : []),
       {
         $group: {
           _id: {
@@ -185,15 +193,16 @@ export async function getDashboardData(input: {
       { $set: { orderCount: { $size: "$orderIds" } } },
       {
         $sort: {
+          "_id.currency": -1,
           revenue: -1,
           quantitySold: -1,
           orderCount: -1,
           designation: 1,
-          "_id.currency": 1,
         },
       },
       {
         $setWindowFields: {
+          partitionBy: "$_id.currency",
           sortBy: { revenue: -1 },
           output: { rank: { $documentNumber: {} } },
         },
@@ -276,6 +285,7 @@ export async function getDashboardData(input: {
           {
             $match: {
               tenantId: oid(scope.tenantId),
+              ...currencyMatch,
               status: { $in: VALID_ORDER_STATUSES },
               createdAt: { $gte: todayStart, $lte: todayEnd },
             },
@@ -292,7 +302,7 @@ export async function getDashboardData(input: {
       : Promise.resolve([]),
     // Pending orders older than 24h
     Commande.countDocuments({
-      ...base,
+      ...tenantBase,
       status: "PENDING",
       createdAt: { $lt: twentyFourHoursAgo },
     }),
@@ -329,8 +339,15 @@ export async function getDashboardData(input: {
               orderCount: { $sum: 1 },
             },
           },
-          { $sort: { totalRevenue: -1 } },
-          { $limit: 5 },
+          {
+            $setWindowFields: {
+              partitionBy: "$_id.currency",
+              sortBy: { totalRevenue: -1 },
+              output: { rank: { $documentNumber: {} } },
+            },
+          },
+          { $match: { rank: { $lte: 5 } } },
+          { $sort: { "_id.currency": -1, totalRevenue: -1 } },
           {
             $lookup: {
               from: "customers",
@@ -345,7 +362,8 @@ export async function getDashboardData(input: {
       : [],
   ]);
 
-  const chart = ["USD", "CDF"].map((currency) => ({
+  const shownCurrencies = preference === "ALL" ? ["USD", "CDF"] : [preference];
+  const chart = shownCurrencies.map((currency) => ({
     name: `CA ${currency}`,
     currency,
     data: Array.from(
@@ -357,7 +375,7 @@ export async function getDashboardData(input: {
     ),
   }));
   const balances: ExerciseBalance[] = exercises.map((year) => {
-    const currencies = ["USD", "CDF"].map((currency) => {
+    const currencies = shownCurrencies.map((currency) => {
       const revenue =
         revenueBalances.find(
           (row) =>

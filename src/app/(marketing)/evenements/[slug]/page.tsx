@@ -54,7 +54,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
       <section id="event-hero" className="relative overflow-hidden pb-10 pt-28 lg:pb-16 lg:pt-40" style={{ background: "#102B50" }}>
         {event.coverUrl && (
           <>
-            <Image src={event.coverUrl} alt="" fill priority sizes="100vw" className="et-kenburns object-cover object-[70%_center]" />
+            <Image src={event.coverUrl} alt={`Couverture de l’événement ${event.title}`} fill priority sizes="100vw" className="et-kenburns object-cover object-[70%_center]" />
             <div
               className="absolute inset-0"
               style={{ background: "linear-gradient(90deg, rgba(16,43,80,0.96) 0%, rgba(16,43,80,0.88) 45%, rgba(16,43,80,0.45) 75%, rgba(16,43,80,0.25) 100%)" }}
@@ -63,11 +63,11 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         )}
         <div className="relative mx-auto max-w-6xl px-6 lg:px-8">
           <nav className="et-enter text-sm" style={{ color: "rgba(255,255,255,0.55)" }} aria-label="Fil d'Ariane">
-            <Link href="/evenements" className="hover:text-white">Événements</Link>
+            <Link href="/evenements" className="inline-flex min-h-11 items-center hover:text-white">Événements</Link>
             <span className="mx-2">›</span>
             <span>{event.edition || "TEKA-Talk"}</span>
           </nav>
-          <p className="et-enter mt-6 text-xs font-semibold uppercase tracking-[0.25em]" style={{ color: "#4ADE80", ...enterAt(0.08) }}>
+          <p className="et-enter mt-6 text-sm font-semibold uppercase tracking-[0.25em]" style={{ color: "#4ADE80", ...enterAt(0.08) }}>
             {open && <span className="et-live-dot mr-2 inline-block -translate-y-px align-middle" aria-hidden />}
             TEKA-Talk · Pack {PACK_LABELS[event.pack]} · {EVENT_STATUS_LABELS[event.status]}
           </p>
@@ -78,7 +78,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
               <a
                 href="#invitation"
                 className="et-cta-glow group inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-6 text-base font-semibold text-white transition-[filter,transform] duration-200 hover:brightness-110 active:scale-[0.98]"
-                style={{ background: "#22C55E" }}
+                style={{ background: "#15803D" }}
               >
                 Demander mon invitation
                 <ArrowRightIcon className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
@@ -96,8 +96,8 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
               ["Places", `${event.seats}, sur invitation`],
             ].map(([label, value], index) => (
               <div key={label} className="et-enter rounded-xl px-3 py-2.5 sm:px-4 sm:py-3" style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", ...enterAt(0.46 + index * 0.08) }}>
-                <dt className="text-xs uppercase tracking-wider" style={{ color: "#4ADE80" }}>{label}</dt>
-                <dd className="mt-1 text-[13px] font-medium leading-snug text-white first-letter:uppercase sm:text-sm">{value}</dd>
+                <dt className="text-sm uppercase tracking-wider" style={{ color: "#4ADE80" }}>{label}</dt>
+                <dd className="mt-1 text-sm font-medium leading-snug text-white first-letter:uppercase sm:text-sm">{value}</dd>
               </div>
             ))}
           </dl>
@@ -170,7 +170,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
                     <a href={photo.url} target="_blank" rel="noopener noreferrer" className="relative block aspect-[4/3] overflow-hidden rounded-xl">
                       <Image src={photo.url} alt={photo.caption || `Photo ${i + 1}`} fill sizes="(min-width: 768px) 33vw, 50vw" className="object-cover transition-transform hover:scale-[1.02]" />
                     </a>
-                    {photo.caption && <figcaption className="mt-1.5 text-xs" style={{ color: "#64748B" }}>{photo.caption}</figcaption>}
+                    {photo.caption && <figcaption className="mt-1.5 text-sm" style={{ color: "#64748B" }}>{photo.caption}</figcaption>}
                   </figure>
                 ))}
               </div>

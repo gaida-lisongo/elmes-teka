@@ -18,6 +18,17 @@ import {
   listSales,
 } from "@/actions/workspace.actions";
 import { getInvoiceData, type InvoiceData } from "@/actions/invoice.actions";
+import Money from "@/components/common/Money";
+import EmptyState from "@/components/common/EmptyState";
+import { MoneyTotals } from "@/components/common/ArgentSummary";
+import { useCurrency } from "@/context/CurrencyContext";
+import {
+  CURRENCIES,
+  formCurrency,
+  formatMoneyText,
+  isCurrency,
+  type Currency,
+} from "@/lib/utils/money";
 import {
   PlusIcon,
   TrashBinIcon,
@@ -25,7 +36,6 @@ import {
   CheckCircleIcon,
   CloseLineIcon,
   UserIcon,
-  BoxCubeIcon,
   DollarLineIcon,
 } from "@/icons";
 
@@ -47,6 +57,11 @@ interface SaleItem {
 }
 
 interface SalesData {
+  summary: {
+    confirmedCount: number;
+    cancelledCount: number;
+    byCurrency: Array<{ currency: string; count: number; amount: number }>;
+  };
   items: SaleItem[];
   total: number;
   page: number;
@@ -57,23 +72,16 @@ interface Props {
   slug: string;
   header: any;
   initialSales: SalesData | null;
-  taux: number;
-  exchange: number;
 }
 
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                           */
 /* ------------------------------------------------------------------ */
 const STATUS_LABELS: Record<string, string> = {
-  CONFIRMED: "Confirmee",
-  CANCELLED: "Annulee",
+  CONFIRMED: "Confirmée",
+  CANCELLED: "Annulée",
   PENDING: "En attente",
 };
-
-function formatCurrency(amount: number, currency: string) {
-  if (currency === "USD") return `$${amount.toFixed(2)}`;
-  return `${amount.toLocaleString("fr-FR")} FC`;
-}
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleString("fr-FR", {
@@ -88,28 +96,19 @@ function formatDate(iso: string) {
 /* ------------------------------------------------------------------ */
 /*  Sub-components                                                    */
 /* ------------------------------------------------------------------ */
-function Metric({ label, value }: { label: string; value: string | number }) {
+function Metric({
+  label,
+  value,
+}: {
+  label: string;
+  value: React.ReactNode;
+}) {
   return (
     <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
-      <p className="text-xs font-medium uppercase tracking-wide text-gray-500">
-        {label}
-      </p>
-      <p className="mt-1 text-xl font-bold text-gray-800 dark:text-white/90">
+      <p className="text-body font-medium text-gray-500">{label}</p>
+      <div className="mt-1 text-value font-bold tabular-nums text-gray-800 dark:text-white/90">
         {value}
-      </p>
-    </div>
-  );
-}
-
-function EmptyState({ text }: { text: string }) {
-  return (
-    <div className="flex flex-col items-center justify-center px-6 py-20 text-center">
-      <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800">
-        <BoxCubeIcon className="h-8 w-8 text-gray-400" />
       </div>
-      <p className="max-w-sm text-sm text-gray-500 dark:text-gray-400">
-        {text}
-      </p>
     </div>
   );
 }
@@ -121,7 +120,7 @@ function StepIndicator({ step }: { step: number }) {
       {steps.map((label, i) => (
         <div key={label} className="flex items-center gap-2">
           <div
-            className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${
+            className={`flex h-8 w-8 items-center justify-center rounded-full text-body font-bold ${
               i + 1 <= step
                 ? "bg-brand-500 text-white"
                 : "bg-gray-200 text-gray-500 dark:bg-gray-700 dark:text-gray-400"
@@ -134,7 +133,7 @@ function StepIndicator({ step }: { step: number }) {
             )}
           </div>
           <span
-            className={`text-xs font-medium ${
+            className={`text-body font-medium ${
               i + 1 <= step
                 ? "text-gray-800 dark:text-white/90"
                 : "text-gray-400"
@@ -164,15 +163,22 @@ export default function SalesClient({
   slug,
   header,
   initialSales,
-  taux,
-  exchange,
 }: Props) {
 
-  // Data
-  const [data, setData] = useState<SalesData | null>(initialSales);
+  const { preference } = useCurrency();
 
-  // Metrics currency toggle
-  const [displayCurrency, setDisplayCurrency] = useState<"ORIGINAL" | "USD" | "CDF">("CDF");
+  // Data (la page serveur relit le cookie de devise après router.refresh())
+  const [data, setData] = useState<SalesData | null>(initialSales);
+  const [seen, setSeen] = useState(initialSales);
+  if (seen !== initialSales) {
+    setSeen(initialSales);
+    setData(initialSales);
+  }
+
+  // Devise de la vente : présélectionnée selon la préférence, modifiable par vente
+  const [saleCurrency, setSaleCurrency] = useState<Currency>(
+    formCurrency(preference),
+  );
 
   // Drawer
   const [open, setOpen] = useState(false);
@@ -216,23 +222,10 @@ export default function SalesClient({
     if (r.success) setData(r.data);
   }, [slug]);
 
-  /* ---- currency conversion ---- */
-  const convertAmount = useCallback(
-    (amount: number, currency: string): { amount: number; currency: string } => {
-      if (displayCurrency === "ORIGINAL") return { amount, currency };
-      if (displayCurrency === "USD" && currency === "CDF" && exchange > 0)
-        return { amount: Math.round((amount / exchange) * 100) / 100, currency: "USD" };
-      if (displayCurrency === "CDF" && currency === "USD" && taux > 0)
-        return { amount: Math.round(amount * taux), currency: "CDF" };
-      return { amount, currency };
-    },
-    [displayCurrency, taux, exchange],
-  );
-
   /* ---- actions ---- */
   const addProduct = useCallback(
     (p: ProductResult) => {
-      const price = p.price?.[0];
+      const price = p.price?.find((x) => x.currency === saleCurrency);
       if (!price || p.quantity < 1) return;
       setLines((prev) =>
         prev.some((l) => l.productId === p.id)
@@ -251,8 +244,16 @@ export default function SalesClient({
             ],
       );
     },
-    [],
+    [saleCurrency],
   );
+
+  const changeSaleCurrency = (c: Currency) => {
+    if (c === saleCurrency) return;
+    setSaleCurrency(c);
+    // Les prix sont propres à chaque devise : le panier repart de zéro, sans conversion.
+    setLines([]);
+    setMessage("");
+  };
 
   const updateQty = useCallback((index: number, qty: number) => {
     setLines((prev) =>
@@ -271,6 +272,7 @@ export default function SalesClient({
     setLoading(true);
     const r = await createSale(slug, {
       customerId: customer.id,
+      currency: saleCurrency,
       lines: lines.map((l) => ({ productId: l.productId, quantity: l.quantity })),
     });
     setLoading(false);
@@ -305,12 +307,15 @@ export default function SalesClient({
     if (!r.success || !r.data) return;
 
     const d = r.data;
-    const toCDF = (amount: number, currency: string): number => {
-      if (currency === "CDF") return amount;
-      if (currency === "USD" && taux > 0) return Math.round(amount * taux);
-      return amount;
-    };
-    const fmt = (n: number) => n.toLocaleString("fr-FR");
+    // Devise d'origine de chaque ligne, aucune conversion.
+    const money = (amount: number, currency: string): string =>
+      isCurrency(currency)
+        ? formatMoneyText({ amount, currency })
+        : String(amount);
+    const currencyName =
+      d.currency === "USD"
+        ? "Dollars américains (USD)"
+        : "Francs congolais (CDF)";
 
     const linesHtml = d.lines
       .map(
@@ -318,9 +323,9 @@ export default function SalesClient({
         <tr>
           <td>${l.designation}${l.code ? ` <span class="code">(${l.code})</span>` : ""}</td>
           <td class="center">${l.qte}</td>
-          <td class="right">${fmt(toCDF(l.unitPrice, l.currency))} FC</td>
+          <td class="right">${money(l.unitPrice, l.currency)}</td>
           <td class="center">${l.reduction}%</td>
-          <td class="right">${fmt(toCDF(l.total, l.currency))} FC</td>
+          <td class="right">${money(l.total, l.currency)}</td>
         </tr>`,
       )
       .join("");
@@ -382,7 +387,7 @@ export default function SalesClient({
     </div>
     <div>
       <h3>Devise</h3>
-      <p>Tous les montants en Francs Congolais (CDF)</p>
+      <p>Tous les montants en ${currencyName}</p>
     </div>
   </div>
   <table>
@@ -400,9 +405,9 @@ export default function SalesClient({
     </tbody>
   </table>
   <div class="totals">
-    <div class="row"><span>Sous-total</span><span class="val">${fmt(toCDF(d.subtotal, d.currency))} FC</span></div>
-    <div class="row"><span>Réduction</span><span class="val">−${fmt(toCDF(d.discountAmount, d.currency))} FC</span></div>
-    <div class="row total"><span>Total</span><span class="val">${fmt(toCDF(d.totalAmount, d.currency))} FC</span></div>
+    <div class="row"><span>Sous-total</span><span class="val">${money(d.subtotal, d.currency)}</span></div>
+    <div class="row"><span>Réduction</span><span class="val">−${money(d.discountAmount, d.currency)}</span></div>
+    <div class="row total"><span>Total</span><span class="val">${money(d.totalAmount, d.currency)}</span></div>
   </div>
   <div class="footer">
     <p>Facture générée par <span class="brand">ELMES-TEKA</span></p>
@@ -420,6 +425,7 @@ export default function SalesClient({
   };
 
   const resetDrawer = () => {
+    setSaleCurrency(formCurrency(preference));
     setStep(1);
     setCustomer(null);
     setLines([]);
@@ -428,32 +434,21 @@ export default function SalesClient({
 
   /* ---- computed ---- */
   const items: SaleItem[] = data?.items ?? [];
-  const confirmedItems = items.filter((x) => x.status !== "CANCELLED");
-  const cancelledItems = items.filter((x) => x.status === "CANCELLED");
 
-  // Revenue by currency (raw, no conversion)
-  const revenueUSD = confirmedItems
-    .filter((x) => x.currency === "USD")
-    .reduce((s, x) => s + x.totalAmount, 0);
-  const revenueCDF = confirmedItems
-    .filter((x) => x.currency === "CDF")
-    .reduce((s, x) => s + x.totalAmount, 0);
-
-  // Revenue with conversion for unified display
-  const revenueConverted = confirmedItems.reduce((s, x) => {
-    const c = convertAmount(x.totalAmount, x.currency);
-    return s + c.amount;
-  }, 0);
-  const revenueCurrency =
-    displayCurrency !== "ORIGINAL"
-      ? displayCurrency
-      : confirmedItems[0]?.currency ?? "";
-  const avgBasket = confirmedItems.length
-    ? Math.round(revenueConverted / confirmedItems.length)
-    : 0;
+  // Synthèse calculée côté serveur sur la monnaie de travail : un total par devise.
+  const summary = data?.summary;
+  const revenueLines = (summary?.byCurrency ?? []).map((x) => ({
+    amount: x.amount,
+    currency: x.currency,
+  }));
+  const basketLines = (summary?.byCurrency ?? [])
+    .filter((x) => x.count > 0)
+    .map((x) => ({
+      amount: Math.round(x.amount / x.count),
+      currency: x.currency,
+    }));
 
   const linesTotal = lines.reduce((s, l) => s + l.quantity * l.price, 0);
-  const linesCurrency = lines[0]?.currency ?? "";
 
   /* ---- render ---- */
   return (
@@ -468,44 +463,22 @@ export default function SalesClient({
                 {notice}
               </p>
             )}
-            {/* Currency toggle */}
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-gray-500">Monnaie :</span>
-              <div className="flex rounded-lg border border-gray-300 dark:border-gray-700">
-                {(["ORIGINAL", "USD", "CDF"] as const).map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => setDisplayCurrency(c)}
-                    className={`px-3 py-1 text-xs font-medium first:rounded-l-lg last:rounded-r-lg ${
-                      displayCurrency === c
-                        ? "bg-brand-500 text-white"
-                        : "bg-white text-gray-600 hover:bg-gray-50 dark:bg-gray-900 dark:text-gray-400"
-                    }`}
-                  >
-                    {c === "ORIGINAL" ? "Originale" : c}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-              <Metric label="Transactions" value={confirmedItems.length} />
-              <Metric label="Annulees" value={cancelledItems.length} />
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <Metric
-                label="CA (USD)"
-                value={formatCurrency(revenueUSD, "USD")}
+                label="Ventes confirmées"
+                value={summary?.confirmedCount ?? 0}
               />
               <Metric
-                label="CA (CDF)"
-                value={formatCurrency(revenueCDF, "CDF")}
+                label="Ventes annulées"
+                value={summary?.cancelledCount ?? 0}
+              />
+              <Metric
+                label="Chiffre d'affaires"
+                value={<MoneyTotals lines={revenueLines} emptyLabel="Aucune vente" />}
               />
               <Metric
                 label="Panier moyen"
-                value={
-                  confirmedItems.length
-                    ? formatCurrency(avgBasket, revenueCurrency)
-                    : "—"
-                }
+                value={<MoneyTotals lines={basketLines} emptyLabel="Aucune vente" />}
               />
             </div>
           </div>
@@ -516,7 +489,7 @@ export default function SalesClient({
               resetDrawer();
               setOpen(true);
             }}
-            className="inline-flex items-center gap-2 rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-600"
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-600"
           >
             <PlusIcon className="h-4 w-4" />
             Nouvelle vente
@@ -539,7 +512,7 @@ export default function SalesClient({
                     {/* Status badge */}
                     <div className="mb-3 flex items-center justify-between">
                       <span
-                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-body font-medium ${
                           isCancelled
                             ? "bg-error-50 text-error-600 dark:bg-error-500/10 dark:text-error-400"
                             : "bg-success-50 text-success-600 dark:bg-success-500/10 dark:text-success-400"
@@ -547,7 +520,7 @@ export default function SalesClient({
                       >
                         {STATUS_LABELS[x.status] ?? x.status}
                       </span>
-                      <span className="text-xs text-gray-400">
+                      <span className="text-body text-gray-500">
                         {formatDate(x.createdAt)}
                       </span>
                     </div>
@@ -570,39 +543,41 @@ export default function SalesClient({
                     <div className="mt-3 flex items-baseline gap-1">
                       <DollarLineIcon className="h-4 w-4 text-gray-400" />
                       <span className="text-xl font-bold text-gray-800 dark:text-white/90">
-                        {formatCurrency(x.totalAmount, x.currency)}
+                        {isCurrency(x.currency) && (
+                          <Money amount={x.totalAmount} currency={x.currency} />
+                        )}
                       </span>
                     </div>
 
                     {/* Product count */}
-                    <p className="mt-1 text-xs text-gray-500">
-                      {x.productCount} produit{x.productCount > 1 ? "s" : ""}
+                    <p className="mt-1 text-body text-gray-500">
+                      {x.productCount} article{x.productCount > 1 ? "s" : ""}
                     </p>
 
                     {/* Actions */}
                     <div className="mt-4 flex items-center gap-3 border-t border-gray-100 pt-3 dark:border-gray-800">
                       {!isCancelled && x.cancellationStatus === "PENDING" && (
-                        <span className="text-xs font-medium text-warning-600" title={x.cancellationReason}>
-                          Annulation demandee
+                        <span className="text-body font-medium text-warning-600" title={x.cancellationReason}>
+                          Annulation demandée
                         </span>
                       )}
                       {!isCancelled && x.cancellationStatus !== "PENDING" && (
                         <button
                           onClick={() => openCancel(x)}
-                          className="text-xs font-medium text-error-500 transition-colors hover:text-error-600"
-                          title={x.cancellationStatus === "REJECTED" ? "Le patron a refuse la derniere demande" : undefined}
+                          className="min-h-11 text-body font-medium text-error-500 transition-colors hover:text-error-600"
+                          title={x.cancellationStatus === "REJECTED" ? "Le patron a refusé la dernière demande" : undefined}
                         >
-                          {x.cancellationStatus === "REJECTED" ? "Annulation refusee - redemander" : "Demander l'annulation"}
+                          {x.cancellationStatus === "REJECTED" ? "Annulation refusée, redemander" : "Demander l'annulation"}
                         </button>
                       )}
                       <button
                         onClick={() => handleDownloadInvoice(x.id)}
                         disabled={downloadingInvoice === x.id}
-                        className="inline-flex items-center gap-1 text-xs font-medium text-brand-500 transition-colors hover:text-brand-600 disabled:opacity-50"
+                        className="ml-auto inline-flex min-h-11 items-center gap-1 text-body font-medium text-brand-500 transition-colors hover:text-brand-600 disabled:opacity-50"
                       >
                         <DownloadIcon className="h-3.5 w-3.5" />
                         {downloadingInvoice === x.id
-                          ? "Telechargement..."
+                          ? "Préparation…"
                           : "Facture"}
                       </button>
                     </div>
@@ -614,7 +589,25 @@ export default function SalesClient({
         }
         emptyState={
           !items.length ? (
-            <EmptyState text="Aucune vente n'a encore ete enregistree pour cette boutique. Creez une vente pour commencer le suivi des recettes." />
+            <EmptyState
+              title={
+                preference === "ALL"
+                  ? "Aucune vente"
+                  : `Aucune vente en ${preference}`
+              }
+              description={
+                preference === "ALL"
+                  ? "Enregistrez votre première vente pour suivre vos recettes."
+                  : `Aucune vente en ${preference} pour cette boutique. Changez de monnaie dans l'en-tête ou enregistrez une vente.`
+              }
+              action={{
+                label: "Nouvelle vente",
+                onClick: () => {
+                  resetDrawer();
+                  setOpen(true);
+                },
+              }}
+            />
           ) : undefined
         }
       />
@@ -648,7 +641,7 @@ export default function SalesClient({
                 type="button"
                 disabled={!customer}
                 onClick={() => setStep(2)}
-                className="inline-flex items-center gap-2 rounded-lg bg-brand-500 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-brand-600 disabled:opacity-50"
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand-500 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-brand-600 disabled:opacity-50"
               >
                 Continuer
               </button>
@@ -669,7 +662,7 @@ export default function SalesClient({
                   <p className="text-sm font-medium text-gray-800 dark:text-white/90">
                     {customer.name}
                   </p>
-                  <p className="text-xs text-gray-500">
+                  <p className="text-body text-gray-500">
                     {customer.phone}
                     {customer.email ? ` — ${customer.email}` : ""}
                   </p>
@@ -680,26 +673,58 @@ export default function SalesClient({
                     setCustomer(null);
                     setStep(1);
                   }}
-                  className="ml-auto text-xs text-brand-500 hover:text-brand-600"
+                  className="ml-auto min-h-11 px-2 text-body font-medium text-brand-500 hover:text-brand-600"
                 >
                   Modifier
                 </button>
               </div>
             )}
 
+            {/* Devise de la vente */}
+            <div>
+              <p id="sale-currency-label" className="mb-1.5 text-body font-medium text-gray-700 dark:text-gray-400">
+                Devise de la vente
+              </p>
+              <div
+                role="radiogroup"
+                aria-labelledby="sale-currency-label"
+                className="flex rounded-lg border border-gray-300 dark:border-gray-700"
+              >
+                {CURRENCIES.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    role="radio"
+                    aria-checked={saleCurrency === c}
+                    onClick={() => changeSaleCurrency(c)}
+                    className={`min-h-11 flex-1 px-4 text-body font-medium first:rounded-l-lg last:rounded-r-lg ${
+                      saleCurrency === c
+                        ? "bg-brand-500 text-white"
+                        : "bg-white text-gray-600 hover:bg-gray-50 dark:bg-gray-900 dark:text-gray-400"
+                    }`}
+                  >
+                    {c}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-1.5 text-body text-gray-500">
+                Seuls les prix en {saleCurrency} sont utilisés. Changer de
+                devise vide le panier.
+              </p>
+            </div>
+
             {/* Product search */}
             <ProductSearch
               slug={slug}
-              taux={taux}
-              exchange={exchange}
               selectedIds={lines.map((l) => l.productId)}
               onAdd={addProduct}
+              currency={saleCurrency}
             />
 
             {/* Selected lines */}
             {lines.length > 0 && (
               <div className="space-y-2">
-                <Label>Produits selectionnes ({lines.length})</Label>
+                <Label>Articles sélectionnés ({lines.length})</Label>
                 <div className="divide-y rounded-xl border border-gray-200 dark:divide-gray-700 dark:border-gray-700">
                   {lines.map((l, i) => (
                     <div
@@ -710,12 +735,13 @@ export default function SalesClient({
                         <p className="truncate text-sm font-medium text-gray-800 dark:text-white/90">
                           {l.designation}
                         </p>
-                        <p className="text-xs text-gray-500">
-                          {l.code} — {formatCurrency(l.price, l.currency)} / u
+                        <p className="text-body text-gray-500">
+                          {l.code} — <Money amount={l.price} currency={l.currency as Currency} /> / unité
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
                         <Input
+                          ariaLabel={`Quantité de ${l.designation}`}
                           type="number"
                           min="1"
                           max={String(l.max)}
@@ -723,17 +749,15 @@ export default function SalesClient({
                           onChange={(e) => updateQty(i, Number(e.target.value))}
                           className="w-20 text-center"
                         />
-                        <span className="text-xs text-gray-500">
-                          × {formatCurrency(l.price, l.currency)}
-                        </span>
                       </div>
-                      <div className="w-20 text-right text-sm font-semibold text-gray-800 dark:text-white/90">
-                        {formatCurrency(l.quantity * l.price, l.currency)}
+                      <div className="min-w-24 text-right text-sm font-semibold text-gray-800 dark:text-white/90">
+                        <Money amount={l.quantity * l.price} currency={l.currency as Currency} />
                       </div>
                       <button
                         type="button"
+                        aria-label={`Retirer ${l.designation}`}
                         onClick={() => removeLine(i)}
-                        className="ml-1 rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-error-500 dark:hover:bg-gray-800"
+                        className="ml-1 flex h-11 w-11 items-center justify-center rounded text-gray-400 hover:bg-gray-100 hover:text-error-500 dark:hover:bg-gray-800"
                       >
                         <TrashBinIcon className="h-4 w-4" />
                       </button>
@@ -748,7 +772,7 @@ export default function SalesClient({
               <button
                 type="button"
                 onClick={() => setStep(1)}
-                className="text-sm text-gray-500 hover:text-gray-700 dark:text-gray-400"
+                className="min-h-11 text-sm text-gray-500 hover:text-gray-700 dark:text-gray-400"
               >
                 ← Retour
               </button>
@@ -756,9 +780,9 @@ export default function SalesClient({
                 type="button"
                 disabled={!lines.length}
                 onClick={() => setStep(3)}
-                className="inline-flex items-center gap-2 rounded-lg bg-brand-500 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-brand-600 disabled:opacity-50"
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand-500 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-brand-600 disabled:opacity-50"
               >
-                Voir le resume
+                Voir le résumé
               </button>
             </div>
           </div>
@@ -772,7 +796,7 @@ export default function SalesClient({
               {/* Header */}
               <div className="border-b border-gray-100 px-5 py-4 dark:border-gray-700">
                 <h4 className="text-sm font-bold text-gray-800 dark:text-white/90">
-                  Recapitulatif de la commande
+                  Récapitulatif de la vente
                 </h4>
               </div>
 
@@ -783,7 +807,7 @@ export default function SalesClient({
                   <p className="text-sm font-medium text-gray-800 dark:text-white/90">
                     {customer?.name}
                   </p>
-                  <p className="text-xs text-gray-500">
+                  <p className="text-body text-gray-500">
                     {customer?.phone}
                     {customer?.email ? ` — ${customer.email}` : ""}
                   </p>
@@ -794,9 +818,9 @@ export default function SalesClient({
               <div className="px-5 py-3">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="text-left text-xs uppercase text-gray-500">
-                      <th className="pb-2 font-medium">Produit</th>
-                      <th className="pb-2 text-center font-medium">Qte</th>
+                    <tr className="text-left text-body text-gray-500">
+                      <th className="pb-2 font-medium">Article</th>
+                      <th className="pb-2 text-center font-medium">Qté</th>
                       <th className="pb-2 text-right font-medium">P.U.</th>
                       <th className="pb-2 text-right font-medium">Total</th>
                     </tr>
@@ -808,16 +832,16 @@ export default function SalesClient({
                           <p className="font-medium text-gray-800 dark:text-white/90">
                             {l.designation}
                           </p>
-                          <p className="text-xs text-gray-500">{l.code}</p>
+                          <p className="text-body text-gray-500">{l.code}</p>
                         </td>
                         <td className="py-2 text-center text-gray-600 dark:text-gray-400">
                           {l.quantity}
                         </td>
                         <td className="py-2 text-right text-gray-600 dark:text-gray-400">
-                          {formatCurrency(l.price, l.currency)}
+                          <Money amount={l.price} currency={l.currency as Currency} />
                         </td>
                         <td className="py-2 text-right font-semibold text-gray-800 dark:text-white/90">
-                          {formatCurrency(l.quantity * l.price, l.currency)}
+                          <Money amount={l.quantity * l.price} currency={l.currency as Currency} />
                         </td>
                       </tr>
                     ))}
@@ -832,12 +856,12 @@ export default function SalesClient({
                     Total
                   </span>
                   <span className="text-xl font-bold text-gray-800 dark:text-white/90">
-                    {formatCurrency(linesTotal, linesCurrency)}
+                    <Money amount={linesTotal} currency={saleCurrency} />
                   </span>
                 </div>
-                <p className="mt-1 text-xs text-gray-400">
-                  Le serveur recalculera le prix final, les promotions
-                  applicables et mettra a jour le stock.
+                <p className="mt-1 text-body text-gray-500">
+                  Le serveur recalcule le prix final et les promotions
+                  applicables, puis met à jour le stock.
                 </p>
               </div>
             </div>
@@ -847,18 +871,18 @@ export default function SalesClient({
               <button
                 type="button"
                 onClick={() => setStep(2)}
-                className="text-sm text-gray-500 hover:text-gray-700 dark:text-gray-400"
+                className="min-h-11 text-sm text-gray-500 hover:text-gray-700 dark:text-gray-400"
               >
-                ← Modifier les produits
+                ← Modifier les articles
               </button>
               <button
                 type="button"
                 disabled={loading}
                 onClick={submit}
-                className="inline-flex items-center gap-2 rounded-lg bg-brand-500 px-6 py-2.5 text-sm font-medium text-white transition-colors hover:bg-brand-600 disabled:opacity-50"
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand-500 px-6 py-2.5 text-sm font-medium text-white transition-colors hover:bg-brand-600 disabled:opacity-50"
               >
                 {loading ? (
-                  "Enregistrement..."
+                  "Enregistrement…"
                 ) : (
                   <>
                     <CheckCircleIcon className="h-4 w-4" />
@@ -883,29 +907,30 @@ export default function SalesClient({
           <h3 className="mb-1 text-lg font-semibold text-gray-800 dark:text-white/90">Demander l&apos;annulation</h3>
           <p className="mb-4 text-sm text-gray-500 dark:text-gray-400">
             Vente {cancelTarget?.reference}. Le patron recevra votre demande : la vente reste valable et le stock
-            n&apos;est rendu qu&apos;apres sa validation.
+            n&apos;est rendu qu&apos;après sa validation.
           </p>
-          <Label>Motif *</Label>
+          <Label htmlFor="cancel-reason">Motif *</Label>
           <Input
+            id="cancel-reason"
             value={cancelReason}
             onChange={(e) => setCancelReason(e.target.value)}
-            placeholder="Ex. erreur de quantite, client a rendu l'article"
+            placeholder="Ex. erreur de quantité, client a rendu l'article"
           />
           {cancelError && <p className="mt-3 text-sm text-error-500">{cancelError}</p>}
           <div className="mt-5 flex justify-end gap-3">
             <button
               onClick={() => setCancelTarget(null)}
               disabled={cancelLoading}
-              className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300"
+              className="min-h-11 rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300"
             >
               Fermer
             </button>
             <button
               onClick={submitCancel}
               disabled={cancelLoading}
-              className="rounded-lg bg-error-500 px-4 py-2 text-sm font-medium text-white hover:bg-error-600 disabled:opacity-50"
+              className="min-h-11 rounded-lg bg-error-500 px-4 py-2 text-sm font-medium text-white hover:bg-error-600 disabled:opacity-50"
             >
-              {cancelLoading ? "Envoi..." : "Envoyer au patron"}
+              {cancelLoading ? "Envoi…" : "Envoyer au patron"}
             </button>
           </div>
         </div>

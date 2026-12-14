@@ -1,13 +1,22 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import ArgentSummary, { MoneyTotals } from "@/components/common/ArgentSummary";
+import ArgentTabs from "@/components/common/ArgentTabs";
+import EmptyState from "@/components/common/EmptyState";
+import Money from "@/components/common/Money";
+import PageBreadcrumb from "@/components/common/PageBreadCrumb";
 import ResourcePageShell from "@/components/common/ResourcePageShell";
-import { Drawer } from "@/components/ui/drawer";
 import Input from "@/components/form/input/InputField";
 import Label from "@/components/form/Label";
-import { PlusIcon, CheckLineIcon } from "@/icons";
+import Badge from "@/components/ui/badge/Badge";
+import { Drawer } from "@/components/ui/drawer";
+import { useCurrency } from "@/context/CurrencyContext";
+import { CheckLineIcon, PlusIcon } from "@/icons";
+import { isCurrency, type Currency, formCurrency } from "@/lib/utils/money";
 
 import { createCreance, marquerRecouvree } from "@/actions/creances.actions";
 
@@ -44,49 +53,95 @@ interface CreancesData {
   storeDesignation?: string;
 }
 
-/* ── Composant ────────────────────────────────────────────── */
-
-const emptyForm = {
-  clientId: "",
-  montant: 0,
-  currency: "CDF",
-  dateEcheance: "",
-  description: "",
+const STATUS_LABEL: Record<CreanceStatus, string> = {
+  EN_COURS: "En cours",
+  RECOUVREE: "Recouvrée",
+  CONTENTIEUX: "Contentieux",
 };
+const STATUS_COLOR: Record<CreanceStatus, "warning" | "success" | "error"> = {
+  EN_COURS: "warning",
+  RECOUVREE: "success",
+  CONTENTIEUX: "error",
+};
+
+const btnPrimary =
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-brand-500 px-4 text-body font-medium text-white hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:opacity-50";
+const fieldClass =
+  "h-11 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-body text-gray-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90";
+
+/* ── Composant ────────────────────────────────────────────── */
 
 export default function CreancesClient({
   shopId,
   anneeId,
+  slug,
   initialData,
   role,
 }: {
   shopId: string;
   anneeId: string;
+  slug: string;
   initialData: CreancesData | null;
   role: "TENANT" | "SALER";
 }) {
   const router = useRouter();
+  const { preference } = useCurrency();
+  const makeForm = () => ({
+    clientId: "",
+    montant: "",
+    currency: formCurrency(preference),
+    dateEcheance: "",
+    description: "",
+  });
+
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState<typeof emptyForm>(emptyForm);
+  const [form, setForm] = useState(makeForm);
   const [message, setMessage] = useState("");
+  const [actionMessage, setActionMessage] = useState("");
   const [loading, setLoading] = useState(false);
+  const [now] = useState(() => Date.now());
+  const [statusFilter, setStatusFilter] = useState<"" | CreanceStatus>("");
 
   const items: ICreanceSerialized[] = initialData?.items ?? [];
   const clients: ClientOption[] = initialData?.clients ?? [];
 
-  const totalEnCours = items
-    .filter((i) => i.status === "EN_COURS")
-    .reduce((s, i) => s + i.montant, 0);
+  const enCours = items.filter((i) => i.status === "EN_COURS");
+  const recouvrees = items.filter((i) => i.status === "RECOUVREE");
+  const contentieux = items.filter((i) => i.status === "CONTENTIEUX");
+  const toLines = (list: ICreanceSerialized[]) =>
+    list.map((i) => ({ amount: i.montant, currency: i.currency }));
+
+  const visible = items.filter((i) => !statusFilter || i.status === statusFilter);
+
+  const openForm = () => {
+    setForm(makeForm());
+    setMessage("");
+    setOpen(true);
+  };
 
   const submit = async () => {
+    const montant = Number(form.montant.replace(",", "."));
+    if (!form.clientId) {
+      setMessage("Choisissez le client qui vous doit cet argent.");
+      return;
+    }
+    if (!Number.isFinite(montant) || montant <= 0) {
+      setMessage("Le montant doit être supérieur à 0.");
+      return;
+    }
+    if (!form.dateEcheance) {
+      setMessage("Indiquez la date à laquelle le client doit payer.");
+      return;
+    }
     setLoading(true);
     setMessage("");
     try {
-      const result = await createCreance({ ...form, shopId, anneeId });
-      setMessage(result.message);
+      const result = await createCreance({ ...form, montant, shopId, anneeId });
       if (result.success) {
         setOpen(false);
         router.refresh();
+      } else {
+        setMessage(result.message);
       }
     } catch {
       setMessage("Une erreur inattendue s'est produite.");
@@ -95,20 +150,21 @@ export default function CreancesClient({
     }
   };
 
-  const handleRecouvrement = async (id: string) => {
-    if (!confirm("Marquer cette créance comme recouvrée ?")) return;
+  const handleRecouvrement = async (item: ICreanceSerialized) => {
+    const nom = item.clientNom || item.reference;
+    if (!confirm(`Marquer la créance de ${nom} (${item.reference}) comme recouvrée ?`))
+      return;
+    setActionMessage("");
     try {
-      await marquerRecouvree(id);
+      const result = await marquerRecouvree(item._id);
+      if (!result.success) {
+        setActionMessage(result.message);
+        return;
+      }
       router.refresh();
     } catch {
-      /* silently handled */
+      setActionMessage("Une erreur inattendue s'est produite.");
     }
-  };
-
-  const statusColor: Record<CreanceStatus, string> = {
-    EN_COURS: "bg-warning-50 text-warning-700 dark:bg-warning-500/15 dark:text-warning-400",
-    RECOUVREE: "bg-success-50 text-success-700 dark:bg-success-500/15 dark:text-success-400",
-    CONTENTIEUX: "bg-error-50 text-error-700 dark:bg-error-500/15 dark:text-error-400",
   };
 
   return (
@@ -118,100 +174,157 @@ export default function CreancesClient({
         description={
           initialData?.anneeLabel
             ? `Exercice ${initialData.anneeLabel}${initialData.storeDesignation ? ` — ${initialData.storeDesignation}` : ""}`
-            : "Suivi des créances clients"
+            : "Argent que vos clients vous doivent"
+        }
+        breadcrumbs={
+          <>
+            <PageBreadcrumb pageTitle="Créances" />
+            {role === "TENANT" && <ArgentTabs slug={slug} />}
+          </>
         }
         metrics={
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <Metric label="Total créances" value={items.length} />
-            <Metric
-              label="En cours"
-              value={items.filter((i) => i.status === "EN_COURS").length}
-            />
-            <Metric
-              label="Montant en cours"
-              value={totalEnCours.toLocaleString()}
-              highlight="warning"
-            />
-          </div>
+          <ArgentSummary
+            label="Reste à recouvrer"
+            main={<MoneyTotals lines={toLines(enCours)} />}
+            details={[
+              { label: "Créances en cours", value: enCours.length },
+              {
+                label: "Déjà recouvrées",
+                value: <MoneyTotals lines={toLines(recouvrees)} />,
+              },
+              ...(contentieux.length > 0
+                ? [
+                    {
+                      label: "En contentieux",
+                      value: <MoneyTotals lines={toLines(contentieux)} />,
+                    },
+                  ]
+                : []),
+            ]}
+          />
         }
         toolbar={
           <div className="flex items-center justify-end">
-            <button
-              onClick={() => {
-                setForm(emptyForm);
-                setMessage("");
-                setOpen(true);
-              }}
-              className="inline-flex items-center gap-2 rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-600"
-            >
-              <PlusIcon />
-              Ajouter
+            <button type="button" onClick={openForm} className={btnPrimary}>
+              <PlusIcon aria-hidden="true" />
+              Ajouter une créance
             </button>
           </div>
         }
+        filters={
+          items.length > 0 ? (
+            <div className="flex flex-wrap items-end gap-3">
+              <div>
+                <Label htmlFor="cre-filtre-statut">Statut</Label>
+                <select
+                  id="cre-filtre-statut"
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value as "" | CreanceStatus)}
+                  className={`${fieldClass} min-w-44`}
+                >
+                  <option value="">Tous</option>
+                  <option value="EN_COURS">En cours</option>
+                  <option value="RECOUVREE">Recouvrées</option>
+                  <option value="CONTENTIEUX">En contentieux</option>
+                </select>
+              </div>
+              <p className="pb-3 text-body text-gray-600 dark:text-gray-400">
+                {visible.length} créance{visible.length > 1 ? "s" : ""}
+              </p>
+            </div>
+          ) : undefined
+        }
         content={
-          items.length === 0 ? (
-            <div className="rounded-xl border border-gray-200 p-12 text-center text-sm text-gray-500 dark:border-gray-800">
-              Aucune créance enregistrée.
-            </div>
-          ) : (
-            <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
-              <table className="w-full text-sm">
-                <thead className="bg-gray-50 text-left text-xs font-medium uppercase text-gray-500 dark:bg-gray-800 dark:text-gray-400">
-                  <tr>
-                    <th className="px-4 py-3">Référence</th>
-                    <th className="px-4 py-3">Client</th>
-                    <th className="px-4 py-3 text-right">Montant</th>
-                    <th className="px-4 py-3">Devise</th>
-                    <th className="px-4 py-3">Échéance</th>
-                    <th className="px-4 py-3">Statut</th>
-                    <th className="px-4 py-3 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-                  {items.map((item) => (
-                    <tr
-                      key={item._id}
-                      className="bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800"
-                    >
-                      <td className="px-4 py-3 font-medium text-gray-900 dark:text-white">
-                        {item.reference}
-                      </td>
-                      <td className="px-4 py-3 text-gray-600 dark:text-gray-300">
-                        {item.clientNom ?? item.clientId}
-                      </td>
-                      <td className="px-4 py-3 text-right tabular-nums font-medium">
-                        {item.montant.toLocaleString()}
-                      </td>
-                      <td className="px-4 py-3">{item.currency}</td>
-                      <td className="px-4 py-3">
-                        {new Date(item.dateEcheance).toLocaleDateString("fr-CD")}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span
-                          className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${statusColor[item.status]}`}
-                        >
-                          {item.status}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        {item.status === "EN_COURS" && (
-                          <button
-                            onClick={() => handleRecouvrement(item._id)}
-                            title="Marquer recouvrée"
-                            className="inline-flex items-center gap-1 rounded-lg border border-success-300 px-2 py-1 text-xs text-success-700 hover:bg-success-50 dark:border-success-700 dark:text-success-400"
-                          >
-                            <CheckLineIcon />
-                            Recouvrée
-                          </button>
-                        )}
-                      </td>
+          <>
+            {actionMessage && (
+              <p role="alert" className="mb-3 text-body text-error-600 dark:text-error-400">
+                {actionMessage}
+              </p>
+            )}
+            {items.length === 0 ? (
+              <div className="rounded-xl border border-gray-200 dark:border-gray-800">
+                <EmptyState
+                  title="Aucune créance"
+                  description="Notez ici l'argent qu'un client vous doit, pour ne pas oublier de le réclamer."
+                  action={{ label: "Ajouter une créance", onClick: openForm }}
+                />
+              </div>
+            ) : visible.length === 0 ? (
+              <div className="rounded-xl border border-gray-200 p-8 text-center text-body text-gray-600 dark:border-gray-800 dark:text-gray-400">
+                Aucune créance ne correspond à ce statut.
+              </div>
+            ) : (
+              <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
+                <table className="w-full min-w-[720px] text-body">
+                  <thead className="bg-gray-50 text-left font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+                    <tr>
+                      <th scope="col" className="px-4 py-3">Client</th>
+                      <th scope="col" className="px-4 py-3">Échéance</th>
+                      <th scope="col" className="px-4 py-3">Statut</th>
+                      <th scope="col" className="px-4 py-3 text-right">Montant</th>
+                      <th scope="col" className="px-4 py-3 text-right">Action</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )
+                  </thead>
+                  <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+                    {visible.map((item) => {
+                      const late =
+                        item.status === "EN_COURS" &&
+                        new Date(item.dateEcheance).getTime() < now;
+                      return (
+                        <tr
+                          key={item._id}
+                          className="bg-white hover:bg-gray-50 dark:bg-gray-900 dark:hover:bg-gray-800"
+                        >
+                          <td className="px-4 py-3">
+                            <div className="font-medium text-gray-900 dark:text-white">
+                              {item.clientNom || "Client"}
+                            </div>
+                            <div className="text-body text-gray-500 dark:text-gray-400">
+                              {item.reference}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 whitespace-nowrap">
+                            {new Date(item.dateEcheance).toLocaleDateString("fr-FR")}
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="flex flex-wrap gap-1.5">
+                              <Badge color={STATUS_COLOR[item.status]}>
+                                {STATUS_LABEL[item.status]}
+                              </Badge>
+                              {late && <Badge color="error">En retard</Badge>}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 text-right font-medium">
+                            {isCurrency(item.currency) ? (
+                              <Money
+                                amount={item.montant}
+                                currency={item.currency}
+                              />
+                            ) : (
+                              `${item.montant} ${item.currency}`
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            {item.status === "EN_COURS" && (
+                              <button
+                                type="button"
+                                onClick={() => handleRecouvrement(item)}
+                                aria-label={`Marquer la créance ${item.reference} comme recouvrée`}
+                                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-success-300 px-3 text-body font-medium text-success-700 hover:bg-success-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 dark:border-success-700 dark:text-success-400 dark:hover:bg-success-500/10"
+                              >
+                                <CheckLineIcon aria-hidden="true" />
+                                Recouvrée
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </>
         }
       />
 
@@ -220,18 +333,19 @@ export default function CreancesClient({
         isOpen={open}
         onClose={() => setOpen(false)}
         title="Nouvelle créance"
-        description="Enregistrez une créance client."
+        description="Enregistrez de l'argent qu'un client vous doit."
       >
         <div className="space-y-4">
           <div>
-            <Label>Client *</Label>
+            <Label htmlFor="cre-client">Client *</Label>
             {clients.length > 0 ? (
               <select
+                id="cre-client"
                 value={form.clientId}
                 onChange={(e) => setForm({ ...form, clientId: e.target.value })}
-                className="h-11 w-full rounded-lg border border-gray-300 px-3 text-sm dark:border-gray-700 dark:bg-gray-900"
+                className={fieldClass}
               >
-                <option value="">Sélectionnez un client</option>
+                <option value="">Choisir un client</option>
                 {clients.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.nom}
@@ -239,31 +353,36 @@ export default function CreancesClient({
                 ))}
               </select>
             ) : (
-              <Input
-                value={form.clientId}
-                onChange={(e) => setForm({ ...form, clientId: e.target.value })}
-                placeholder="ID du client"
-              />
+              <p className="text-body text-gray-600 dark:text-gray-400">
+                Aucun client n&apos;est enregistré.{" "}
+                <Link href="/clients" className="font-medium text-brand-500 underline">
+                  Voir les clients
+                </Link>
+              </p>
             )}
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <Label>Montant *</Label>
+              <Label htmlFor="cre-montant">Montant dû *</Label>
               <Input
+                id="cre-montant"
                 type="number"
                 min="0"
+                step={0.01}
+                required
                 value={form.montant}
-                onChange={(e) =>
-                  setForm({ ...form, montant: Number(e.target.value) })
-                }
+                onChange={(e) => setForm({ ...form, montant: e.target.value })}
               />
             </div>
             <div>
-              <Label>Devise *</Label>
+              <Label htmlFor="cre-devise">Devise *</Label>
               <select
+                id="cre-devise"
                 value={form.currency}
-                onChange={(e) => setForm({ ...form, currency: e.target.value })}
-                className="h-11 w-full rounded-lg border border-gray-300 px-3 text-sm dark:border-gray-700 dark:bg-gray-900"
+                onChange={(e) =>
+                  setForm({ ...form, currency: e.target.value as Currency })
+                }
+                className={fieldClass}
               >
                 <option value="CDF">CDF</option>
                 <option value="USD">USD</option>
@@ -271,54 +390,40 @@ export default function CreancesClient({
             </div>
           </div>
           <div>
-            <Label>Date d'échéance *</Label>
+            <Label htmlFor="cre-echeance">Date d&apos;échéance *</Label>
             <Input
+              id="cre-echeance"
               type="date"
+              required
               value={form.dateEcheance}
               onChange={(e) => setForm({ ...form, dateEcheance: e.target.value })}
             />
           </div>
           <div>
-            <Label>Description</Label>
+            <Label htmlFor="cre-description">Description</Label>
             <textarea
+              id="cre-description"
               rows={3}
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
-              className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm dark:border-gray-700 dark:bg-gray-900"
+              className="w-full rounded-lg border border-gray-300 bg-transparent px-4 py-3 text-body focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 dark:border-gray-700 dark:bg-gray-900"
             />
           </div>
-          {message && <p className="text-sm text-error-500">{message}</p>}
+          {message && (
+            <p role="alert" className="text-body text-error-600 dark:text-error-400">
+              {message}
+            </p>
+          )}
           <button
+            type="button"
             disabled={loading}
             onClick={submit}
-            className="w-full rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-50"
+            className={`${btnPrimary} w-full`}
           >
-            {loading ? "Enregistrement..." : "Enregistrer"}
+            {loading ? "Enregistrement…" : "Enregistrer"}
           </button>
         </div>
       </Drawer>
     </>
-  );
-}
-
-function Metric({
-  label,
-  value,
-  highlight,
-}: {
-  label: string;
-  value: string | number;
-  highlight?: "warning";
-}) {
-  const textClass =
-    highlight === "warning"
-      ? "text-warning-600 dark:text-warning-400"
-      : "text-gray-900 dark:text-white";
-
-  return (
-    <div className="rounded-xl border border-gray-100 p-3 dark:border-gray-800">
-      <small className="text-gray-500">{label}</small>
-      <strong className={`block ${textClass}`}>{value}</strong>
-    </div>
   );
 }

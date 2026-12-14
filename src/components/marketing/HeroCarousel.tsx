@@ -99,7 +99,7 @@ export default function HeroCarousel() {
     <div className="flex flex-col" style={{ minHeight: 360 }}>
       {/* Badge */}
       <div
-        className="inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-semibold tracking-widest uppercase mb-8 self-start"
+        className="inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold tracking-widest uppercase mb-8 self-start"
         style={{
           background: "rgba(70,95,255,0.12)",
           border: "1px solid rgba(70,95,255,0.28)",
@@ -137,7 +137,7 @@ export default function HeroCarousel() {
         {/* Tag badge */}
         <div className="mb-5">
           <span
-            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold uppercase tracking-widest"
+            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-bold uppercase tracking-widest"
             style={{
               background: "rgba(57,136,255,0.15)",
               border: "1px solid rgba(57,136,255,0.3)",
@@ -177,9 +177,10 @@ export default function HeroCarousel() {
         <div className="mt-8 flex flex-col sm:flex-row gap-3">
           <Link
             href={slide.cta_href}
-            className="inline-flex items-center justify-center rounded-xl px-7 py-3.5 text-base font-bold text-white transition-all hover:opacity-90 hover:scale-[1.01]"
+            className="inline-flex items-center justify-center rounded-xl min-h-11 px-7 py-3.5 text-base font-bold transition-all hover:opacity-90 hover:scale-[1.01]"
             style={{
               background: "#F59E0B",
+              color: "#102B50",
               boxShadow:
                 "0 0 0 1px rgba(245,158,11,0.4), 0 8px 24px rgba(245,158,11,0.25)",
             }}
@@ -263,7 +264,7 @@ export default function HeroCarousel() {
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  fontSize: 10,
+                  fontSize: 14,
                   fontWeight: 700,
                   color: "white",
                 }}
@@ -276,7 +277,7 @@ export default function HeroCarousel() {
             <div
               style={{
                 color: "rgba(255,255,255,0.8)",
-                fontSize: 13,
+                fontSize: 14,
                 fontWeight: 600,
                 lineHeight: 1.3,
               }}
@@ -284,7 +285,7 @@ export default function HeroCarousel() {
               Découvrez{" "}
               <span style={{ color: "#93BFFF" }}>la gestion commerciale ELMES-TEKA</span>
             </div>
-            <div style={{ fontSize: 11, color: "rgba(255,255,255,0.32)" }}>
+            <div style={{ fontSize: 14, color: "rgba(255,255,255,0.6)" }}>
               pour les entrepreneurs congolais
             </div>
           </div>
@@ -304,21 +305,12 @@ export default function HeroCarousel() {
             aria-selected={i === activeIndex}
             aria-label={s.tag}
             onClick={() => goToSlide(i)}
-            style={{
-              width: i === activeIndex ? 28 : 8,
-              height: 8,
-              borderRadius: 4,
-              background:
-                i === activeIndex ? "#F59E0B" : "rgba(255,255,255,0.22)",
-              border: "none",
-              padding: 0,
-              cursor: "pointer",
-              transition: "width 0.3s ease, background 0.3s ease",
-              flexShrink: 0,
-            }}
-          />
+            style={{ minWidth: 44, minHeight: 44, display: "flex", alignItems: "center", justifyContent: "center", background: "none", border: "none", padding: 0, cursor: "pointer", flexShrink: 0 }}
+            >
+              <span aria-hidden="true" style={{ display: "block", width: i === activeIndex ? 28 : 8, height: 8, borderRadius: 4, background: i === activeIndex ? "#F59E0B" : "rgba(255,255,255,0.22)", transition: "width 0.3s ease, background 0.3s ease" }} />
+            </button>
         ))}
-        <span style={{ fontSize: 11, color: "rgba(255,255,255,0.3)", marginLeft: 4 }}>
+        <span style={{ fontSize: 14, color: "rgba(255,255,255,0.6)", marginLeft: 4 }}>
           {activeIndex + 1} / {SLIDES.length}
         </span>
       </div>

@@ -3,13 +3,17 @@ import { Types } from "mongoose";
 
 import { requireTenantSession } from "@/lib/auth/require-tenant";
 import connectToDb from "@/lib/utils/db";
-import Annee from "@/lib/models/Annee";
 import Store from "@/lib/models/Store";
 import ImmobilisationsClient from "./ImmobilisationsClient";
+import { resolveExercice } from "@/lib/utils/exercice-param";
 
 import { getImmobilisations } from "@/actions/immobilisations.actions";
 
-export default async function ImmobilisationsPage() {
+export default async function ImmobilisationsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ exercice?: string | string[] }>;
+}) {
   let tenantId: string;
   try {
     const session = await requireTenantSession();
@@ -18,16 +22,12 @@ export default async function ImmobilisationsPage() {
     redirect("/");
   }
 
+  const { exercice } = await searchParams;
+
   await connectToDb();
 
   const [anneeActive, storeActive] = await Promise.all([
-    Annee.findOne({
-      tenantId: new Types.ObjectId(tenantId!),
-      status: "ACTIVE",
-    })
-      .select("_id")
-      .sort({ debut: -1 })
-      .lean(),
+    resolveExercice(tenantId!, exercice),
 
     Store.findOne({
       tenantId: new Types.ObjectId(tenantId!),
@@ -55,6 +55,7 @@ export default async function ImmobilisationsPage() {
           valeurAchat: item.valeurAchat ?? 0,
           dureeVieAns: item.dureeVieAns ?? 1,
           valeurNette: item.valeurNette ?? 0,
+          currency: item.currency === "USD" ? "USD" : "CDF",
           dateAcquisition: item.dateAcquisition ?? new Date().toISOString(),
           reference: item.reference ?? "",
           status: item.status ?? "ACTIF",
@@ -67,5 +68,17 @@ export default async function ImmobilisationsPage() {
     /* sera résolu après merge Agent 2 si le modèle n'est pas encore chargé */
   }
 
-  return <ImmobilisationsClient shopId={shopId} anneeId={anneeId} initialData={initialData} />;
+  return (
+    <ImmobilisationsClient
+      shopId={shopId}
+      anneeId={anneeId}
+      slug={anneeActive?.slug ?? null}
+      exerciceLabel={
+        anneeActive
+          ? `${anneeActive.debut.getFullYear()} – ${anneeActive.fin.getFullYear()}`
+          : null
+      }
+      initialData={initialData}
+    />
+  );
 }

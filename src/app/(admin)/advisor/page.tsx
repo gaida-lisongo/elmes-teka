@@ -5,16 +5,36 @@ import { getTenantSession } from "@/lib/auth/require-tenant";
 import connectToDb from "@/lib/utils/db";
 import Annee from "@/lib/models/Annee";
 import { Tenant } from "@/lib/models/User";
+import EmptyState from "@/components/common/EmptyState";
 import AdvisorClient from "./AdvisorClient";
 
+/**
+ * Interrupteur de la fonctionnalité Conseiller IA.
+ * false : la page affiche « Bientôt disponible » (aucun bouton « Générer », aucun crédit).
+ * true : réactive la page complète (AdvisorClient et les actions serveur sont conservés).
+ */
+const ADVISOR_ENABLED = false;
+
 export const metadata: Metadata = {
-  title: "Conseiller IA | ELMES-TEKA",
+  title: "Conseiller | ELMES-TEKA",
   description: "Assistant IA pour entrepreneurs congolais",
 };
 
 export default async function AdvisorPage() {
   const session = await getTenantSession();
   if (!session) redirect("/signin");
+
+  if (!ADVISOR_ENABLED) {
+    return (
+      <div className="mx-auto flex min-h-[60vh] max-w-xl items-center justify-center">
+        <EmptyState
+          title="Bientôt disponible"
+          description="Le Conseiller n'est pas encore ouvert. Vos analyses restent disponibles dans la page Analyses."
+          action={{ label: "Voir les analyses", href: "/intelligence" }}
+        />
+      </div>
+    );
+  }
 
   await connectToDb();
 

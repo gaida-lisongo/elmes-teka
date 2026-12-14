@@ -74,7 +74,7 @@ export const GUIDE_TOPICS: GuideTopic[] = [
       },
     ],
     faq: [
-      { q: "Mes vendeurs doivent-ils aussi s'inscrire ?", a: "Non. Vous créez vous-même leurs comptes depuis le menu Agents. Cette inscription est réservée au gestionnaire." },
+      { q: "Mes vendeurs doivent-ils aussi s'inscrire ?", a: "Non. Vous créez vous-même leurs comptes depuis le menu Équipe › Agents. Cette inscription est réservée au gestionnaire." },
       { q: "Je n'ai pas de RCCM, puis-je m'inscrire ?", a: "Oui. ELMES-TEKA est fait pour les activités formelles comme informelles. Les documents sont facultatifs." },
     ],
     related: ["exercice-et-abonnement", "parrainage-et-codes-promo"],
@@ -98,7 +98,7 @@ export const GUIDE_TOPICS: GuideTopic[] = [
       },
       {
         title: "Créer l'exercice",
-        text: "Cliquez sur « Nouvel exercice ». Saisissez une date de début dans l'année voulue et une date de fin : l'exercice va toujours du 1er janvier au 31 décembre de l'année de la date de début. Choisissez la devise de paiement, votre pack et saisissez votre numéro Mobile Money. Ajoutez un code promo si vous en avez un : le prix réduit s'affiche immédiatement.",
+        text: "Cliquez sur « Nouvel exercice ». Saisissez une date de début dans l'année voulue et une date de fin : l'exercice va toujours du 1er janvier au 31 décembre de l'année de la date de début. Choisissez la devise de paiement, votre pack et saisissez votre numéro Mobile Money. Ajoutez un code promo si vous en avez un : le prix réduit s'affiche immédiatement. Vos ventes et dépenses restent toujours dans la devise où elles ont été saisies : elles ne sont jamais converties.",
         shot: "tenant-annees-create",
         tip: "Choisissez Starter à 50 USD, Business à 120 USD ou Premium à 200 USD par exercice (ou l'équivalent en CDF). Le parrainage et les codes promo réduisent le tarif. L'upgrade est calculé au prorata du temps restant.",
       },
@@ -126,13 +126,13 @@ export const GUIDE_TOPICS: GuideTopic[] = [
     summary: "Chaque boutique, dépôt ou agence a sa propre fiche, ses vendeurs, ses articles et son stock.",
     benefit: "Vous comparez vos boutiques et vous savez ce qui se passe dans chacune, même à distance.",
     duration: "5 min par boutique",
-    where: "Menu › Points de vente",
+    where: "Menu › Équipe › Points de vente",
     prerequisites: ["Un exercice actif"],
     video: "points-de-vente",
     steps: [
       {
         title: "La liste de vos points de vente",
-        text: "Chaque carte affiche la boutique, son statut et ses actions : Voir, Modifier, Associer produits, Gérer les capitaux, Archiver.",
+        text: "Chaque carte affiche la boutique, son statut et son bouton « Voir le détail » et un menu « Plus » : Modifier, Associer des articles, Gérer les capitaux, Archiver.",
         shot: "tenant-stores",
       },
       {
@@ -142,7 +142,7 @@ export const GUIDE_TOPICS: GuideTopic[] = [
       },
       {
         title: "Associer les articles vendus",
-        text: "« Associer produits » : choisissez l'exercice puis les articles que cette boutique vend. Ils apparaîtront dans la caisse des vendeurs de cette boutique.",
+        text: "« Associer des articles » : choisissez l'exercice puis les articles que cette boutique vend. Ils apparaîtront dans la caisse des vendeurs de cette boutique.",
         shot: "tenant-stores-products",
       },
       {
@@ -167,10 +167,10 @@ export const GUIDE_TOPICS: GuideTopic[] = [
     title: "Créer son catalogue d'articles",
     role: "Gestionnaire",
     category: "Démarrer",
-    summary: "Produits et services avec leurs prix en USD et/ou en CDF.",
+    summary: "Vos articles, produits ou services, avec un prix en USD et un prix en CDF.",
     benefit: "Des prix fixés par vous : le vendeur ne peut pas les modifier à la caisse.",
     duration: "1 min par article",
-    where: "Menu › Articles",
+    where: "Menu › Catalogue › Articles",
     prerequisites: [],
     video: "article",
     steps: [
@@ -181,13 +181,13 @@ export const GUIDE_TOPICS: GuideTopic[] = [
       },
       {
         title: "Ajouter un article",
-        text: "« Nouveau produit » : désignation, catégorie, un ou plusieurs prix (montant et devise), une description. Ajoutez une photo pour le reconnaître facilement.",
+        text: "« Nouvel article » : désignation, catégorie, un prix en USD et un prix en CDF (un seul prix par devise), une description. Ajoutez une photo pour le reconnaître facilement.",
         shot: "tenant-products-create",
-        tip: "Donnez un prix en USD et un en CDF si vos clients paient dans les deux monnaies.",
+        tip: "Renseignez les deux prix : le vendeur choisit la devise du client à la caisse, et vous pouvez afficher vos chiffres en USD ou en CDF.",
       },
       {
         title: "Le rendre disponible en boutique",
-        text: "Associez l'article aux boutiques qui le vendent (Points de vente › Associer produits) puis approvisionnez le stock.",
+        text: "Associez l'article aux boutiques qui le vendent (Points de vente › Associer des articles) puis approvisionnez le stock.",
       },
     ],
     faq: [
@@ -203,13 +203,13 @@ export const GUIDE_TOPICS: GuideTopic[] = [
     summary: "Créez un compte par vendeur et affectez-le à une boutique.",
     benefit: "Chaque vente est signée par son vendeur : vous savez qui a vendu quoi.",
     duration: "2 min par vendeur",
-    where: "Menu › Agents",
+    where: "Menu › Équipe › Agents",
     prerequisites: ["Au moins un point de vente"],
     video: "agents",
     steps: [
       {
         title: "Vos agents",
-        text: "La liste montre chaque vendeur, sa boutique et son statut. Vous pouvez le voir, le modifier, le retirer d'une boutique ou le suspendre.",
+        text: "La liste montre chaque vendeur, sa boutique et son statut. Vous pouvez le voir, le modifier, lui affecter ou lui retirer une boutique, ou le suspendre.",
         shot: "tenant-agents",
       },
       {
@@ -218,9 +218,13 @@ export const GUIDE_TOPICS: GuideTopic[] = [
         shot: "tenant-agents-create",
       },
       {
-        title: "L'affecter à une boutique",
-        text: "Un vendeur travaille dans une seule boutique à la fois. Il ne voit et ne vend que dans cette boutique.",
-        tip: "Suspendez un vendeur qui quitte l'entreprise : il ne peut plus se connecter, son historique reste intact.",
+        title: "Affecter boutique",
+        text: "Créer le compte n'affecte pas encore le vendeur. Sur la carte de l'agent, cliquez sur « Affecter boutique », choisissez la boutique, puis validez. Un vendeur travaille dans une seule boutique à la fois : il ne voit et ne vend que dans celle-ci. « Retirer boutique » le détache sans supprimer son compte.",
+        tip: "Tant que l'agent affiche « Non affecté », il ne peut pas vendre.",
+      },
+      {
+        title: "Suspendre un vendeur",
+        text: "« Suspendre » bloque la connexion d'un vendeur qui quitte l'entreprise. Son historique reste intact et « Activer » le rétablit.",
       },
     ],
     faq: [
@@ -305,7 +309,7 @@ export const GUIDE_TOPICS: GuideTopic[] = [
     summary: "Demandes d'approvisionnement, validation et vue consolidée.",
     benefit: "Vous voyez le stock de chaque boutique et les ruptures avant qu'elles arrivent.",
     duration: "2 min",
-    where: "Gestionnaire : Menu › Stock · Vendeur : Stocks › année",
+    where: "Gestionnaire : Menu › Catalogue › Stocks · Vendeur : Stocks › année",
     prerequisites: ["Des articles associés à la boutique"],
     video: "stock",
     steps: [
@@ -351,12 +355,12 @@ export const GUIDE_TOPICS: GuideTopic[] = [
       },
       {
         title: "Créer une promotion",
-        text: "« Nouvelle promotion » : désignation, code, réduction en % et nombre minimum d'articles achetés pour y avoir droit.",
+        text: "« Nouvelle promotion » : désignation, code, réduction en % et nombre minimum d'articles achetés pour y avoir droit. Sur la carte de la promotion, « Voir les clients » ouvre la liste des clients concernés.",
         shot: "tenant-clients-promo",
       },
       {
         title: "Diffuser par SMS",
-        text: "Ouvrez la promotion : sélectionnez les clients éligibles et envoyez un message personnalisé ({{name}}, {{code}}, {{reduction}}). Chaque SMS consomme un crédit.",
+        text: "Cliquez sur « Voir les clients », sélectionnez les clients éligibles et envoyez un message personnalisé. Variables disponibles : {{name}} (nom du client), {{promotion}} (nom de la promotion), {{code}} (code) et {{reduction}} (pourcentage de réduction). Chaque SMS consomme un crédit.",
         shot: "tenant-clients-audience",
         tip: "Les crédits SMS s'achètent par 30 (2 USD) en Mobile Money, depuis la page de la promotion.",
       },
@@ -372,7 +376,7 @@ export const GUIDE_TOPICS: GuideTopic[] = [
     summary: "Tout l'argent qui entre, qui sort, qu'on vous doit et que vous devez.",
     benefit: "Une caisse transparente et des échéances qui ne s'oublient plus.",
     duration: "1 min par opération",
-    where: "Menu › Liquidités, Créances, Dettes, Fonds",
+    where: "Menu › Argent › Liquidités, Créances, Dettes, Fonds",
     prerequisites: ["Un exercice actif"],
     steps: [
       {
@@ -407,11 +411,12 @@ export const GUIDE_TOPICS: GuideTopic[] = [
     summary: "Le matériel durable de l'entreprise : véhicules, congélateurs, ordinateurs…",
     benefit: "Vous connaissez la valeur de ce que vous possédez, un atout pour un dossier de crédit.",
     duration: "1 min par bien",
-    where: "Menu › Immobilisations",
+    where: "Menu › Argent › Immobilisations",
     prerequisites: [],
     steps: [
       { title: "Vos immobilisations", text: "La liste de vos biens durables, leur catégorie, leur valeur et leur statut.", shot: "tenant-immobilisations" },
-      { title: "Ajouter un bien", text: "« Ajouter » : désignation, catégorie, valeur d'achat, durée de vie en années et date d'acquisition.", shot: "tenant-immobilisations-create" },
+      { title: "Ajouter un bien : informations générales", text: "« Ajouter », étape 1 sur 2 : saisissez la désignation et la catégorie, puis « Suivant ».", shot: "tenant-immobilisations-create" },
+      { title: "Ajouter un bien : détails financiers", text: "Étape 2 sur 2 : valeur d'achat et sa devise (CDF ou USD), durée de vie en années et date d'acquisition, puis « Enregistrer ». « Retour » ramène à l'étape 1 sans perdre votre saisie." },
     ],
     faq: [{ q: "À quoi sert la durée de vie ?", a: "À estimer l'usure du bien au fil des années (amortissement)." }],
     related: ["tresorerie", "comptabilite-et-cloture"],
@@ -424,7 +429,7 @@ export const GUIDE_TOPICS: GuideTopic[] = [
     summary: "Toutes vos boutiques sur un seul écran, même depuis votre téléphone.",
     benefit: "Savoir ce qui se vend, par qui et quand, sans être sur place.",
     duration: "Au quotidien",
-    where: "Menu › Dashboard",
+    where: "Menu › Aujourd’hui › Tableau de bord",
     prerequisites: [],
     video: "supervision",
     steps: [
@@ -454,7 +459,7 @@ export const GUIDE_TOPICS: GuideTopic[] = [
     summary: "L'historique complet, exportable pour votre banque ou votre microfinance.",
     benefit: "Chaque opération enregistrée construit votre dossier de crédit.",
     duration: "5 min",
-    where: "Menu › Journal, Clôture",
+    where: "Menu › Bilan › Journal, Clôture",
     prerequisites: ["Un exercice avec des opérations"],
     steps: [
       {
@@ -483,7 +488,7 @@ export const GUIDE_TOPICS: GuideTopic[] = [
     summary: "Invitez d'autres entrepreneurs et payez moins cher votre abonnement.",
     benefit: "Vos filleuls ont -10 % ; vous gagnez +5 % tous les 5 filleuls qui paient (jusqu'à 50 %).",
     duration: "1 min",
-    where: "Menu › Dashboard › Parrainez, payez moins",
+    where: "Menu › Aujourd’hui › Tableau de bord › Parrainez, payez moins",
     prerequisites: ["Un compte gestionnaire"],
     steps: [
       {

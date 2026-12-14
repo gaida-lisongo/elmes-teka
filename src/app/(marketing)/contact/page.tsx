@@ -33,7 +33,7 @@ export default function ContactPage() {
         <div className="relative z-10 mx-auto max-w-3xl px-6 lg:px-8 py-24 lg:py-32 text-center">
           {/* Badge */}
           <span
-            className="inline-block rounded-full px-4 py-1.5 text-xs font-semibold uppercase tracking-widest mb-6"
+            className="inline-block rounded-full px-4 py-1.5 text-sm font-semibold uppercase tracking-widest mb-6"
             style={{
               background: "rgba(57,136,255,0.12)",
               color: "rgba(147,197,253,0.9)",
@@ -106,14 +106,14 @@ export default function ContactPage() {
                     >
                       {heures}
                       {note && (
-                        <span className="ml-1.5 text-xs font-normal text-gray-400">
+                        <span className="ml-1.5 text-sm font-normal text-gray-400">
                           ({note})
                         </span>
                       )}
                     </span>
                   </div>
                 ))}
-                <p className="mt-1 text-xs text-gray-400">
+                <p className="mt-1 text-sm text-gray-400">
                   HAC = Heure de l&apos;Afrique Centrale
                 </p>
               </div>
@@ -123,7 +123,7 @@ export default function ContactPage() {
                 {/* Email */}
                 <a
                   href="mailto:contact@elmes-solution.site"
-                  className="group flex items-start gap-4"
+                  className="group flex min-h-11 items-start gap-4"
                 >
                   <span
                     className="mt-0.5 flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl"
@@ -154,7 +154,7 @@ export default function ContactPage() {
                     </svg>
                   </span>
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-0.5">
+                    <p className="text-sm font-semibold uppercase tracking-wide text-gray-400 mb-0.5">
                       Email
                     </p>
                     <p className="text-sm font-medium text-gray-700 transition-colors group-hover:text-brand-500">
@@ -164,7 +164,7 @@ export default function ContactPage() {
                 </a>
 
                 {/* Téléphone */}
-                <a href="tel:+243853102426" className="group flex items-start gap-4">
+                <a href="tel:+243853102426" className="group flex min-h-11 items-start gap-4">
                   <span
                     className="mt-0.5 flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl"
                     style={{ background: "#F2F6FC", border: "1px solid #dce8f9" }}
@@ -185,7 +185,7 @@ export default function ContactPage() {
                     </svg>
                   </span>
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-0.5">
+                    <p className="text-sm font-semibold uppercase tracking-wide text-gray-400 mb-0.5">
                       Téléphone
                     </p>
                     <p className="text-sm font-medium text-gray-700 transition-colors group-hover:text-brand-500">
@@ -223,7 +223,7 @@ export default function ContactPage() {
                     </svg>
                   </span>
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-0.5">
+                    <p className="text-sm font-semibold uppercase tracking-wide text-gray-400 mb-0.5">
                       Adresse
                     </p>
                     <p className="text-sm font-medium text-gray-700 leading-5">
@@ -293,7 +293,7 @@ export default function ContactPage() {
           <div className="mt-10">
             <Link
               href="/signup"
-              className="inline-block rounded-xl bg-white px-10 py-4 text-base font-semibold transition-colors hover:bg-gray-100"
+              className="inline-flex min-h-11 items-center rounded-xl bg-white px-10 py-4 text-base font-semibold transition-colors hover:bg-gray-100"
               style={{ color: "#124A99" }}
             >
               Créer mon compte

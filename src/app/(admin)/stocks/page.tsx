@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import { Types } from "mongoose";
 
 import { requireTenantSession } from "@/lib/auth/require-tenant";
+import { getPreferredCurrency } from "@/lib/utils/currency-server";
+import { isCurrency, matchesPreference, type Currency } from "@/lib/utils/money";
 import connectToDb from "@/lib/utils/db";
 import Annee from "@/lib/models/Annee";
 import Stock from "@/lib/models/Stock";
@@ -15,8 +17,8 @@ interface StockRow {
   productId: string;
   productDesignation: string;
   qte: number;
-  prixUnitaire: number;
-  valeurTotale: number;
+  /** Un prix par devise retenue par la préférence ; vide si aucun prix dans la devise choisie. */
+  prix: Array<{ currency: Currency; unitaire: number; total: number }>;
   seuilCritique: number;
 }
 
@@ -31,6 +33,7 @@ export default async function StocksOverviewPage() {
 
   await connectToDb();
 
+  const preferred = await getPreferredCurrency();
   const tenantOid = new Types.ObjectId(tenantId!);
 
   // Exercice actif du tenant
@@ -47,7 +50,6 @@ export default async function StocksOverviewPage() {
       <StocksOverviewClient
         anneeLabel={null}
         rows={[]}
-        totalValeur={0}
       />
     );
   }
@@ -79,27 +81,28 @@ export default async function StocksOverviewPage() {
     .select("_id designation price seuilCritique")
     .lean();
 
-  // Le prix d'un article est une liste { montant, devise } : on valorise le stock en CDF
-  // (prix CDF s'il existe, sinon prix USD converti au taux EXCHANGE).
-  const exchange = Number(process.env.EXCHANGE) || 0;
-  const unitPriceCdf = (prices?: Array<{ amount: number; currency: string }>) => {
-    const cdf = prices?.find((price) => price.currency === "CDF");
-    if (cdf) return cdf.amount;
-    const usd = prices?.find((price) => price.currency === "USD");
-    return usd ? Math.round(usd.amount * exchange) : 0;
-  };
+  // Le prix d'un article est une liste { montant, devise }. On garde les prix des devises retenues par la
+  // préférence (une seule en USD ou CDF, les deux en « Toutes »), chacun dans sa devise. Jamais de conversion.
+  const unitPrices = (
+    prices?: Array<{ amount: number; currency: string }>,
+  ): Array<{ amount: number; currency: Currency }> =>
+    (prices ?? []).flatMap((price) =>
+      matchesPreference(price.currency, preferred) && isCurrency(price.currency)
+        ? [{ amount: price.amount, currency: price.currency }]
+        : [],
+    );
 
   const productMap = new Map(
     products.map((p) => [
       p._id.toString(),
-      { designation: p.designation, price: unitPriceCdf(p.price), seuilCritique: p.seuilCritique ?? 0 },
+      { designation: p.designation, prices: unitPrices(p.price), seuilCritique: p.seuilCritique ?? 0 },
     ])
   );
 
   const rows: StockRow[] = [];
 
   for (const stock of stocks) {
-    const storeDesignation = storeMap.get(stock.shopId.toString()) ?? "—";
+    const storeDesignation = storeMap.get(stock.shopId.toString()) ?? "Point de vente inconnu";
     for (const item of stock.stocks) {
       const pid = item.product.toString();
       const prod = productMap.get(pid);
@@ -110,8 +113,7 @@ export default async function StocksOverviewPage() {
         productId: pid,
         productDesignation: prod.designation,
         qte: item.qte,
-        prixUnitaire: prod.price,
-        valeurTotale: item.qte * prod.price,
+        prix: prod.prices.map((price) => ({ currency: price.currency, unitaire: price.amount, total: item.qte * price.amount })),
         seuilCritique: prod.seuilCritique,
       });
     }
@@ -122,15 +124,12 @@ export default async function StocksOverviewPage() {
     a.productDesignation.localeCompare(b.productDesignation)
   );
 
-  const totalValeur = rows.reduce((sum, r) => sum + r.valeurTotale, 0);
-
   const anneeLabel = `${new Date(anneeActive.debut).getFullYear()} - ${new Date(anneeActive.fin).getFullYear()}`;
 
   return (
     <StocksOverviewClient
       anneeLabel={anneeLabel}
       rows={rows}
-      totalValeur={totalValeur}
     />
   );
 }

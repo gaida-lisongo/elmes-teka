@@ -17,6 +17,8 @@ export interface IImmobilisation {
   designation: string;
   categorie: ImmobilisationCategorie;
   valeurAchat: number;
+  /** Devise de la valeur d'achat. Absente sur les anciens documents : lue comme CDF. */
+  currency: "USD" | "CDF";
   dureeVieAns: number;
   dateAcquisition: Date;
   reference: string;
@@ -67,6 +69,11 @@ const ImmobilisationSchema = new Schema<IImmobilisation>(
       type: Number,
       required: true,
       min: 0,
+    },
+    currency: {
+      type: String,
+      enum: ["USD", "CDF"],
+      default: "CDF",
     },
     dureeVieAns: {
       type: Number,

@@ -1,4 +1,5 @@
 import type { Plan } from "@/lib/payments/plans";
+import { TENANT_ACTIVITIES, type TenantActivity } from "@/lib/tenant/activity";
 import {
   Schema,
   model,
@@ -61,6 +62,8 @@ export interface ITenantMarketing {
 
 export interface ITenant {
   preferredPlan?: Plan;
+  /** Type d'activité choisi à l'onboarding (facultatif, comptes existants non concernés). */
+  activity?: TenantActivity;
   storeCreationVersion?: number;
   userId: Types.ObjectId;
   storesId: Types.ObjectId[];
@@ -264,6 +267,7 @@ UserSchema.set("toObject", {
 const TenantSchema = new Schema<ITenant>(
   {
     preferredPlan: { type: String, enum: ["STARTER", "BUSINESS", "PREMIUM"], default: "STARTER" },
+    activity: { type: String, enum: TENANT_ACTIVITIES, default: undefined },
     storeCreationVersion: { type: Number, default: 0 },
     referralCode: { type: String, trim: true, uppercase: true, default: undefined, unique: true, sparse: true },
     referredBy: { type: Schema.Types.ObjectId, ref: "Tenant", default: null, index: true },

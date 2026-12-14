@@ -25,7 +25,7 @@ export default function GuidePage() {
           style={{ background: "radial-gradient(circle, rgba(57,136,255,0.35) 0%, transparent 70%)" }}
         />
         <div className="relative mx-auto max-w-6xl px-6 lg:px-8">
-          <p className="text-xs font-semibold uppercase tracking-[0.25em]" style={{ color: "#4ADE80" }}>
+          <p className="text-sm font-semibold uppercase tracking-[0.25em]" style={{ color: "#4ADE80" }}>
             Centre de formation
           </p>
           <h1 className="mt-4 max-w-3xl text-4xl font-bold leading-tight text-white lg:text-5xl">
@@ -36,10 +36,10 @@ export default function GuidePage() {
             plateforme et des démonstrations vidéo.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link href={`/guide/${GUIDE_PATH[0].slug}`} className="rounded-xl px-6 py-3 font-semibold text-white" style={{ background: "#22C55E" }}>
+            <Link href={`/guide/${GUIDE_PATH[0].slug}`} className="inline-flex min-h-11 items-center rounded-xl px-6 py-3 font-semibold text-white" style={{ background: "#15803D" }}>
               Commencer la formation
             </Link>
-            <a href="#parcours" className="rounded-xl px-6 py-3 font-semibold text-white" style={{ border: "1px solid rgba(255,255,255,0.25)" }}>
+            <a href="#parcours" className="inline-flex min-h-11 items-center rounded-xl px-6 py-3 font-semibold text-white" style={{ border: "1px solid rgba(255,255,255,0.25)" }}>
               Voir toutes les fonctionnalités
             </a>
           </div>
@@ -95,11 +95,11 @@ export default function GuidePage() {
                         className="flex flex-col rounded-2xl p-6 transition hover:-translate-y-0.5 hover:shadow-lg"
                         style={{ border: "1px solid #DCE6F5", background: "#FBFDFF" }}
                       >
-                        <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+                        <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">
                           <span className="rounded-full px-2.5 py-1" style={{ background: color.bg, color: color.fg }}>{topic.role}</span>
                           <span style={{ color: "#64748B" }}>{topic.duration}</span>
                           {hasVideo && (
-                            <span className="rounded-full px-2.5 py-1" style={{ background: "#102B50", color: "#fff" }}>▶ Vidéo</span>
+                            <span className="rounded-full px-2.5 py-1" style={{ background: "#102B50", color: "#fff" }}>Vidéo</span>
                           )}
                         </div>
                         <h3 className="mt-4 text-lg font-semibold" style={{ color: "#102B50" }}>{topic.title}</h3>

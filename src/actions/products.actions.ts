@@ -10,6 +10,7 @@ import Product from "@/lib/models/Product";
 import Commande from "@/lib/models/Commande";
 import Stock from "@/lib/models/Stock";
 import { Tenant } from "@/lib/models/User";
+import { getCurrencyScope } from "@/lib/utils/currency-server";
 
 export type ActionResponse<T = undefined> =
   | { success: true; message: string; data: T }
@@ -77,6 +78,7 @@ export async function getProductMetrics(): Promise<ActionResponse<ProductMetrics
     await connectToDb();
 
     const tenantOid = new Types.ObjectId(tenantId);
+    const { match: currencyMatch } = await getCurrencyScope();
 
     const [counts] = await Product.aggregate([
       { $match: { tenantId: tenantOid } },
@@ -110,7 +112,7 @@ export async function getProductMetrics(): Promise<ActionResponse<ProductMetrics
         },
       },
       { $unwind: "$_product" },
-      { $match: { "_product.tenantId": tenantOid, status: { $nin: ["CANCELLED", "DRAFT"] } } },
+      { $match: { "_product.tenantId": tenantOid, ...currencyMatch, status: { $nin: ["CANCELLED", "DRAFT"] } } },
       {
         $group: {
           _id: "$_product._id",
@@ -157,6 +159,7 @@ export async function getProducts(
     const skip = (safePage - 1) * safeLimit;
 
     const tenantOid = new Types.ObjectId(tenantId);
+    const { match: currencyMatch } = await getCurrencyScope();
 
     const match: Record<string, unknown> = { tenantId: tenantOid };
     if (status && ["ACTIVE", "INACTIVE", "ARCHIVED"].includes(status)) {
@@ -194,6 +197,7 @@ export async function getProducts(
           {
             $match: {
               "commandes.product": productOid,
+              ...currencyMatch,
               status: { $nin: ["CANCELLED", "DRAFT"] },
             },
           },

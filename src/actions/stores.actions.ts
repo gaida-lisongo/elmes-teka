@@ -15,6 +15,7 @@ import Stock from "@/lib/models/Stock";
 import Commande from "@/lib/models/Commande";
 import Depense from "@/lib/models/Depense";
 import { Saler } from "@/lib/models/User";
+import { getCurrencyScope } from "@/lib/utils/currency-server";
 import {
   initiateCollection,
   checkStatus,
@@ -143,6 +144,7 @@ export async function getStores(
     const skip = (safePage - 1) * safeLimit;
 
     const tenantOid = new Types.ObjectId(tenantId);
+    const { match: currencyMatch, preference } = await getCurrencyScope();
 
     const match: Record<string, unknown> = { tenantId: tenantOid };
     if (
@@ -197,6 +199,7 @@ export async function getStores(
           {
             $match: {
               shopId: storeOid,
+              ...currencyMatch,
               status: { $nin: ["CANCELLED", "DRAFT"] },
             },
           },
@@ -210,7 +213,7 @@ export async function getStores(
 
         /* Dépenses */
         const [depAgg] = await Depense.aggregate([
-          { $match: { shopId: storeOid } },
+          { $match: { shopId: storeOid, ...currencyMatch } },
           { $unwind: "$depenses" },
           { $match: { "depenses.status": { $nin: ["REJECTED"] } } },
           { $group: { _id: null, total: { $sum: "$depenses.amount" } } },
@@ -222,13 +225,14 @@ export async function getStores(
             {
               $match: {
                 shopId: storeOid,
+                ...currencyMatch,
                 status: { $nin: ["CANCELLED", "DRAFT"] },
               },
             },
             { $group: { _id: "$currency", amount: { $sum: "$totalAmount" } } },
           ]),
           Depense.aggregate([
-            { $match: { shopId: storeOid } },
+            { $match: { shopId: storeOid, ...currencyMatch } },
             { $unwind: "$depenses" },
             { $match: { "depenses.status": { $nin: ["REJECTED"] } } },
             { $group: { _id: "$currency", amount: { $sum: "$depenses.amount" } } },
@@ -267,7 +271,8 @@ export async function getStores(
           nbAgents: agentsAgg?.total ?? 0,
           nbProducts: stocksAgg?.products?.length ?? 0,
           chiffreAffaires: ca?.total ?? 0,
-          depenses: depAgg?.total ?? 0,
+          // Jamais de somme entre devises : le détail est dans depensesParDevise.
+          depenses: preference === "ALL" ? 0 : depAgg?.total ?? 0,
           ventesParDevise: toLines(ventesDevises),
           depensesParDevise: toLines(depensesDevises),
         };

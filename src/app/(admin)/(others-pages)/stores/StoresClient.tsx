@@ -92,11 +92,11 @@ function StoreFigures({ store }: { store: Pick<StoreListItem, "ventesParDevise" 
         <dl key={line.currency} className="space-y-1 text-body">
           <div className="flex items-baseline justify-between gap-3">
             <dt className="text-gray-500 dark:text-gray-400">Ventes</dt>
-            <dd><Money amount={line.sales} currency={line.currency} nativeOnly className="font-medium text-gray-800 dark:text-white/90" /></dd>
+            <dd><Money amount={line.sales} currency={line.currency} className="font-medium text-gray-800 dark:text-white/90" /></dd>
           </div>
           <div className="flex items-baseline justify-between gap-3">
             <dt className="text-gray-500 dark:text-gray-400">Dépenses</dt>
-            <dd><Money amount={line.spent} currency={line.currency} nativeOnly className="font-medium text-gray-800 dark:text-white/90" /></dd>
+            <dd><Money amount={line.spent} currency={line.currency} className="font-medium text-gray-800 dark:text-white/90" /></dd>
           </div>
           <div className="flex items-baseline justify-between gap-3">
             <dt className="text-gray-500 dark:text-gray-400">Résultat</dt>
@@ -104,7 +104,7 @@ function StoreFigures({ store }: { store: Pick<StoreListItem, "ventesParDevise" 
               <Money
                 amount={line.result}
                 currency={line.currency}
-                nativeOnly
+               
                 className={`font-semibold ${line.result >= 0 ? "text-success-600 dark:text-success-500" : "text-error-600 dark:text-error-500"}`}
               />
             </dd>
@@ -687,7 +687,7 @@ export default function StoresClient({
                 className={selectClass}
               >
                 <option value="USD">USD (50 USD)</option>
-                <option value="CDF">CDF (50 USD au taux du jour)</option>
+                <option value="CDF">CDF (paiement en francs congolais)</option>
               </select>
             </div>
             <div>
@@ -919,7 +919,7 @@ export default function StoresClient({
                 <div key={capital.id} className="flex items-center justify-between rounded-lg border border-gray-200 p-3 dark:border-gray-700">
                   <div>
                     <p className="text-sm font-medium text-gray-800 dark:text-white/90">
-                      <Money amount={capital.amount} currency={capital.currency} nativeOnly />
+                      <Money amount={capital.amount} currency={capital.currency} />
                     </p>
                     <p className="text-body text-gray-500">
                       {availableAnnees.find((annee) => annee.id === capital.anneeId)?.label ?? "Exercice"} - {capital.status}

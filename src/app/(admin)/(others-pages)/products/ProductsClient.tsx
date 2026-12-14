@@ -84,11 +84,11 @@ function ProductCard({
   onDelete: () => void;
   onExport: () => void;
 }) {
-  const { currency: preferred } = useCurrency();
+  const { preference: preferred } = useCurrency();
   const status = STATUS_LABELS[product.status] ?? { label: product.status, color: "light" as const };
   const mainPhoto = product.photos?.[0]?.url;
   const prices: Array<{ amount: number; currency: string }> = product.price ?? [];
-  const mainPrice = preferred === "ALL" ? prices[0] : prices.find((p) => p.currency === preferred);
+  const shownPrices = preferred === "ALL" ? prices : prices.filter((p) => p.currency === preferred);
 
   return (
     <div className="flex flex-col rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
@@ -109,14 +109,18 @@ function ProductCard({
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <Badge color={status.color}>{status.label}</Badge>
-            {mainPrice && isCurrency(mainPrice.currency) && (
-              <Money
-                amount={mainPrice.amount}
-                currency={mainPrice.currency}
-                className="text-value font-semibold text-gray-800 dark:text-white/90"
-              />
+            {shownPrices.map(
+              (price) =>
+                isCurrency(price.currency) && (
+                  <Money
+                    key={price.currency}
+                    amount={price.amount}
+                    currency={price.currency}
+                    className="text-value font-semibold text-gray-800 dark:text-white/90"
+                  />
+                ),
             )}
-            {!mainPrice && preferred !== "ALL" && (
+            {shownPrices.length === 0 && preferred !== "ALL" && (
               <span className="text-body text-gray-500 dark:text-gray-400">Pas de prix en {preferred}</span>
             )}
           </div>
@@ -256,7 +260,7 @@ export default function ProductsClient({
   currentStatus,
 }: ProductsClientProps) {
   const router = useRouter();
-  const { currency: preferred } = useCurrency();
+  const { preference: preferred } = useCurrency();
   const [data, setData] = useState(initialData);
   const [metrics, setMetrics] = useState(initialMetrics);
 

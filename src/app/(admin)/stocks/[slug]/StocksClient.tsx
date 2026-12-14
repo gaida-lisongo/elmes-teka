@@ -8,11 +8,15 @@ import Label from "@/components/form/Label";
 import ProductSearch, {
   type ProductResult,
 } from "@/components/auth/ProductSearch";
+import Money from "@/components/common/Money";
+import EmptyState from "@/components/common/EmptyState";
+import { MoneyTotals } from "@/components/common/ArgentSummary";
+import { useCurrency } from "@/context/CurrencyContext";
+import { matchesPreference, totalsByCurrency } from "@/lib/utils/money";
 import {
   PlusIcon,
   TrashBinIcon,
   CloseLineIcon,
-  BoxCubeIcon,
   DollarLineIcon,
 } from "@/icons";
 import {
@@ -58,26 +62,21 @@ const STATUS_CONFIG: Record<string, { label: string; className: string }> = {
       "bg-warning-50 text-warning-600 dark:bg-warning-500/10 dark:text-warning-400",
   },
   APPROVED: {
-    label: "Approuvee",
+    label: "Approuvée",
     className:
       "bg-success-50 text-success-600 dark:bg-success-500/10 dark:text-success-400",
   },
   REJECTED: {
-    label: "Rejetee",
+    label: "Rejetée",
     className:
       "bg-error-50 text-error-600 dark:bg-error-500/10 dark:text-error-400",
   },
   CANCELLED: {
-    label: "Annulee",
+    label: "Annulée",
     className:
       "bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400",
   },
 };
-
-function formatCurrency(amount: number, currency: string) {
-  if (currency === "USD") return `$${amount.toFixed(2)}`;
-  return `${amount.toLocaleString("fr-FR")} FC`;
-}
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleString("fr-FR", {
@@ -92,28 +91,19 @@ function formatDate(iso: string) {
 /* ------------------------------------------------------------------ */
 /*  Sub-components                                                    */
 /* ------------------------------------------------------------------ */
-function Metric({ label, value }: { label: string; value: string | number }) {
+function Metric({
+  label,
+  value,
+}: {
+  label: string;
+  value: React.ReactNode;
+}) {
   return (
     <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
-      <p className="text-xs font-medium uppercase tracking-wide text-gray-500">
-        {label}
-      </p>
-      <p className="mt-1 text-xl font-bold text-gray-800 dark:text-white/90">
+      <p className="text-body font-medium text-gray-500">{label}</p>
+      <div className="mt-1 text-value font-bold tabular-nums text-gray-800 dark:text-white/90">
         {value}
-      </p>
-    </div>
-  );
-}
-
-function EmptyState({ text }: { text: string }) {
-  return (
-    <div className="flex flex-col items-center justify-center px-6 py-20 text-center">
-      <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800">
-        <BoxCubeIcon className="h-8 w-8 text-gray-400" />
       </div>
-      <p className="max-w-sm text-sm text-gray-500 dark:text-gray-400">
-        {text}
-      </p>
     </div>
   );
 }
@@ -127,7 +117,14 @@ export default function StocksClient({
   initialData,
   products,
 }: Props) {
+  const { preference } = useCurrency();
   const [data, setData] = useState<SupplyData | null>(initialData);
+  // La page serveur relit le cookie de devise après router.refresh().
+  const [seen, setSeen] = useState(initialData);
+  if (seen !== initialData) {
+    setSeen(initialData);
+    setData(initialData);
+  }
 
   // Drawer
   const [open, setOpen] = useState(false);
@@ -198,22 +195,30 @@ export default function StocksClient({
   const items: SupplyItem[] = data?.items ?? [];
   const stock = data?.stock ?? [];
 
-  // Valeur du stock par devise (prix existants dans la devise, jamais convertis)
-  const stockValueCDF = products.reduce((sum, p) => {
-    const s = stock.find((x) => x.productId === p.id);
-    const price = p.price?.[0];
-    if (!s || !price) return sum;
-    if (price.currency === "CDF") return sum + s.qte * price.amount;
-    return sum;
-  }, 0);
-
-  const stockValueUSD = products.reduce((sum, p) => {
-    const s = stock.find((x) => x.productId === p.id);
-    const price = p.price?.[0];
-    if (!s || !price) return sum;
-    if (price.currency === "USD") return sum + s.qte * price.amount;
-    return sum;
-  }, 0);
+  // Valeur par devise : prix existants dans la devise, jamais convertis ; un article sans prix
+  // dans la monnaie de travail est signalé et non compté.
+  const valueLines = (items: Array<{ id: string; qte: number }>) =>
+    items.flatMap((it) => {
+      const prod = products.find((pp) => pp.id === it.id);
+      return (prod?.price ?? [])
+        .filter((pr) => matchesPreference(pr.currency, preference))
+        .map((pr) => ({ amount: it.qte * pr.amount, currency: pr.currency }));
+    });
+  const stockLines = valueLines(
+    stock.map((x) => ({ id: x.productId, qte: x.qte })),
+  );
+  const unpricedCount =
+    preference === "ALL"
+      ? 0
+      : stock.filter((x) => {
+          const prod = products.find((pp) => pp.id === x.productId);
+          return (
+            prod &&
+            !(prod.price ?? []).some((pr) =>
+              matchesPreference(pr.currency, preference),
+            )
+          );
+        }).length;
 
   /* ---- render ---- */
   return (
@@ -222,20 +227,25 @@ export default function StocksClient({
         title="Demandes d'approvisionnement"
         description={`${header.store.designation} — Exercice ${header.annee.slug}`}
         metrics={
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Metric label="Demandes" value={data?.total ?? 0} />
-            <Metric
-              label="En attente"
-              value={items.filter((x) => x.status === "PENDING").length}
-            />
-            <Metric
-              label="Stock (CDF)"
-              value={formatCurrency(stockValueCDF, "CDF")}
-            />
-            <Metric
-              label="Stock (USD)"
-              value={formatCurrency(stockValueUSD, "USD")}
-            />
+          <div className="space-y-2">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+              <Metric label="Demandes" value={data?.total ?? 0} />
+              <Metric
+                label="En attente"
+                value={items.filter((x) => x.status === "PENDING").length}
+              />
+              <Metric
+                label="Valeur du stock"
+                value={<MoneyTotals lines={stockLines} emptyLabel="Aucune valeur" />}
+              />
+            </div>
+            {unpricedCount > 0 && (
+              <p className="text-body text-gray-500">
+                {unpricedCount} article{unpricedCount > 1 ? "s" : ""} sans prix
+                en {preference} : non compté{unpricedCount > 1 ? "s" : ""} dans
+                la valeur.
+              </p>
+            )}
           </div>
         }
         toolbar={
@@ -246,7 +256,7 @@ export default function StocksClient({
               setLines([]);
               setDescription("");
             }}
-            className="inline-flex items-center gap-2 rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-600"
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-600"
           >
             <PlusIcon className="h-4 w-4" />
             Nouvelle demande
@@ -274,11 +284,11 @@ export default function StocksClient({
                     {/* Status + Date */}
                     <div className="mb-3 flex items-center justify-between">
                       <span
-                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${cfg.className}`}
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-body font-medium ${cfg.className}`}
                       >
                         {cfg.label}
                       </span>
-                      <span className="text-xs text-gray-400">
+                      <span className="text-body text-gray-500">
                         {formatDate(x.createdAt)}
                       </span>
                     </div>
@@ -291,39 +301,37 @@ export default function StocksClient({
                     {/* Products */}
                     <div className="mt-2 space-y-1">
                       {x.products.slice(0, 3).map((p, i) => (
-                        <p key={i} className="truncate text-xs text-gray-500">
+                        <p key={i} className="truncate text-body text-gray-500">
                           {p.designation} × {p.qte}
                         </p>
                       ))}
                       {x.products.length > 3 && (
-                        <p className="text-xs text-gray-400">
+                        <p className="text-body text-gray-500">
                           +{x.products.length - 3} autre(s) produit(s)
                         </p>
                       )}
                     </div>
 
-                    {/* Estimated value */}
+                    {/* Valeur estimée, par devise, selon la monnaie de travail */}
                     {(() => {
-                      const val = x.products.reduce((sum, p) => {
-                        const prod = products.find((pp) => pp.id === p.id);
-                        const price = prod?.price?.[0];
-                        if (!price) return sum;
-                        if (price.currency === "CDF") return sum + p.qte * price.amount;
-                        return sum;
-                      }, 0);
-                      return val > 0 ? (
-                        <div className="mt-2 flex items-center gap-1 text-xs text-gray-500">
-                          <DollarLineIcon className="h-3 w-3" />
-                          <span>
-                            Valeur estimee : ~{formatCurrency(val, "CDF")}
-                          </span>
+                      const totals = totalsByCurrency(
+                        valueLines(x.products),
+                        preference,
+                      );
+                      return totals.length ? (
+                        <div className="mt-2 flex flex-wrap items-center gap-x-2 text-body text-gray-500">
+                          <DollarLineIcon className="h-4 w-4" />
+                          <span>Valeur estimée :</span>
+                          {totals.map((t) => (
+                            <Money key={t.currency} amount={t.amount} currency={t.currency} />
+                          ))}
                         </div>
                       ) : null;
                     })()}
 
                     {/* Description */}
                     {x.description && (
-                      <p className="mt-2 text-xs italic text-gray-400 line-clamp-2">
+                      <p className="mt-2 text-body italic text-gray-500 line-clamp-2">
                         {x.description}
                       </p>
                     )}
@@ -333,7 +341,7 @@ export default function StocksClient({
                       <div className="mt-4 border-t border-gray-100 pt-3 dark:border-gray-800">
                         <button
                           onClick={() => handleCancel(x.id)}
-                          className="text-xs font-medium text-error-500 transition-colors hover:text-error-600"
+                          className="min-h-11 text-body font-medium text-error-500 transition-colors hover:text-error-600"
                         >
                           Annuler
                         </button>
@@ -347,7 +355,19 @@ export default function StocksClient({
         }
         emptyState={
           !items.length ? (
-            <EmptyState text="Aucune demande d'approvisionnement n'a encore été créée. Créez une demande lorsque la boutique doit recevoir de nouvelles marchandises." />
+            <EmptyState
+              title="Aucune demande d'approvisionnement"
+              description="Créez une demande lorsque la boutique doit recevoir de nouvelles marchandises."
+              action={{
+                label: "Nouvelle demande",
+                onClick: () => {
+                  setOpen(true);
+                  setMessage("");
+                  setLines([]);
+                  setDescription("");
+                },
+              }}
+            />
           ) : undefined
         }
       />
@@ -360,7 +380,7 @@ export default function StocksClient({
         isOpen={open}
         onClose={() => setOpen(false)}
         title="Demande d'approvisionnement"
-        description="Le stock ne sera modifie qu'apres validation du tenant."
+        description="Le stock ne sera modifié qu'après validation du patron."
         size="lg"
       >
         <div className="space-y-5">
@@ -369,12 +389,13 @@ export default function StocksClient({
             slug={slug}
             selectedIds={lines.map((l) => l.productId)}
             onAdd={addProduct}
+            currency={preference}
           />
 
           {/* Selected lines */}
           {lines.length > 0 && (
             <div className="space-y-2">
-              <Label>Produits selectionnes ({lines.length})</Label>
+              <Label>Articles sélectionnés ({lines.length})</Label>
               <div className="divide-y rounded-xl border border-gray-200 dark:divide-gray-700 dark:border-gray-700">
                 {lines.map((l, i) => (
                   <div
@@ -385,9 +406,10 @@ export default function StocksClient({
                       <p className="truncate text-sm font-medium text-gray-800 dark:text-white/90">
                         {l.designation}
                       </p>
-                      <p className="text-xs text-gray-500">{l.code}</p>
+                      <p className="text-body text-gray-500">{l.code}</p>
                     </div>
                     <Input
+                      ariaLabel={`Quantité de ${l.designation}`}
                       type="number"
                       min="1"
                       value={l.qte}
@@ -396,8 +418,9 @@ export default function StocksClient({
                     />
                     <button
                       type="button"
+                      aria-label={`Retirer ${l.designation}`}
                       onClick={() => removeLine(i)}
-                      className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-error-500 dark:hover:bg-gray-800"
+                      className="flex h-11 w-11 items-center justify-center rounded text-gray-400 hover:bg-gray-100 hover:text-error-500 dark:hover:bg-gray-800"
                     >
                       <TrashBinIcon className="h-4 w-4" />
                     </button>
@@ -409,11 +432,12 @@ export default function StocksClient({
 
           {/* Description */}
           <div>
-            <Label>Description (facultatif)</Label>
+            <Label htmlFor="supply-description">Description (facultatif)</Label>
             <textarea
+              id="supply-description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Precisez le motif de la demande..."
+              placeholder="Précisez le motif de la demande…"
               rows={3}
               className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-700 placeholder-gray-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
             />
@@ -424,9 +448,9 @@ export default function StocksClient({
             type="button"
             disabled={loading || !lines.length}
             onClick={submit}
-            className="w-full rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-brand-600 disabled:opacity-50"
+            className="min-h-11 w-full rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-brand-600 disabled:opacity-50"
           >
-            {loading ? "Envoi..." : "Envoyer la demande"}
+            {loading ? "Envoi…" : "Envoyer la demande"}
           </button>
 
           {message && (

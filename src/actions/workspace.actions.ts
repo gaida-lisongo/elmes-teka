@@ -18,6 +18,8 @@ import Stock from "@/lib/models/Stock";
 import Depense, { type IDepenseItem } from "@/lib/models/Depense";
 import SupplyRequest from "@/lib/models/SupplyRequest";
 import { requireTenantSession } from "@/lib/auth/require-tenant";
+import { getCurrencyScope } from "@/lib/utils/currency-server";
+import { formCurrency, isCurrency, type Currency } from "@/lib/utils/money";
 
 const oid = (value: string) => new Types.ObjectId(value);
 const escapeRegex = (value: string) =>
@@ -32,7 +34,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   CLIENT_INVALID: "Client introuvable. Choisissez ou créez le client.",
   INSUFFICIENT_STOCK: "Stock insuffisant pour un des produits. Vérifiez les quantités.",
   MIXED_CURRENCY: "Une vente ne peut pas mélanger USD et CDF.",
-  PRICE_MISSING: "Un produit n'a pas de prix. Le patron doit le compléter.",
+  PRICE_MISSING: "Un produit n'a pas de prix dans la devise de la vente. Choisissez l'autre devise ou demandez au patron de compléter le prix.",
+  CURRENCY_INVALID: "Devise invalide. Choisissez USD ou CDF.",
   PRODUCT_INVALID: "Un produit est introuvable ou désactivé.",
   QUANTITY_INVALID: "Quantité invalide.",
   REQUEST_NOT_PENDING: "Cette demande a déjà été traitée.",
@@ -242,6 +245,8 @@ export async function createSale(
     customerId: string;
     lines: Array<{ productId: string; quantity: number }>;
     promotionId?: string;
+    /** Devise de la vente (USD ou CDF), modifiable par vente ; par défaut la préférence du vendeur. */
+    currency?: string;
   },
 ): Promise<ActionResult<{ id: string; reference: string }>> {
   const db = await connectToDb();
@@ -250,6 +255,12 @@ export async function createSale(
     const { context, annee } = await scope(slug);
     if (!Types.ObjectId.isValid(input.customerId) || !input.lines.length)
       return { success: false, message: "Client ou produits invalides." };
+    // Devise de la vente : validée côté serveur, jamais convertie.
+    if (input.currency !== undefined && !isCurrency(input.currency))
+      return { success: false, message: ERROR_MESSAGES.CURRENCY_INVALID };
+    const saleCurrency: Currency = isCurrency(input.currency)
+      ? input.currency
+      : formCurrency((await getCurrencyScope()).preference);
     let created: any;
     await session.withTransaction(async () => {
       const customer = await Customer.findOne({
@@ -273,7 +284,7 @@ export async function createSale(
         .session(session)
         .lean();
       if (products.length !== ids.length) throw new Error("PRODUCT_INVALID");
-      let currency: "USD" | "CDF" | "" = "";
+      const currency: Currency = saleCurrency;
       let subtotal = 0;
       const lines = input.lines.map((line) => {
         if (!Number.isInteger(line.quantity) || line.quantity < 1)
@@ -281,11 +292,8 @@ export async function createSale(
         const product = products.find(
           (p) => p._id.toString() === line.productId,
         )!;
-        const price = product.price[0];
+        const price = product.price.find((p) => p.currency === currency);
         if (!price) throw new Error("PRICE_MISSING");
-        if (currency && currency !== price.currency)
-          throw new Error("MIXED_CURRENCY");
-        currency = price.currency as ('USD' | 'CDF');
         const total = price.amount * line.quantity;
         subtotal += total;
         return {
@@ -347,7 +355,7 @@ export async function createSale(
             commandes: lines,
             anneeId: oid(annee.id),
             clientId: oid(input.customerId),
-            currency: currency as "USD" | "CDF",
+            currency,
             shopId: oid(context.storeId),
             promotion,
             subtotal,
@@ -401,15 +409,18 @@ export async function listSales(
 ) {
   try {
     const { context, annee } = await scope(slug);
-    const match: any = {
+    const { match: currencyFilter } = await getCurrencyScope();
+    const base = {
       tenantId: oid(context.tenantId),
       shopId: oid(context.storeId),
       anneeId: oid(annee.id),
+      ...currencyFilter,
     };
+    const match: any = { ...base };
     if (status) match.status = status;
     if (search)
       match.reference = { $regex: escapeRegex(search), $options: "i" };
-    const [items, total] = await Promise.all([
+    const [items, total, grouped] = await Promise.all([
       Commande.find(match)
         .populate("clientId", "name phone")
         .sort({ createdAt: -1 })
@@ -417,11 +428,38 @@ export async function listSales(
         .limit(12)
         .lean(),
       Commande.countDocuments(match),
+      // Synthèse sur toutes les ventes de la monnaie de travail, groupée par devise (jamais de somme croisée).
+      Commande.aggregate<{
+        _id: { currency: string; cancelled: boolean };
+        count: number;
+        amount: number;
+      }>([
+        { $match: base },
+        {
+          $group: {
+            _id: { currency: "$currency", cancelled: { $eq: ["$status", "CANCELLED"] } },
+            count: { $sum: 1 },
+            amount: { $sum: "$totalAmount" },
+          },
+        },
+      ]),
     ]);
+    const confirmed = grouped.filter((g) => !g._id.cancelled);
     return {
       success: true,
       message: "Ventes chargees.",
       data: {
+        summary: {
+          confirmedCount: confirmed.reduce((s: number, g: any) => s + g.count, 0),
+          cancelledCount: grouped
+            .filter((g) => g._id.cancelled)
+            .reduce((s: number, g: any) => s + g.count, 0),
+          byCurrency: confirmed.map((g) => ({
+            currency: g._id.currency as string,
+            count: g.count as number,
+            amount: g.amount as number,
+          })),
+        },
         items: items.map((c) => ({
           id: c._id.toString(),
           reference: c.reference,
@@ -513,26 +551,55 @@ export async function listExpenses(
 ) {
   try {
     const { context, annee } = await scope(slug);
-    const match: any = {
+    const { match: currencyFilter } = await getCurrencyScope();
+    const base = {
       tenantId: oid(context.tenantId),
       shopId: oid(context.storeId),
       anneeId: oid(annee.id),
+      ...currencyFilter,
     };
+    const match: any = { ...base };
     if (status) match.status = status;
     if (search)
       match.reference = { $regex: escapeRegex(search), $options: "i" };
-    const [items, total] = await Promise.all([
+    const [items, total, grouped] = await Promise.all([
       Depense.find(match)
         .sort({ createdAt: -1 })
         .skip((page - 1) * 12)
         .limit(12)
         .lean(),
       Depense.countDocuments(match),
+      Depense.aggregate<{
+        _id: { currency: string; status: string };
+        count: number;
+        amount: number;
+      }>([
+        { $match: { ...base, status: { $in: ["PENDING", "APPROVED"] } } },
+        {
+          $group: {
+            _id: { currency: "$currency", status: "$status" },
+            count: { $sum: 1 },
+            amount: { $sum: "$totalAmount" },
+          },
+        },
+      ]),
     ]);
     return {
       success: true,
       message: "Depenses chargees.",
       data: {
+        summary: {
+          pendingCount: grouped
+            .filter((g) => g._id.status === "PENDING")
+            .reduce((s: number, g: any) => s + g.count, 0),
+          approvedCount: grouped
+            .filter((g) => g._id.status === "APPROVED")
+            .reduce((s: number, g: any) => s + g.count, 0),
+          byCurrency: grouped.map((g) => ({
+            currency: g._id.currency as string,
+            amount: g.amount as number,
+          })),
+        },
         items: items.map((d) => ({
           id: d._id.toString(),
           reference: d.reference,
@@ -834,11 +901,19 @@ export async function listCustomers(page = 1, search = "") {
       Customer.countDocuments(match),
     ]);
     const ids = items.map((i) => i._id);
+    const { match: currencyFilter } = await getCurrencyScope();
+    // Un total par client ET par devise : jamais de somme de devises différentes.
     const stats = await Commande.aggregate([
-      { $match: { tenantId: oid(context.tenantId), clientId: { $in: ids } } },
+      {
+        $match: {
+          tenantId: oid(context.tenantId),
+          clientId: { $in: ids },
+          ...currencyFilter,
+        },
+      },
       {
         $group: {
-          _id: "$clientId",
+          _id: { clientId: "$clientId", currency: "$currency" },
           count: { $sum: 1 },
           total: { $sum: "$totalAmount" },
           last: { $max: "$createdAt" },
@@ -850,7 +925,13 @@ export async function listCustomers(page = 1, search = "") {
       message: "Clients charges.",
       data: {
         items: items.map((c) => {
-          const s = stats.find((x) => x._id.toString() === c._id.toString());
+          const own = stats.filter(
+            (x) => x._id.clientId.toString() === c._id.toString(),
+          );
+          const last = own.reduce<Date | null>(
+            (m, x) => (!m || x.last > m ? x.last : m),
+            null,
+          );
           return {
             id: c._id.toString(),
             name: c.name,
@@ -858,9 +939,12 @@ export async function listCustomers(page = 1, search = "") {
             email: c.email ?? "",
             matricule: c.matricule,
             promotions: (c.promotions as any[]) ?? [],
-            orderCount: s?.count ?? 0,
-            total: s?.total ?? 0,
-            lastOrder: s?.last?.toISOString() ?? null,
+            orderCount: own.reduce((n, x) => n + x.count, 0),
+            totals: own.map((x) => ({
+              currency: x._id.currency as string,
+              amount: x.total as number,
+            })),
+            lastOrder: last?.toISOString() ?? null,
             createdAt: c.createdAt.toISOString(),
           };
         }),
@@ -890,9 +974,11 @@ export async function getCustomerDetail(id: string) {
       .lean();
     if (!customer)
       return { success: false, message: "Client introuvable." } as const;
+    const { match: currencyFilter } = await getCurrencyScope();
     const orders = await Commande.find({
       tenantId: context.tenantId,
       clientId: id,
+      ...currencyFilter,
     })
       .select("reference totalAmount currency status invoice createdAt")
       .sort({ createdAt: -1 })

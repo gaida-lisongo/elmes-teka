@@ -142,7 +142,7 @@ export default function CustomerSearch({
               {selectedCustomer.phone}
               {selectedCustomer.email ? ` — ${selectedCustomer.email}` : ""}
             </p>
-            <p className="text-xs text-gray-400">{selectedCustomer.matricule}</p>
+            <p className="text-body text-gray-500">{selectedCustomer.matricule}</p>
           </div>
           <button
             type="button"
@@ -151,7 +151,7 @@ export default function CustomerSearch({
               setQuery("");
               setShowCreate(false);
             }}
-            className="text-sm text-brand-500 hover:text-brand-600"
+            className="min-h-11 px-2 text-sm font-medium text-brand-500 hover:text-brand-600"
           >
             Changer
           </button>
@@ -162,10 +162,11 @@ export default function CustomerSearch({
 
   return (
     <div ref={containerRef} className="relative">
-      <Label>
+      <Label htmlFor="customer-search">
         Rechercher un client <span className="text-error-500">*</span>
       </Label>
       <Input
+        id="customer-search"
         type="text"
         placeholder="Nom, téléphone, e-mail ou matricule"
         value={query}
@@ -188,7 +189,7 @@ export default function CustomerSearch({
           setNewEmail("");
           setMessage("");
         }}
-        className="mt-2 text-sm font-medium text-brand-500 hover:text-brand-600"
+        className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-brand-500 hover:text-brand-600"
       >
         + Créer un nouveau client
       </button>
@@ -208,7 +209,7 @@ export default function CustomerSearch({
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => selectCustomer(customer)}
-                    className={`w-full px-4 py-3 text-left text-sm ${
+                    className={`min-h-11 w-full px-4 py-3 text-left text-sm ${
                       activeIndex === index
                         ? "bg-gray-100 dark:bg-white/[0.05]"
                         : "hover:bg-gray-50 dark:hover:bg-white/[0.03]"
@@ -217,7 +218,7 @@ export default function CustomerSearch({
                     <span className="block font-medium text-gray-800 dark:text-white/90">
                       {customer.name}
                     </span>
-                    <span className="mt-1 block text-xs text-gray-500 dark:text-gray-400">
+                    <span className="mt-1 block text-body text-gray-500 dark:text-gray-400">
                       {customer.phone}
                       {customer.email ? ` — ${customer.email}` : ""}
                       {" — "}
@@ -242,24 +243,27 @@ export default function CustomerSearch({
             Nouveau client
           </p>
           <div>
-            <Label>Nom complet <span className="text-error-500">*</span></Label>
+            <Label htmlFor="new-customer-name">Nom complet <span className="text-error-500">*</span></Label>
             <Input
+              id="new-customer-name"
               placeholder="Nom du client"
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
             />
           </div>
           <div>
-            <Label>Téléphone <span className="text-error-500">*</span></Label>
+            <Label htmlFor="new-customer-phone">Téléphone <span className="text-error-500">*</span></Label>
             <Input
+              id="new-customer-phone"
               placeholder="Ex: 0812345678"
               value={newPhone}
               onChange={(e) => setNewPhone(e.target.value)}
             />
           </div>
           <div>
-            <Label>Email (facultatif)</Label>
+            <Label htmlFor="new-customer-email">E-mail (facultatif)</Label>
             <Input
+              id="new-customer-email"
               type="email"
               placeholder="client@exemple.com"
               value={newEmail}
@@ -270,7 +274,7 @@ export default function CustomerSearch({
             type="button"
             disabled={creating}
             onClick={handleCreate}
-            className="inline-flex items-center gap-2 rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-50"
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-50"
           >
             {creating ? "Création…" : "Créer le client"}
           </button>

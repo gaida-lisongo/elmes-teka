@@ -5,12 +5,21 @@ import ResourcePageShell from "@/components/common/ResourcePageShell";
 import { Drawer } from "@/components/ui/drawer";
 import Input from "@/components/form/input/InputField";
 import Label from "@/components/form/Label";
+import Money from "@/components/common/Money";
+import EmptyState from "@/components/common/EmptyState";
+import { MoneyTotals } from "@/components/common/ArgentSummary";
+import { useCurrency } from "@/context/CurrencyContext";
+import {
+  CURRENCIES,
+  formCurrency,
+  isCurrency,
+  type Currency,
+} from "@/lib/utils/money";
 import {
   PlusIcon,
   TrashBinIcon,
   CloseLineIcon,
   DollarLineIcon,
-  BoxCubeIcon,
 } from "@/icons";
 import {
   createExpense,
@@ -41,6 +50,11 @@ interface ExpenseItem {
 }
 
 interface ExpensesData {
+  summary: {
+    pendingCount: number;
+    approvedCount: number;
+    byCurrency: Array<{ currency: string; amount: number }>;
+  };
   items: ExpenseItem[];
   total: number;
   page: number;
@@ -63,26 +77,21 @@ const STATUS_CONFIG: Record<string, { label: string; className: string }> = {
       "bg-warning-50 text-warning-600 dark:bg-warning-500/10 dark:text-warning-400",
   },
   APPROVED: {
-    label: "Approuvee",
+    label: "Approuvée",
     className:
       "bg-success-50 text-success-600 dark:bg-success-500/10 dark:text-success-400",
   },
   REJECTED: {
-    label: "Rejetee",
+    label: "Rejetée",
     className:
       "bg-error-50 text-error-600 dark:bg-error-500/10 dark:text-error-400",
   },
   CANCELLED: {
-    label: "Annulee",
+    label: "Annulée",
     className:
       "bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400",
   },
 };
-
-function formatCurrency(amount: number, currency: string) {
-  if (currency === "USD") return `$${amount.toFixed(2)}`;
-  return `${amount.toLocaleString("fr-FR")} FC`;
-}
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleString("fr-FR", {
@@ -97,28 +106,19 @@ function formatDate(iso: string) {
 /* ------------------------------------------------------------------ */
 /*  Sub-components                                                    */
 /* ------------------------------------------------------------------ */
-function Metric({ label, value }: { label: string; value: string | number }) {
+function Metric({
+  label,
+  value,
+}: {
+  label: string;
+  value: React.ReactNode;
+}) {
   return (
     <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
-      <p className="text-xs font-medium uppercase tracking-wide text-gray-500">
-        {label}
-      </p>
-      <p className="mt-1 text-xl font-bold text-gray-800 dark:text-white/90">
+      <p className="text-body font-medium text-gray-500">{label}</p>
+      <div className="mt-1 text-value font-bold tabular-nums text-gray-800 dark:text-white/90">
         {value}
-      </p>
-    </div>
-  );
-}
-
-function EmptyState({ text }: { text: string }) {
-  return (
-    <div className="flex flex-col items-center justify-center px-6 py-20 text-center">
-      <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800">
-        <BoxCubeIcon className="h-8 w-8 text-gray-400" />
       </div>
-      <p className="max-w-sm text-sm text-gray-500 dark:text-gray-400">
-        {text}
-      </p>
     </div>
   );
 }
@@ -131,14 +131,21 @@ export default function ExpensesClient({
   header,
   initialData,
 }: Props) {
+  const { preference } = useCurrency();
   const [data, setData] = useState<ExpensesData | null>(initialData);
+  // La page serveur relit le cookie de devise après router.refresh().
+  const [seen, setSeen] = useState(initialData);
+  if (seen !== initialData) {
+    setSeen(initialData);
+    setData(initialData);
+  }
 
   // Drawer
   const [open, setOpen] = useState(false);
   const [lines, setLines] = useState<ExpenseLine[]>([
     { libelle: "", amount: 0, observation: "" },
   ]);
-  const [currency, setCurrency] = useState("CDF");
+  const [currency, setCurrency] = useState<Currency>(formCurrency(preference));
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -152,7 +159,7 @@ export default function ExpensesClient({
   const submit = async () => {
     setLoading(true);
     const r = await createExpense(slug, {
-      currency: currency as "USD" | "CDF",
+      currency,
       lines,
     });
     setLoading(false);
@@ -160,7 +167,7 @@ export default function ExpensesClient({
     if (r.success) {
       setOpen(false);
       setLines([{ libelle: "", amount: 0, observation: "" }]);
-      setCurrency("CDF");
+      setCurrency(formCurrency(preference));
       refreshData();
     }
   };
@@ -173,13 +180,11 @@ export default function ExpensesClient({
   /* ---- computed ---- */
   const items: ExpenseItem[] = data?.items ?? [];
 
-  // Raw totals by currency
-  const totalCDF = items
-    .filter((x) => x.currency === "CDF")
-    .reduce((s, x) => s + x.totalAmount, 0);
-  const totalUSD = items
-    .filter((x) => x.currency === "USD")
-    .reduce((s, x) => s + x.totalAmount, 0);
+  // Synthèse calculée côté serveur sur la monnaie de travail : un total par devise.
+  const totalsLines = (data?.summary.byCurrency ?? []).map((x) => ({
+    amount: x.amount,
+    currency: x.currency,
+  }));
 
   const drawerTotal = lines.reduce((s, l) => s + (l.amount || 0), 0);
 
@@ -187,27 +192,23 @@ export default function ExpensesClient({
   return (
     <>
       <ResourcePageShell
-        title="Depenses"
+        title="Dépenses"
         description={`${header.store.designation} — Exercice ${header.annee.slug}`}
         metrics={
           <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-              <Metric label="Depenses" value={data?.total ?? 0} />
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <Metric label="Dépenses" value={data?.total ?? 0} />
               <Metric
-                label="Total (USD)"
-                value={formatCurrency(totalUSD, "USD")}
-              />
-              <Metric
-                label="Total (CDF)"
-                value={formatCurrency(totalCDF, "CDF")}
+                label="Total des dépenses"
+                value={<MoneyTotals lines={totalsLines} emptyLabel="Aucune dépense" />}
               />
               <Metric
                 label="En attente"
-                value={items.filter((x) => x.status === "PENDING").length}
+                value={data?.summary.pendingCount ?? 0}
               />
               <Metric
-                label="Approuvees"
-                value={items.filter((x) => x.status === "APPROVED").length}
+                label="Approuvées"
+                value={data?.summary.approvedCount ?? 0}
               />
             </div>
           </div>
@@ -218,12 +219,12 @@ export default function ExpensesClient({
               setOpen(true);
               setMessage("");
               setLines([{ libelle: "", amount: 0, observation: "" }]);
-              setCurrency("CDF");
+              setCurrency(formCurrency(preference));
             }}
-            className="inline-flex items-center gap-2 rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-600"
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-600"
           >
             <PlusIcon className="h-4 w-4" />
-            Nouvelle depense
+            Nouvelle dépense
           </button>
         }
         content={
@@ -248,11 +249,11 @@ export default function ExpensesClient({
                     {/* Status + Date */}
                     <div className="mb-3 flex items-center justify-between">
                       <span
-                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${cfg.className}`}
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-body font-medium ${cfg.className}`}
                       >
                         {cfg.label}
                       </span>
-                      <span className="text-xs text-gray-400">
+                      <span className="text-body text-gray-500">
                         {formatDate(x.createdAt)}
                       </span>
                     </div>
@@ -266,19 +267,24 @@ export default function ExpensesClient({
                     <div className="mt-3 flex items-baseline gap-1">
                       <DollarLineIcon className="h-4 w-4 text-gray-400" />
                       <span className="text-xl font-bold text-gray-800 dark:text-white/90">
-                        {formatCurrency(x.totalAmount, x.currency)}
+                        {isCurrency(x.currency) && (
+                          <Money amount={x.totalAmount} currency={x.currency} />
+                        )}
                       </span>
                     </div>
 
                     {/* Lines preview */}
                     <div className="mt-2 space-y-1">
                       {x.lines.slice(0, 3).map((l, i) => (
-                        <p key={i} className="truncate text-xs text-gray-500">
-                          {l.libelle} — {formatCurrency(l.amount, x.currency)}
+                        <p key={i} className="truncate text-body text-gray-500">
+                          {l.libelle} —{" "}
+                          {isCurrency(x.currency) && (
+                            <Money amount={l.amount} currency={x.currency} />
+                          )}
                         </p>
                       ))}
                       {x.lines.length > 3 && (
-                        <p className="text-xs text-gray-400">
+                        <p className="text-body text-gray-500">
                           +{x.lines.length - 3} autre(s) ligne(s)
                         </p>
                       )}
@@ -289,7 +295,7 @@ export default function ExpensesClient({
                       <div className="mt-4 border-t border-gray-100 pt-3 dark:border-gray-800">
                         <button
                           onClick={() => handleCancel(x.id)}
-                          className="text-xs font-medium text-error-500 transition-colors hover:text-error-600"
+                          className="min-h-11 text-body font-medium text-error-500 transition-colors hover:text-error-600"
                         >
                           Annuler
                         </button>
@@ -303,7 +309,27 @@ export default function ExpensesClient({
         }
         emptyState={
           !items.length ? (
-            <EmptyState text="Aucune depense n'a encore ete enregistree. Ajoutez une depense pour garder une vue fiable sur les sorties de caisse." />
+            <EmptyState
+              title={
+                preference === "ALL"
+                  ? "Aucune dépense"
+                  : `Aucune dépense en ${preference}`
+              }
+              description={
+                preference === "ALL"
+                  ? "Enregistrez une dépense pour garder une vue fiable sur les sorties de caisse."
+                  : `Aucune dépense en ${preference} pour cette boutique. Changez de monnaie dans l'en-tête ou enregistrez une dépense.`
+              }
+              action={{
+                label: "Nouvelle dépense",
+                onClick: () => {
+                  setOpen(true);
+                  setMessage("");
+                  setLines([{ libelle: "", amount: 0, observation: "" }]);
+                  setCurrency(formCurrency(preference));
+                },
+              }}
+            />
           ) : undefined
         }
       />
@@ -315,21 +341,29 @@ export default function ExpensesClient({
         loading={loading}
         isOpen={open}
         onClose={() => setOpen(false)}
-        title="Nouvelle depense"
+        title="Nouvelle dépense"
         description={`Boutique ${header.store.designation}`}
         size="lg"
       >
         <div className="space-y-5">
           {/* Currency */}
           <div>
-            <Label>Devise</Label>
-            <div className="flex rounded-lg border border-gray-300 dark:border-gray-700">
-              {["CDF", "USD"].map((c) => (
+            <p id="expense-currency-label" className="mb-1.5 text-body font-medium text-gray-700 dark:text-gray-400">
+              Devise de la dépense
+            </p>
+            <div
+              role="radiogroup"
+              aria-labelledby="expense-currency-label"
+              className="flex rounded-lg border border-gray-300 dark:border-gray-700"
+            >
+              {CURRENCIES.map((c) => (
                 <button
                   key={c}
                   type="button"
+                  role="radio"
+                  aria-checked={currency === c}
                   onClick={() => setCurrency(c)}
-                  className={`flex-1 px-4 py-2.5 text-sm font-medium first:rounded-l-lg last:rounded-r-lg ${
+                  className={`min-h-11 flex-1 px-4 text-body font-medium first:rounded-l-lg last:rounded-r-lg ${
                     currency === c
                       ? "bg-brand-500 text-white"
                       : "bg-white text-gray-600 hover:bg-gray-50 dark:bg-gray-900 dark:text-gray-400"
@@ -343,37 +377,41 @@ export default function ExpensesClient({
 
           {/* Lines */}
           <div className="space-y-3">
-            <Label>Lignes de depense</Label>
+            <p className="text-body font-medium text-gray-700 dark:text-gray-400">Lignes de dépense</p>
             {lines.map((l, i) => (
               <div
                 key={i}
                 className="space-y-3 rounded-xl border border-gray-200 p-4 dark:border-gray-700"
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-gray-500">
+                  <span className="text-body font-medium text-gray-500">
                     Ligne {i + 1}
                   </span>
                   {lines.length > 1 && (
                     <button
                       type="button"
+                      aria-label={`Supprimer la ligne ${i + 1}`}
                       onClick={() =>
                         setLines((a) => a.filter((_, j) => j !== i))
                       }
-                      className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-error-500 dark:hover:bg-gray-800"
+                      className="flex h-11 w-11 items-center justify-center rounded text-gray-400 hover:bg-gray-100 hover:text-error-500 dark:hover:bg-gray-800"
                     >
                       <TrashBinIcon className="h-4 w-4" />
                     </button>
                   )}
                 </div>
-                <Label>Catégorie de charge</Label>
-                <select aria-label="Catégorie de charge" value={l.category ?? "OTHER"} onChange={e => setLines(prev => prev.map((v, j) => j === i ? { ...v, category: e.target.value } : v))} className="w-full rounded-lg border p-2 dark:bg-gray-900">
+                <Label htmlFor={`expense-category-${i}`}>Catégorie de charge</Label>
+                <select id={`expense-category-${i}`} value={l.category ?? "OTHER"} onChange={e => setLines(prev => prev.map((v, j) => j === i ? { ...v, category: e.target.value } : v))} className="min-h-11 w-full rounded-lg border p-2 text-sm dark:bg-gray-900">
                   <option value="RENT">Loyer</option><option value="SALARY">Salaires</option><option value="UTILITIES">Eau, électricité et internet</option><option value="TRANSPORT">Transport</option><option value="TAX">Taxes</option><option value="OTHER">Autres</option>
                 </select>
-                <select aria-label="Nature de charge" value={l.nature ?? "VARIABLE"} onChange={e => setLines(prev => prev.map((v, j) => j === i ? { ...v, nature: e.target.value } : v))} className="w-full rounded-lg border p-2 dark:bg-gray-900">
+                <Label htmlFor={`expense-nature-${i}`}>Nature de la charge</Label>
+                <select id={`expense-nature-${i}`} value={l.nature ?? "VARIABLE"} onChange={e => setLines(prev => prev.map((v, j) => j === i ? { ...v, nature: e.target.value } : v))} className="min-h-11 w-full rounded-lg border p-2 text-sm dark:bg-gray-900">
                   <option value="FIXED">Charge fixe</option><option value="VARIABLE">Charge variable</option>
                 </select>
+                <Label htmlFor={`expense-label-${i}`}>Libellé</Label>
                 <Input
-                  placeholder="Libelle (ex: Transport, Fournitures...)"
+                  id={`expense-label-${i}`}
+                  placeholder="Ex. Transport, fournitures"
                   value={l.libelle}
                   onChange={(e) =>
                     setLines((a) =>
@@ -383,7 +421,9 @@ export default function ExpensesClient({
                     )
                   }
                 />
+                <Label htmlFor={`expense-amount-${i}`}>{`Montant (${currency})`}</Label>
                 <Input
+                  id={`expense-amount-${i}`}
                   type="number"
                   placeholder="Montant"
                   value={l.amount || ""}
@@ -397,8 +437,10 @@ export default function ExpensesClient({
                     )
                   }
                 />
+                <Label htmlFor={`expense-note-${i}`}>Observation (facultatif)</Label>
                 <Input
-                  placeholder="Observation (facultatif)"
+                  id={`expense-note-${i}`}
+                  placeholder="Précision utile"
                   value={l.observation}
                   onChange={(e) =>
                     setLines((a) =>
@@ -417,7 +459,7 @@ export default function ExpensesClient({
                   a.concat({ libelle: "", amount: 0, observation: "" }),
                 )
               }
-              className="text-sm font-medium text-brand-500 hover:text-brand-600"
+              className="min-h-11 text-sm font-medium text-brand-500 hover:text-brand-600"
             >
               + Ajouter une ligne
             </button>
@@ -429,7 +471,7 @@ export default function ExpensesClient({
               Total
             </span>
             <span className="text-lg font-bold text-gray-800 dark:text-white/90">
-              {formatCurrency(drawerTotal, currency)}
+              <Money amount={drawerTotal} currency={currency} />
             </span>
           </div>
 
@@ -438,9 +480,9 @@ export default function ExpensesClient({
             type="button"
             disabled={loading || !lines.some((l) => l.libelle && l.amount > 0)}
             onClick={submit}
-            className="w-full rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-brand-600 disabled:opacity-50"
+            className="min-h-11 w-full rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-brand-600 disabled:opacity-50"
           >
-            {loading ? "Enregistrement..." : "Enregistrer la depense"}
+            {loading ? "Enregistrement…" : "Enregistrer la dépense"}
           </button>
 
           {message && (

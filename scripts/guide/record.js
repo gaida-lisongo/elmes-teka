@@ -19,7 +19,7 @@ const MASK = `(() => { const run = () => {
   document.querySelectorAll('p,span,div,td').forEach((e) => { if (e.children.length === 0 && /\\+?243\\d{6,}|[0-9a-f]{8}-[0-9a-f]{4}-/.test(e.textContent || '')) e.style.filter = 'blur(6px)'; });
 }; setInterval(run, 200); run(); })();`;
 // Durées de la voix off (secondes) : une scène dure au moins le temps de sa phrase.
-const VO = (() => { try { return JSON.parse(fs.readFileSync(process.env.PROMO_VO || '', 'utf8')); } catch { return []; } })();
+const VO = (() => { try { return JSON.parse(fs.readFileSync(process.env.VO_FILE || process.env.PROMO_VO || '', 'utf8')); } catch { return []; } })();
 // Code de la promotion de démonstration. Un code archivé reste réservé : pour refaire la prise, PROMO_CODE=RETOUR20B.
 const CODE = process.env.PROMO_CODE || 'RETOUR20';
 const holdUntil = async (p, t0, i) => { const rest = (t0 + (VO[i] || 0) * 1000 + 450) - Date.now(); if (rest > 0) await p.waitForTimeout(rest); };
@@ -180,6 +180,52 @@ const SCENES = {
     await p.goto(BASE + '/clients', { waitUntil: 'networkidle' });
     console.log('  nettoyage :', CODE, 'encore visible =', await p.locator('article', { hasText: CODE }).count());
   } },
+  compte: { role: 'public', run: async (p, mark) => {
+    // Aucun compte n'est créé : le formulaire est rempli avec des valeurs fictives, jamais envoyé.
+    await go(p, '/signup');
+    const inp = () => p.locator('form input:not([type=file])');
+    let t = Date.now(); mark(0);
+    await M.title(p, 'Gestionnaire', 'Créer mon compte en 3 étapes', 'Sans technicien, depuis le site ELMES-TEKA', 5900);
+    await holdUntil(p, t, 0);
+    t = Date.now(); mark(1);
+    await M.caption(p, 'Choisissez votre pack : il prépare votre abonnement', 'Étape 1 · Votre pack');
+    await safe('pack', () => M.ring(p, p.locator('#preferred-plan'), 2200));
+    mark('1fin'); await holdUntil(p, t, 1);
+    t = Date.now(); mark(2);
+    await M.caption(p, 'Pseudo, téléphone et e-mail : ils servent à vous connecter', 'Étape 1 · Identité');
+    await safe('pseudo', () => M.type(p, inp().nth(0), 'Mama Joséphine'));
+    await safe('tel', () => M.type(p, inp().nth(1), '0800000000'));
+    await safe('mail', () => M.type(p, inp().nth(2), 'josephine@exemple.test'));
+    await safe('suivant1', () => M.click(p, B(p, 'Suivant')));
+    await p.waitForTimeout(1500);
+    mark('2fin'); await holdUntil(p, t, 2);
+    t = Date.now(); mark(3);
+    await M.caption(p, 'Nom de l’activité, titre et courte présentation. Logo et documents : facultatifs', 'Étape 2 · Votre entreprise');
+    await safe('designation', () => M.type(p, inp().nth(0), 'Boutique Mama Joséphine'));
+    await safe('titre', () => M.type(p, inp().nth(1), 'Vente de produits de première nécessité'));
+    await safe('descr', () => M.type(p, p.locator('form textarea').first(), 'Boutique de quartier à Matete : riz, huile, savon et boissons.'));
+    await safe('doc', () => M.ring(p, p.getByText('Document facultatif').locator('xpath=..'), 2000));
+    await safe('suivant2', () => M.click(p, B(p, 'Suivant')));
+    await p.waitForTimeout(1500);
+    mark('3fin'); await holdUntil(p, t, 3);
+    t = Date.now(); mark(4);
+    await M.caption(p, 'Mot de passe : 8 caractères, une majuscule, une minuscule, un chiffre', 'Étape 3 · Sécurité');
+    await safe('mdp', () => M.type(p, inp().nth(0), 'Exemple2026'));
+    await safe('conf', () => M.type(p, inp().nth(1), 'Exemple2026'));
+    mark('4fin'); await holdUntil(p, t, 4);
+    t = Date.now(); mark(5);
+    await M.caption(p, 'Un code de parrainage ou un code promo ? Saisissez-le ici', 'Étape 3 · Le code');
+    await safe('code', () => M.ring(p, inp().nth(2), 2600));
+    mark('5fin'); await holdUntil(p, t, 5);
+    t = Date.now(); mark(6);
+    await M.caption(p, 'Cliquez sur « Créer le compte » : vous arrivez sur votre tableau de bord', 'Étape 3 · Terminer');
+    await safe('creer', () => M.ring(p, B(p, 'Creer le compte').or(B(p, 'Créer le compte')), 2800));
+    mark('6fin'); await holdUntil(p, t, 6);
+    t = Date.now(); mark(7);
+    await M.title(p, 'Et ensuite', 'Ouvrir votre exercice', 'Le guide ELMES-TEKA vous accompagne pas à pas', 5900);
+    await holdUntil(p, t, 7);
+    mark(8);
+  } },
   supervision: { role: 'tenant', run: async (p) => {
     await go(p, '/dashboard');
     await M.title(p, 'Gestionnaire', 'Superviser en temps réel', 'Toutes vos boutiques sur un seul écran');
@@ -201,7 +247,7 @@ const SCENES = {
   const browser = await chromium.launch({ proxy: { server: process.env.HTTPS_PROXY } });
   for (const name of names) {
     const sc = SCENES[name];
-    const ctx = await browser.newContext({ storageState: require('path').join(TMP_ROOT, `${sc.role}.json`), viewport: VP, locale: 'fr-FR', timezoneId: 'Africa/Kinshasa', recordVideo: { dir: RAW, size: VP } });
+    const ctx = await browser.newContext({ ...(sc.role === 'public' ? {} : { storageState: require('path').join(TMP_ROOT, `${sc.role}.json`) }), viewport: VP, locale: 'fr-FR', timezoneId: 'Africa/Kinshasa', recordVideo: { dir: RAW, size: VP } });
     await ctx.addInitScript(() => { try { localStorage.setItem('theme', 'light'); } catch {} });
     if (sc.mask) await ctx.addInitScript(MASK);
     const p = await ctx.newPage();
@@ -217,7 +263,7 @@ const SCENES = {
     M.title = origTitle;
     const v = p.video();
     await ctx.close();
-    if (sc.after) { const c2 = await browser.newContext({ storageState: require('path').join(TMP_ROOT, `${sc.role}.json`), viewport: VP, locale: 'fr-FR' }); try { await sc.after(c2); } catch (e) { console.log('  nettoyage échoué', e.message.split('\n')[0]); } await c2.close(); }
+    if (sc.after) { const c2 = await browser.newContext({ ...(sc.role === 'public' ? {} : { storageState: require('path').join(TMP_ROOT, `${sc.role}.json`) }), viewport: VP, locale: 'fr-FR' }); try { await sc.after(c2); } catch (e) { console.log('  nettoyage échoué', e.message.split('\n')[0]); } await c2.close(); }
     const src = await v.path();
     // Coupe le chargement initial (avant l'écran-titre) puis encode en H.264
     execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', String(Math.max(0, start + 0.15)), '-i', src, '-c:v', 'libx264', '-preset', 'medium', '-crf', '26', '-pix_fmt', 'yuv420p', '-r', '30', '-an', `${RAW}/${name}.mp4`]);

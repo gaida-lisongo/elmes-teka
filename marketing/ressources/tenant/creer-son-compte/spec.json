@@ -1,0 +1,9 @@
+{"kicker":"Gestionnaire · Tutoriel","title":"Créer mon compte en 3 étapes","slug":"creer-son-compte",
+"steps":[
+{"icon":"box","title":"Choisissez votre pack","desc":"Starter, Business ou Premium : il prépare l’abonnement."},
+{"icon":"user-line","title":"Votre identité","desc":"Pseudo, téléphone et e-mail pour vous connecter."},
+{"icon":"folder","title":"Votre activité","desc":"Nom, titre et présentation. Logo et documents : facultatifs."},
+{"icon":"lock","title":"Votre mot de passe","desc":"8 caractères, une majuscule, une minuscule, un chiffre."},
+{"icon":"shooting-star","title":"Un code parrain ou promo ?","desc":"Saisissez-le : réduction sur le premier abonnement."},
+{"icon":"check-line","title":"Créez le compte","desc":"Vous arrivez sur votre tableau de bord."}],
+"gif":[8,14,24,38,52,63,71]}

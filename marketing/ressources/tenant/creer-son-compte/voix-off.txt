@@ -1,0 +1,8 @@
+0|Vous démarrez avec ELMES-TEKA ? Créer votre compte prend trois étapes, sans technicien.
+1|Étape un : choisissez votre pack. Ce choix prépare votre abonnement, que vous confirmerez plus tard, à l’ouverture de votre exercice.
+2|Saisissez ensuite votre pseudo, votre téléphone et votre e-mail. Ils serviront à vous connecter. Cliquez sur Suivant.
+3|Étape deux : le nom de votre activité, un titre et une courte présentation. Le logo et les documents sont facultatifs. Cliquez sur Suivant.
+4|Étape trois : choisissez un mot de passe d’au moins huit caractères, avec une majuscule, une minuscule et un chiffre.
+5|On vous a donné un code de parrainage ou un code promo ? Saisissez-le ici : il donne droit à une réduction sur votre premier abonnement.
+6|Cliquez enfin sur Créer le compte. Vous arrivez sur votre tableau de bord, encore vide.
+7|La suite : ouvrir votre exercice. Retrouvez tout le parcours sur le guide ELMES-TEKA.

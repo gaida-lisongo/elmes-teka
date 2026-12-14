@@ -1,0 +1,15 @@
+Vous démarrez avec ELMES-TEKA ? Créer votre compte prend trois étapes, sans technicien.
+
+1. Choisissez votre pack (il prépare l'abonnement, sans rien payer).
+2. Pseudo, téléphone, e-mail.
+3. Nom de votre activité, titre et courte présentation. Logo et documents : facultatifs.
+4. Mot de passe : 8 caractères, une majuscule, une minuscule, un chiffre.
+5. Un code de parrainage ou un code promo ? Saisissez-le : réduction sur le premier abonnement.
+6. « Créer le compte » : vous arrivez sur votre tableau de bord.
+
+Bon à savoir : e-mail déjà utilisé ? Passez par « mot de passe oublié » au lieu de recréer un compte.
+
+Le guide complet : https://elmes-teka.vercel.app/guide/creer-son-compte
+Une question ? Écrivez-nous sur WhatsApp.
+
+Les histoires de ces ressources sont fictives.

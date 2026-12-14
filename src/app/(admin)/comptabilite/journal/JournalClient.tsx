@@ -230,7 +230,7 @@ export default function JournalClient({
                     </td>
                     <td className="px-4 py-3 text-right font-medium">
                       {isCurrency(entry.currency) ? (
-                        <Money amount={entry.montant} currency={entry.currency} nativeOnly />
+                        <Money amount={entry.montant} currency={entry.currency} />
                       ) : (
                         `${entry.montant} ${entry.currency}`
                       )}

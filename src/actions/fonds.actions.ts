@@ -5,6 +5,8 @@ import { randomBytes } from "node:crypto";
 import { Types } from "mongoose";
 
 import { requireTenantSession } from "@/lib/auth/require-tenant";
+import { getCurrencyScope } from "@/lib/utils/currency-server";
+import { isCurrency } from "@/lib/utils/money";
 import connectToDb from "@/lib/utils/db";
 import Fonds from "@/lib/models/Fonds";
 import Store from "@/lib/models/Store";
@@ -68,7 +70,9 @@ export async function getFonds(
       return { success: false, message: "Exercice invalide." };
     }
 
+    const { match: currencyFilter } = await getCurrencyScope();
     const items = await Fonds.find({
+      ...currencyFilter,
       tenantId: new Types.ObjectId(tenantId),
       anneeId: new Types.ObjectId(anneeId),
     })
@@ -142,7 +146,7 @@ export async function createFonds(data: {
       anneeId: scope.data.anneeOid,
       libelle: data.libelle.trim(),
       montant: data.montant,
-      currency: data.currency?.toUpperCase() ?? "CDF",
+      currency: isCurrency(data.currency?.toUpperCase()) ? (data.currency!.toUpperCase() as "USD" | "CDF") : "CDF",
       type: data.type,
       reference,
       dateOperation: new Date(data.dateOperation),
@@ -194,7 +198,7 @@ export async function updateFonds(
     const update: Record<string, unknown> = {};
     if (data.libelle) update.libelle = data.libelle.trim();
     if (Number.isFinite(data.montant) && data.montant! > 0) update.montant = data.montant;
-    if (data.currency) update.currency = data.currency.toUpperCase();
+    if (isCurrency(data.currency?.toUpperCase())) update.currency = data.currency!.toUpperCase();
     if (data.type) update.type = data.type;
     if (data.dateOperation && !isNaN(new Date(data.dateOperation).getTime()))
       update.dateOperation = new Date(data.dateOperation);

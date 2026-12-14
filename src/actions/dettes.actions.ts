@@ -5,6 +5,8 @@ import { randomBytes } from "node:crypto";
 import { Types } from "mongoose";
 
 import { requireTenantSession } from "@/lib/auth/require-tenant";
+import { getCurrencyScope } from "@/lib/utils/currency-server";
+import { isCurrency } from "@/lib/utils/money";
 import connectToDb from "@/lib/utils/db";
 import Dette from "@/lib/models/Dette";
 import Store from "@/lib/models/Store";
@@ -72,7 +74,9 @@ export async function getDettes(
       return { success: false, message: "Exercice invalide." };
     }
 
+    const scope = await getCurrencyScope();
     const match: Record<string, unknown> = {
+      ...scope.match,
       tenantId: new Types.ObjectId(tenantId),
       anneeId: new Types.ObjectId(anneeId),
     };
@@ -155,7 +159,7 @@ export async function createDette(data: {
       fournisseurTel: data.fournisseurTel?.trim() ?? "",
       designation: data.designation.trim(),
       montant: data.montant,
-      currency: data.currency?.toUpperCase() ?? "CDF",
+      currency: isCurrency(data.currency?.toUpperCase()) ? (data.currency!.toUpperCase() as "USD" | "CDF") : "CDF",
       dateEcheance: new Date(data.dateEcheance),
       dateCreation: new Date(),
       status: "EN_COURS",
@@ -208,7 +212,7 @@ export async function updateDette(
     if (data.fournisseurTel !== undefined) update.fournisseurTel = data.fournisseurTel.trim();
     if (data.designation) update.designation = data.designation.trim();
     if (Number.isFinite(data.montant) && data.montant! > 0) update.montant = data.montant;
-    if (data.currency) update.currency = data.currency.toUpperCase();
+    if (isCurrency(data.currency?.toUpperCase())) update.currency = data.currency!.toUpperCase();
     if (data.dateEcheance && !isNaN(new Date(data.dateEcheance).getTime()))
       update.dateEcheance = new Date(data.dateEcheance);
     if (data.status) update.status = data.status;

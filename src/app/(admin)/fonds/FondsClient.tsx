@@ -69,13 +69,13 @@ export default function FondsClient({
   initialData: IFondsSerialized[] | null;
 }) {
   const router = useRouter();
-  const { currency: preferred } = useCurrency();
+  const { preference } = useCurrency();
   const today = new Date().toISOString().split("T")[0];
   const makeForm = () => ({
     libelle: "",
     type: "APPORT" as FondsType,
     montant: "",
-    currency: formCurrency(preferred),
+    currency: formCurrency(preference),
     dateOperation: today,
     description: "",
   });

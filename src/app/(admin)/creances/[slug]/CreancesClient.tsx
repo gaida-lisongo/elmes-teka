@@ -85,11 +85,11 @@ export default function CreancesClient({
   role: "TENANT" | "SALER";
 }) {
   const router = useRouter();
-  const { currency: preferred } = useCurrency();
+  const { preference } = useCurrency();
   const makeForm = () => ({
     clientId: "",
     montant: "",
-    currency: formCurrency(preferred),
+    currency: formCurrency(preference),
     dateEcheance: "",
     description: "",
   });

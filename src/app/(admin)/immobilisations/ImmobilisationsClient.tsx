@@ -14,6 +14,8 @@ import Input from "@/components/form/input/InputField";
 import Label from "@/components/form/Label";
 import Badge from "@/components/ui/badge/Badge";
 import { Drawer } from "@/components/ui/drawer";
+import { useCurrency } from "@/context/CurrencyContext";
+import { formCurrency } from "@/lib/utils/money";
 import { PencilIcon, PlusIcon, TrashBinIcon } from "@/icons";
 
 import {
@@ -107,11 +109,12 @@ export default function ImmobilisationsClient({
   initialData: IImmobilisationSerialized[] | null;
 }) {
   const router = useRouter();
+  const { preference } = useCurrency();
   const makeForm = () => ({
     designation: "",
     categorie: "MATERIEL" as ImmobilisationCategorie,
     valeurAchat: "",
-    currency: "CDF" as "USD" | "CDF",
+    currency: formCurrency(preference),
     dureeVieAns: "1",
     dateAcquisition: new Date().toISOString().split("T")[0],
     description: "",

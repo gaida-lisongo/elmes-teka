@@ -37,6 +37,8 @@ export default async function CloturePage({
           nbCommandesPending: d.commandesEnAttente,
           nbCreancesEnCours: d.creancesEnCours,
           nbDettesEnCours: d.dettesEnCours,
+          creancesParDevise: d.creancesParDevise,
+          dettesParDevise: d.dettesParDevise,
           stocksValides: 0,
         };
       }

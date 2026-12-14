@@ -76,13 +76,13 @@ export default function LiquiditesClient({
   role: "TENANT" | "SALER";
 }) {
   const router = useRouter();
-  const { currency: preferred } = useCurrency();
+  const { preference } = useCurrency();
   const today = new Date().toISOString().split("T")[0];
   const makeForm = () => ({
     libelle: "",
     type: "ENTREE" as LiquiditeType,
     montant: "",
-    currency: formCurrency(preferred),
+    currency: formCurrency(preference),
     dateOperation: today,
     description: "",
   });

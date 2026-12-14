@@ -15,6 +15,7 @@ import Store from "@/lib/models/Store";
 import Product from "@/lib/models/Product";
 import type { TDocumentDefinitions } from "pdfmake/interfaces";
 import { Tenant } from "@/lib/models/User";
+import { getCurrencyScope } from "@/lib/utils/currency-server";
 import { formatAmount, isCurrency } from "@/lib/utils/money";
 
 export type ActionResponse<T = undefined> =
@@ -95,9 +96,11 @@ export async function exportAnneeJournal(
 
     const tenantOid = new Types.ObjectId(tenantId);
     const anneeOid = new Types.ObjectId(anneeId);
+    const { match: currencyFilter, currencies } = await getCurrencyScope();
 
-    /* Données */
+    /* Données (seulement la devise choisie, ou les deux séparées) */
     const commandes = await Commande.find({
+      ...currencyFilter,
       tenantId: tenantOid,
       anneeId: anneeOid,
       status: { $nin: ["CANCELLED", "DRAFT"] },
@@ -107,7 +110,7 @@ export async function exportAnneeJournal(
       .sort({ createdAt: -1 })
       .lean();
 
-    const depenses = await Depense.find({ tenantId: tenantOid, anneeId: anneeOid, status: { $nin: ["REJECTED", "CANCELLED"] } })
+    const depenses = await Depense.find({ ...currencyFilter, tenantId: tenantOid, anneeId: anneeOid, status: { $nin: ["REJECTED", "CANCELLED"] } })
       .populate("shopId", "designation")
       .populate("agentId", "pseudo")
       .sort({ createdAt: -1 })
@@ -117,7 +120,7 @@ export async function exportAnneeJournal(
       .select("designation")
       .lean();
 
-    const totals = ["USD", "CDF"].map(currency => ({
+    const totals = currencies.map(currency => ({
       currency,
       recettes: commandes.filter(order => order.currency === currency).reduce((sum, order) => sum + order.totalAmount, 0),
       depenses: depenses.filter(expense => expense.currency === currency).reduce((sum, expense) => sum + expense.depenses.filter(line => line.status !== "REJECTED").reduce((lineSum, line) => lineSum + line.amount, 0), 0),
@@ -228,6 +231,7 @@ export async function exportAnneeJournal(
       { header: "Agent", key: "agent", width: 20 },
       { header: "Libelle", key: "libelle", width: 30 },
       { header: "Montant", key: "montant", width: 16 },
+      { header: "Devise", key: "devise", width: 8 },
       { header: "Statut", key: "statut", width: 14 },
       { header: "Observation", key: "observation", width: 30 },
     ];
@@ -244,6 +248,7 @@ export async function exportAnneeJournal(
           agent: (d.agentId as unknown as { pseudo?: string })?.pseudo ?? "",
           libelle: item.libelle,
           montant: item.amount,
+          devise: d.currency,
           statut: item.status,
           observation: item.observation ?? "",
         });
@@ -282,11 +287,12 @@ export async function exportProductSales(
     }
 
     const productOid = new Types.ObjectId(productId);
+    const { match: productCurrencyFilter } = await getCurrencyScope();
 
     /* Récupérer les commandes contenant ce produit */
     const commandes = await Commande.aggregate([
       { $unwind: "$commandes" },
-      { $match: { tenantId: new Types.ObjectId(tenantId), "commandes.product": productOid, status: { $nin: ["CANCELLED", "DRAFT"] } } },
+      { $match: { tenantId: new Types.ObjectId(tenantId), "commandes.product": productOid, ...productCurrencyFilter, status: { $nin: ["CANCELLED", "DRAFT"] } } },
       {
         $lookup: {
           from: "stores",
@@ -400,44 +406,45 @@ export async function exportDossierFinancement(
     if (!annee) return { success: false, message: "Exercice introuvable." };
 
     const tenant = await Tenant.findById(tenantOid).select("designation logo").lean();
+    const { match: dossierFilter, currencies: dossierCurrencies } = await getCurrencyScope();
 
     const [commandesByMonth, depensesByMonth, top10Commandes, creancesTotal, dettesTotal] =
       await Promise.all([
         Commande.aggregate([
-          { $match: { tenantId: tenantOid, anneeId: anneeOid, status: { $nin: ["CANCELLED", "DRAFT"] } } },
+          { $match: { tenantId: tenantOid, anneeId: anneeOid, ...dossierFilter, status: { $nin: ["CANCELLED", "DRAFT"] } } },
           { $group: { _id: { month: { $month: "$createdAt" }, currency: "$currency" }, total: { $sum: "$totalAmount" }, count: { $sum: 1 } } },
           { $sort: { "_id.month": 1 } },
         ]),
         Depense.aggregate([
-          { $match: { tenantId: tenantOid, anneeId: anneeOid, status: "APPROVED" } },
+          { $match: { tenantId: tenantOid, anneeId: anneeOid, ...dossierFilter, status: "APPROVED" } },
           { $group: { _id: { month: { $month: "$createdAt" }, currency: "$currency" }, total: { $sum: "$totalAmount" }, count: { $sum: 1 } } },
           { $sort: { "_id.month": 1 } },
         ]),
-        Commande.find({ tenantId: tenantOid, anneeId: anneeOid, status: { $nin: ["CANCELLED", "DRAFT"] } })
+        Commande.find({ tenantId: tenantOid, anneeId: anneeOid, ...dossierFilter, status: { $nin: ["CANCELLED", "DRAFT"] } })
           .sort({ createdAt: -1 })
           .limit(10)
           .select("reference totalAmount currency createdAt")
           .lean(),
         Creance.aggregate([
-          { $match: { tenantId: tenantOid, anneeId: anneeOid, status: "EN_COURS" } },
+          { $match: { tenantId: tenantOid, anneeId: anneeOid, ...dossierFilter, status: "EN_COURS" } },
           { $group: { _id: "$currency", total: { $sum: "$montant" }, count: { $sum: 1 } } },
         ]),
         Dette.aggregate([
-          { $match: { tenantId: tenantOid, anneeId: anneeOid, status: "EN_COURS" } },
+          { $match: { tenantId: tenantOid, anneeId: anneeOid, ...dossierFilter, status: "EN_COURS" } },
           { $group: { _id: "$currency", total: { $sum: "$montant" }, count: { $sum: 1 } } },
         ]),
       ]);
 
     const monthNames = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Aoû", "Sep", "Oct", "Nov", "Déc"];
 
-    const months = ["USD", "CDF"].flatMap(currency => Array.from({ length: 12 }, (_, i) => {
+    const months = dossierCurrencies.flatMap(currency => Array.from({ length: 12 }, (_, i) => {
       const m = i + 1;
       const ca = commandesByMonth.find((r) => r._id.month === m && r._id.currency === currency)?.total ?? 0;
       const dep = depensesByMonth.find((r) => r._id.month === m && r._id.currency === currency)?.total ?? 0;
       return { label: `${monthNames[i]} (${currency})`, ca, dep, result: ca - dep, currency };
     }));
 
-    const totals = ["USD", "CDF"].map(currency => {
+    const totals = dossierCurrencies.map(currency => {
       const rows = months.filter(month => month.currency === currency);
       const ca = rows.reduce((sum, month) => sum + month.ca, 0);
       const dep = rows.reduce((sum, month) => sum + month.dep, 0);

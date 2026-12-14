@@ -5,6 +5,8 @@ import { randomBytes } from "node:crypto";
 import { Types } from "mongoose";
 
 import { requireTenantSession } from "@/lib/auth/require-tenant";
+import { getCurrencyScope } from "@/lib/utils/currency-server";
+import { isCurrency } from "@/lib/utils/money";
 import connectToDb from "@/lib/utils/db";
 import Immobilisation from "@/lib/models/Immobilisation";
 import Store from "@/lib/models/Store";
@@ -82,7 +84,9 @@ export async function getImmobilisations(
       return { success: false, message: "Exercice invalide." };
     }
 
+    const scope = await getCurrencyScope();
     const match: Record<string, unknown> = {
+      ...scope.match,
       tenantId: new Types.ObjectId(tenantId),
       anneeId: new Types.ObjectId(anneeId),
     };

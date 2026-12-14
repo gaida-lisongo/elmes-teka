@@ -4,12 +4,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { MoneyTotals } from "@/components/common/ArgentSummary";
 import EmptyState from "@/components/common/EmptyState";
 import PageBreadcrumb from "@/components/common/PageBreadCrumb";
 import ResourcePageShell from "@/components/common/ResourcePageShell";
 import Input from "@/components/form/input/InputField";
 import Label from "@/components/form/Label";
 
+import { useCurrency } from "@/context/CurrencyContext";
+import { formCurrency } from "@/lib/utils/money";
 import { completeAnnee, createAnnee } from "@/actions/annees.actions";
 
 /* ── Types locaux ─────────────────────────────────────────── */
@@ -26,6 +29,8 @@ interface ClotureStats {
   nbCommandesPending: number;
   nbCreancesEnCours: number;
   nbDettesEnCours: number;
+  creancesParDevise?: Array<{ amount: number; currency: string }>;
+  dettesParDevise?: Array<{ amount: number; currency: string }>;
   stocksValides: number;
   stockRows?: Array<{
     shopDesignation: string;
@@ -57,6 +62,7 @@ export default function ClotureClient({
   stats: ClotureStats | null;
 }) {
   const router = useRouter();
+  const { preference } = useCurrency();
   const [step, setStep] = useState(0);
   const [inventaireValide, setInventaireValide] = useState(false);
   const [clotureLoading, setClotureLoading] = useState(false);
@@ -65,7 +71,7 @@ export default function ClotureClient({
     debut: "",
     fin: "",
     phone: "",
-    currency: "USD" as "USD" | "CDF",
+    currency: formCurrency(preference) as "USD" | "CDF",
   });
   const [exerciceLoading, setExerciceLoading] = useState(false);
   const [exerciceMessage, setExerciceMessage] = useState("");
@@ -288,12 +294,14 @@ export default function ClotureClient({
                 <StatLine
                   label="Créances en cours"
                   value={nbCreances}
+                  lines={stats?.creancesParDevise}
                   help="Argent que des clients vous doivent encore."
                   href={`/creances/${anneeActive.slug}`}
                 />
                 <StatLine
                   label="Dettes en cours"
                   value={nbDettes}
+                  lines={stats?.dettesParDevise}
                   help="Argent que vous devez encore à vos fournisseurs."
                   href={`/dettes/${anneeActive.slug}`}
                 />
@@ -421,7 +429,9 @@ function StatLine({
   value,
   help,
   href,
+  lines,
 }: {
+  lines?: Array<{ amount: number; currency: string }>;
   label: string;
   value: number;
   help: string;
@@ -433,6 +443,9 @@ function StatLine({
       <div className="min-w-0">
         <p className="text-body font-medium text-gray-800 dark:text-white/90">{label}</p>
         <p className="text-body text-gray-600 dark:text-gray-400">{help}</p>
+        {lines && pending && (
+          <MoneyTotals lines={lines} className="text-body font-medium tabular-nums text-gray-800 dark:text-white/90" />
+        )}
       </div>
       <div className="flex shrink-0 items-center gap-3">
         <span

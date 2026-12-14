@@ -85,13 +85,13 @@ export default function DettesClient({
   role: "TENANT" | "SALER";
 }) {
   const router = useRouter();
-  const { currency: preferred } = useCurrency();
+  const { preference } = useCurrency();
   const makeForm = () => ({
     fournisseurNom: "",
     fournisseurTel: "",
     designation: "",
     montant: "",
-    currency: formCurrency(preferred),
+    currency: formCurrency(preference),
     dateEcheance: "",
     description: "",
   });

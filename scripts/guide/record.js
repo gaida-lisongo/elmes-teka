@@ -12,6 +12,18 @@ const B = (p, name) => p.locator('button').filter({ hasText: name }).first();
 const go = async (p, path) => { await p.goto(BASE + path, { waitUntil: 'networkidle' }); await M.install(p); await p.waitForTimeout(700); };
 const safe = async (label, fn) => { try { await fn(); } catch (e) { console.log('  step fail', label, e.message.split('\n')[0]); } };
 
+
+// Masque (flou) le nom du compte de démonstration, les téléphones et les identifiants techniques : rien de personnel dans une publication.
+const MASK = `(() => { const run = () => {
+  document.querySelectorAll('header *').forEach((e) => { if (e.children.length === 0 && /Claude Agent/.test(e.textContent || '')) (e.closest('button') || e).style.filter = 'blur(7px)'; });
+  document.querySelectorAll('p,span,div,td').forEach((e) => { if (e.children.length === 0 && /\\+?243\\d{6,}|[0-9a-f]{8}-[0-9a-f]{4}-/.test(e.textContent || '')) e.style.filter = 'blur(6px)'; });
+}; setInterval(run, 200); run(); })();`;
+// Durées de la voix off (secondes) : une scène dure au moins le temps de sa phrase.
+const VO = (() => { try { return JSON.parse(fs.readFileSync(process.env.PROMO_VO || '', 'utf8')); } catch { return []; } })();
+// Code de la promotion de démonstration. Un code archivé reste réservé : pour refaire la prise, PROMO_CODE=RETOUR20B.
+const CODE = process.env.PROMO_CODE || 'RETOUR20';
+const holdUntil = async (p, t0, i) => { const rest = (t0 + (VO[i] || 0) * 1000 + 450) - Date.now(); if (rest > 0) await p.waitForTimeout(rest); };
+
 const SCENES = {
   vente: { role: 'saler', run: async (p) => {
     await go(p, '/commandes/2026');
@@ -112,6 +124,62 @@ const SCENES = {
     await M.caption(p, 'Le stock de la boutique ne change qu’après validation du gestionnaire', 'Résultat');
     await p.waitForTimeout(2400);
   } },
+  promotion: { role: 'tenant', mask: true, run: async (p, mark) => {
+    const card = () => p.locator('article', { hasText: CODE }).first();
+    await go(p, '/clients');
+    let t = Date.now(); mark(0);
+    await M.title(p, 'Gestionnaire', 'Lancer une promotion à -20 %', 'Étape par étape, depuis le menu Clients', 5900);
+    await holdUntil(p, t, 0);
+    t = Date.now(); mark(1);
+    await M.caption(p, 'Vos clients qui achètent, les inactifs, et vos promotions', 'Étape 1 · Le menu Clients');
+    await safe('metrics', () => M.ring(p, p.getByText('Total clients').locator('xpath=..'), 1800));
+    await safe('menu', () => M.ring(p, p.locator('a[href="/clients"]').first(), 1500));
+    mark('1fin'); await holdUntil(p, t, 1);
+    t = Date.now(); mark(2);
+    await M.caption(p, 'Cliquez sur « Nouvelle promotion »', 'Étape 2 · Nouvelle promotion');
+    await M.click(p, B(p, 'Nouvelle promotion'));
+    mark('2fin'); await holdUntil(p, t, 2);
+    t = Date.now(); mark(3);
+    await M.caption(p, 'Désignation, code, description, réduction de 20 % et nombre minimum de produits déjà achetés', 'Étape 3 · Le formulaire');
+    const f = dlg(p).locator('input[type=text],textarea,input[type=number]');
+    await safe('designation', () => M.type(p, f.nth(0), 'Retour des clients'));
+    await safe('code', () => M.type(p, f.nth(1), CODE));
+    await safe('description', () => M.type(p, f.nth(2), 'Réduction pour les clients qui ne sont pas revenus'));
+    await safe('reduction', async () => { await M.moveTo(p, f.nth(3)); await f.nth(3).fill('20'); await p.waitForTimeout(400); });
+    await safe('seuil', async () => { await M.moveTo(p, f.nth(4)); await f.nth(4).fill('2'); await p.waitForTimeout(400); });
+    mark('3fin'); await holdUntil(p, t, 3);
+    t = Date.now(); mark(4);
+    await M.caption(p, 'Enregistrez, puis « Voir les clients »', 'Étape 4 · Enregistrer');
+    await safe('enregistrer', () => M.click(p, B(dlg(p), 'Enregistrer')));
+    await p.waitForTimeout(1500);
+    if (process.env.PROMO_DEBUG) await p.screenshot({ path: process.env.GUIDE_TMP + '/after-save.png' });
+    await safe('voir', async () => { await M.click(p, card().getByText('Voir les clients').first()); await p.waitForURL(new RegExp('/clients/' + CODE), { timeout: 15000 }); await p.waitForLoadState('networkidle'); });
+    mark('4fin'); await holdUntil(p, t, 4);
+    t = Date.now(); mark(5);
+    await M.caption(p, 'La liste des clients éligibles : cochez ceux que vous voulez récompenser', 'Étape 5 · Les clients');
+    await p.waitForTimeout(800);
+    await safe('cocher1', () => M.click(p, p.locator('input[type=checkbox]').nth(0)));
+    await safe('cocher2', () => M.click(p, p.locator('input[type=checkbox]').nth(1)));
+    mark('5fin'); await holdUntil(p, t, 5);
+    t = Date.now(); mark(6);
+    await M.caption(p, 'Relisez le message : nom, code et réduction se remplissent seuls. 30 crédits SMS = 2 USD', 'Étape 5 · Le SMS');
+    await safe('message', () => M.ring(p, p.locator('textarea').first(), 2600));
+    await safe('recharger', () => M.ring(p, B(p, 'Recharger'), 2200));
+    await safe('envoyer', () => M.ring(p, B(p, 'Envoyer à'), 2600));
+    mark('6fin'); await holdUntil(p, t, 6);
+    t = Date.now(); mark(7);
+    await M.title(p, 'À la caisse', 'La réduction s’applique toute seule', 'Pour les clients qui ont reçu le SMS', 5900);
+    await holdUntil(p, t, 7);
+    mark(8);
+  }, after: async (ctx) => {
+    const p = await ctx.newPage();
+    p.on('dialog', (d) => d.accept());
+    await p.goto(BASE + '/clients', { waitUntil: 'networkidle' });
+    const c = p.locator('article', { hasText: CODE }).first();
+    if (await c.count()) { await c.locator('button').last().click(); await p.waitForTimeout(2500); }
+    await p.goto(BASE + '/clients', { waitUntil: 'networkidle' });
+    console.log('  nettoyage :', CODE, 'encore visible =', await p.locator('article', { hasText: CODE }).count());
+  } },
   supervision: { role: 'tenant', run: async (p) => {
     await go(p, '/dashboard');
     await M.title(p, 'Gestionnaire', 'Superviser en temps réel', 'Toutes vos boutiques sur un seul écran');
@@ -135,6 +203,7 @@ const SCENES = {
     const sc = SCENES[name];
     const ctx = await browser.newContext({ storageState: require('path').join(TMP_ROOT, `${sc.role}.json`), viewport: VP, locale: 'fr-FR', timezoneId: 'Africa/Kinshasa', recordVideo: { dir: RAW, size: VP } });
     await ctx.addInitScript(() => { try { localStorage.setItem('theme', 'light'); } catch {} });
+    if (sc.mask) await ctx.addInitScript(MASK);
     const p = await ctx.newPage();
     const t0 = Date.now();
     // L'écran-titre marque le début utile de la vidéo
@@ -142,10 +211,13 @@ const SCENES = {
     let start = 0;
     M.title = async (...args) => { if (!start) start = (Date.now() - t0) / 1000; return origTitle(...args); };
     console.log('rec', name);
-    try { await sc.run(p); } catch (e) { console.log('FAIL', name, e.message.split('\n')[0]); }
+    const marks = {}; const mark = (k) => { marks[k] = +(((Date.now() - t0) / 1000).toFixed(2)); };
+    try { await sc.run(p, mark); } catch (e) { console.log('FAIL', name, e.message.split('\n')[0]); }
+    if (Object.keys(marks).length) fs.writeFileSync(require('path').join(RAW, name + '.marks.json'), JSON.stringify({ start, marks }));
     M.title = origTitle;
     const v = p.video();
     await ctx.close();
+    if (sc.after) { const c2 = await browser.newContext({ storageState: require('path').join(TMP_ROOT, `${sc.role}.json`), viewport: VP, locale: 'fr-FR' }); try { await sc.after(c2); } catch (e) { console.log('  nettoyage échoué', e.message.split('\n')[0]); } await c2.close(); }
     const src = await v.path();
     // Coupe le chargement initial (avant l'écran-titre) puis encode en H.264
     execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', String(Math.max(0, start + 0.15)), '-i', src, '-c:v', 'libx264', '-preset', 'medium', '-crf', '26', '-pix_fmt', 'yuv420p', '-r', '30', '-an', `${RAW}/${name}.mp4`]);

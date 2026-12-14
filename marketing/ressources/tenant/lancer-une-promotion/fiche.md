@@ -41,8 +41,8 @@ Page du guide : https://elmes-teka.vercel.app/guide/clients-et-promotions
 ## Publications de ce pilote
 | Format | Fichier | Statut |
 |---|---|---|
-| Image 1080 x 1350 | `image-1080x1350.png` | voir le rapport d'étape |
-| GIF | `promotion.gif` | voir le rapport d'étape |
-| Vidéo | `promotion.mp4` | voir le rapport d'étape |
+| Image 1080 x 1350 | `promotion.png` (source : `_source/image.html`) | produite, à valider |
+| GIF | `promotion.gif` (8 extraits de 1,8 s, écrans réels) | produit, à valider |
+| Vidéo | `promotion.mp4` (73 s, voix Celine, étapes à l’écran) | produite, à valider |
 | Légende | `legende.txt` | prête |
 | Voix off | `voix-off.txt` | prête |

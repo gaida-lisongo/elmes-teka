@@ -3,7 +3,7 @@ const TMP_ROOT = process.env.GUIDE_TMP || require('path').join(require('os').tmp
 const { chromium } = require('playwright');
 const fs = require('fs');
 const { execFileSync } = require('child_process');
-const RAW = require('path').join(TMP_ROOT, 'raw'), HF = require('path').join(TMP_ROOT, 'higgsfield'), OUT = require('path').resolve(__dirname, '../../public/guide/videos'), TMP = require('path').join(TMP_ROOT, 'cards');
+const RAW = require('path').join(TMP_ROOT, 'raw'), HF = require('path').join(TMP_ROOT, 'higgsfield'), OUT = process.env.GUIDE_OUT ? require('path').resolve(process.env.GUIDE_OUT) : require('path').resolve(__dirname, '../../public/guide/videos'), TMP = require('path').join(TMP_ROOT, 'cards');
 fs.mkdirSync(OUT, { recursive: true }); fs.mkdirSync(TMP, { recursive: true });
 const LOGO = 'data:image/svg+xml;base64,' + fs.readFileSync(require('path').resolve(__dirname, '../../public/images/logo/logo-horizontal-blanc.svg')).toString('base64');
 const VIDEOS = {
@@ -15,8 +15,11 @@ const VIDEOS = {
   depense: ['depenses', 'Déclarer une dépense'],
   stock: ['stocks', 'Approvisionner le stock'],
   supervision: ['tableau-de-bord', 'Superviser en temps réel'],
+  promotion: ['clients-et-promotions', 'Lancer une promotion à -20 %'],
 };
 const dur = (f) => parseFloat(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f]).toString());
+// Voix off : GUIDE_VO=dossier contenant vo0.mp3…voN.mp3 ; les repères de temps viennent de raw/<nom>.marks.json
+const VODIR = process.env.GUIDE_VO || '';
 const font = "font-family:'DejaVu Sans',Arial,sans-serif";
 
 (async () => {
@@ -40,7 +43,11 @@ const font = "font-family:'DejaVu Sans',Arial,sans-serif";
 
     const hf = `${HF}/${name}.mp4`;
     const hasHf = fs.existsSync(hf);
-    const recD = dur(rec), X = 0.6, END = 3.2, HFD = 5;
+    const marksFile = `${RAW}/${name}.marks.json`;
+    const useVo = VODIR && fs.existsSync(marksFile);
+    const marks = useVo ? JSON.parse(fs.readFileSync(marksFile, 'utf8')) : null;
+    const voFiles = useVo ? fs.readdirSync(VODIR).filter(f => /^vo\d+\.mp3$/.test(f)).sort((a, b) => parseInt(a.slice(2)) - parseInt(b.slice(2))) : [];
+    const recD = dur(rec), X = 0.6, END = useVo ? Math.max(3.2, dur(`${VODIR}/${voFiles[voFiles.length - 1]}`) + 0.7) : 3.2, HFD = 5;
     const inputs = [], filters = [];
     let last, offset;
     if (hasHf) {
@@ -62,6 +69,14 @@ const font = "font-family:'DejaVu Sans',Arial,sans-serif";
     }
     filters.push(`[${last}][e]xfade=transition=fade:duration=${X}:offset=${offset.toFixed(2)}[out]`);
     execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...inputs, '-filter_complex', filters.join(';'), '-map', '[out]', '-c:v', 'libx264', '-preset', 'slow', '-crf', '27', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an', `${OUT}/${name}.mp4`]);
+    if (useVo) {
+      const vin = [], vf = [], mix = [];
+      voFiles.forEach((f, i) => { const d = Math.max(0, Math.round((marks.marks[i] - marks.start) * 1000)); vin.push('-i', `${VODIR}/${f}`); vf.push(`[${i + 1}:a]adelay=${d}|${d}[a${i}]`); mix.push(`[a${i}]`); });
+      vf.push(`${mix.join('')}amix=inputs=${voFiles.length}:normalize=0,aresample=44100[aud]`);
+      const silent = `${OUT}/${name}.silent.mp4`; fs.renameSync(`${OUT}/${name}.mp4`, silent);
+      execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', silent, ...vin, '-filter_complex', vf.join(';'), '-map', '0:v', '-map', '[aud]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '128k', '-shortest', '-movflags', '+faststart', `${OUT}/${name}.mp4`]);
+      fs.unlinkSync(silent);
+    }
     // Affiche : une image de la démonstration réelle
     execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', String(Math.min(recD - 1, 7)), '-i', rec, '-frames:v', '1', '-q:v', '4', `${OUT}/${name}.jpg`]);
     console.log('montage', name, hasHf ? '(avec plan Higgsfield)' : '(sans plan Higgsfield)', dur(`${OUT}/${name}.mp4`).toFixed(1) + 's', (fs.statSync(`${OUT}/${name}.mp4`).size / 1e6).toFixed(1) + 'MB');

@@ -7,6 +7,7 @@
 |---|---|
 | `profil.md` | Paramètres > Outils professionnels > Profil d'entreprise |
 | `catalogue.md` | Outils > Catalogue (collection « Événements ») |
+| `reponses-rapides.md` | Outils > Réponses rapides (/choix-place, /merci, /relance…) |
 | `agent-connaissances.md` | Outils > Agent IA > Connaissances > Fichiers et liens (exporter en PDF ou copier dans une note) |
 
 ## Ce que l'agent IA intégré peut et ne peut pas faire

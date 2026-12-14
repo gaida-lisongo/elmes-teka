@@ -4,8 +4,8 @@ import { getProducts, getProductMetrics } from "@/actions/products.actions";
 import ProductsClient from "./ProductsClient";
 
 export const metadata = {
-  title: "Produits | ELMES-TEKA",
-  description: "Gestion des produits et services",
+  title: "Articles | ELMES-TEKA",
+  description: "Gestion des articles : produits et services",
 };
 
 export default async function ProductsPage(props: {

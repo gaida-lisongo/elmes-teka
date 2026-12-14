@@ -3,6 +3,8 @@ import { Types } from "mongoose";
 
 import { requireTenantSession } from "@/lib/auth/require-tenant";
 import { getExchangeRate } from "@/lib/utils/exchange-rate";
+import { getPreferredCurrency } from "@/lib/utils/currency-server";
+import { convertMoney, isCurrency, type Currency } from "@/lib/utils/money";
 import connectToDb from "@/lib/utils/db";
 import Annee from "@/lib/models/Annee";
 import Stock from "@/lib/models/Stock";
@@ -16,8 +18,9 @@ interface StockRow {
   productId: string;
   productDesignation: string;
   qte: number;
-  prixUnitaire: number;
-  valeurTotale: number;
+  /** Prix unitaire dans la devise d'affichage ; null si aucun prix convertible. */
+  prixUnitaire: number | null;
+  valeurTotale: number | null;
   seuilCritique: number;
 }
 
@@ -32,6 +35,7 @@ export default async function StocksOverviewPage() {
 
   await connectToDb();
 
+  const preferred = await getPreferredCurrency();
   const tenantOid = new Types.ObjectId(tenantId!);
 
   // Exercice actif du tenant
@@ -49,6 +53,7 @@ export default async function StocksOverviewPage() {
         anneeLabel={null}
         rows={[]}
         totalValeur={0}
+        currency={preferred}
       />
     );
   }
@@ -80,27 +85,29 @@ export default async function StocksOverviewPage() {
     .select("_id designation price seuilCritique")
     .lean();
 
-  // Le prix d'un article est une liste { montant, devise } : on valorise le stock en CDF
-  // (prix CDF s'il existe, sinon prix USD converti au taux de l'exercice).
+  // Le prix d'un article est une liste { montant, devise } : on valorise dans la devise
+  // d'affichage (prix dans cette devise s'il existe, sinon prix converti au taux de l'exercice).
   const exchange = await getExchangeRate(tenantId!, anneeActive._id.toString());
-  const unitPriceCdf = (prices?: Array<{ amount: number; currency: string }>) => {
-    const cdf = prices?.find((price) => price.currency === "CDF");
-    if (cdf) return cdf.amount;
-    const usd = prices?.find((price) => price.currency === "USD");
-    return usd ? Math.round(usd.amount * exchange) : 0;
+  const unitPrice = (prices?: Array<{ amount: number; currency: string }>): number | null => {
+    const own = prices?.find((price) => price.currency === preferred);
+    if (own) return own.amount;
+    const other = prices?.find((price) => isCurrency(price.currency));
+    if (!other) return null;
+    const converted = convertMoney(other.amount, other.currency as Currency, preferred, exchange);
+    return converted === null ? null : Math.round(converted * 100) / 100;
   };
 
   const productMap = new Map(
     products.map((p) => [
       p._id.toString(),
-      { designation: p.designation, price: unitPriceCdf(p.price), seuilCritique: p.seuilCritique ?? 0 },
+      { designation: p.designation, price: unitPrice(p.price), seuilCritique: p.seuilCritique ?? 0 },
     ])
   );
 
   const rows: StockRow[] = [];
 
   for (const stock of stocks) {
-    const storeDesignation = storeMap.get(stock.shopId.toString()) ?? "—";
+    const storeDesignation = storeMap.get(stock.shopId.toString()) ?? "Point de vente inconnu";
     for (const item of stock.stocks) {
       const pid = item.product.toString();
       const prod = productMap.get(pid);
@@ -112,7 +119,7 @@ export default async function StocksOverviewPage() {
         productDesignation: prod.designation,
         qte: item.qte,
         prixUnitaire: prod.price,
-        valeurTotale: item.qte * prod.price,
+        valeurTotale: prod.price === null ? null : item.qte * prod.price,
         seuilCritique: prod.seuilCritique,
       });
     }
@@ -123,7 +130,7 @@ export default async function StocksOverviewPage() {
     a.productDesignation.localeCompare(b.productDesignation)
   );
 
-  const totalValeur = rows.reduce((sum, r) => sum + r.valeurTotale, 0);
+  const totalValeur = rows.reduce((sum, r) => sum + (r.valeurTotale ?? 0), 0);
 
   const anneeLabel = `${new Date(anneeActive.debut).getFullYear()} - ${new Date(anneeActive.fin).getFullYear()}`;
 
@@ -132,6 +139,7 @@ export default async function StocksOverviewPage() {
       anneeLabel={anneeLabel}
       rows={rows}
       totalValeur={totalValeur}
+      currency={preferred}
     />
   );
 }

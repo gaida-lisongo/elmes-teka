@@ -6,13 +6,21 @@ import { useRouter } from "next/navigation";
 import type { PaginatedProducts, ProductMetrics } from "@/actions/products.actions";
 import { createProduct, updateProduct, archiveProduct, deleteProduct } from "@/actions/products.actions";
 import { exportProductSales } from "@/actions/exports.actions";
+import CardActionMenu from "@/components/common/CardActionMenu";
+import EmptyState from "@/components/common/EmptyState";
+import ListToolbar from "@/components/common/ListToolbar";
+import Money from "@/components/common/Money";
 import ResourcePageShell from "@/components/common/ResourcePageShell";
 import Pagination from "@/components/tables/Pagination";
 import { Drawer } from "@/components/ui/drawer";
 import { Modal } from "@/components/ui/modal";
+import Badge from "@/components/ui/badge/Badge";
 import Input from "@/components/form/input/InputField";
 import Label from "@/components/form/Label";
-import { PlusIcon, PencilIcon, TrashBinIcon, DownloadIcon, BoxIcon } from "@/icons";
+import Select from "@/components/form/Select";
+import { useCurrency } from "@/context/CurrencyContext";
+import { isCurrency, type Currency } from "@/lib/utils/money";
+import { PencilIcon, BoxIcon } from "@/icons";
 
 interface ProductsClientProps {
   initialData: PaginatedProducts | null;
@@ -23,24 +31,44 @@ interface ProductsClientProps {
   currentStatus: string;
 }
 
-function EmptyState({ onCreate }: { onCreate: () => void }) {
-  return (
-    <div className="flex flex-col items-center justify-center py-16 px-4">
-      <BoxIcon className="mb-4 h-16 w-16 text-gray-300 dark:text-gray-600" />
-      <h3 className="mb-2 text-lg font-semibold text-gray-800 dark:text-white/90">
-        Aucun produit ou service disponible
-      </h3>
-      <p className="mb-6 max-w-md text-center text-sm text-gray-500 dark:text-gray-400">
-        Ajoutez ce que votre entreprise commercialise.
-      </p>
-      <button
-        onClick={onCreate}
-        className="inline-flex items-center gap-2 rounded-lg bg-brand-500 px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-600"
-      >
-        <PlusIcon /> Ajouter un produit
-      </button>
-    </div>
-  );
+const STATUS_LABELS: Record<string, { label: string; color: "success" | "light" | "warning" }> = {
+  ACTIVE: { label: "Actif", color: "success" },
+  INACTIVE: { label: "Inactif", color: "light" },
+  ARCHIVED: { label: "Archivé", color: "warning" },
+};
+
+const STATUS_OPTIONS = [
+  { value: "", label: "Tous les statuts" },
+  { value: "ACTIVE", label: "Actifs" },
+  { value: "INACTIVE", label: "Inactifs" },
+  { value: "ARCHIVED", label: "Archivés" },
+];
+
+type ProductFormData = {
+  designation: string;
+  categorie: string;
+  code: string;
+  price: Array<{ amount: number; currency: string }>;
+  photos: Array<{ title: string; url: string }>;
+  description: Array<{ title: string; content: string }>;
+};
+
+const emptyForm = (currency: Currency): ProductFormData => ({
+  designation: "",
+  categorie: "",
+  code: "",
+  price: [{ amount: 0, currency }],
+  photos: [],
+  description: [],
+});
+
+/** Vérifie les prix côté client avec les mêmes règles que l'action serveur. */
+function validatePrices(prices: Array<{ amount: number; currency: string }>): string {
+  if (prices.length === 0) return "Ajoutez au moins un prix.";
+  if (prices.some((p) => !Number.isFinite(p.amount) || p.amount <= 0)) {
+    return "Le prix doit être supérieur à 0.";
+  }
+  return "";
 }
 
 function ProductCard({
@@ -56,77 +84,162 @@ function ProductCard({
   onDelete: () => void;
   onExport: () => void;
 }) {
-  const statusColors: Record<string, string> = {
-    ACTIVE: "bg-success-500/10 text-success-500",
-    INACTIVE: "bg-gray-500/10 text-gray-500",
-    ARCHIVED: "bg-error-500/10 text-error-500",
-  };
-
+  const { currency: preferred } = useCurrency();
+  const status = STATUS_LABELS[product.status] ?? { label: product.status, color: "light" as const };
   const mainPhoto = product.photos?.[0]?.url;
-  const mainPrice = product.price?.[0];
+  const prices: Array<{ amount: number; currency: string }> = product.price ?? [];
+  const mainPrice = prices.find((p) => p.currency === preferred) ?? prices[0];
 
   return (
-    <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
+    <div className="flex flex-col rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
       <div className="flex items-start gap-4">
         <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-gray-100 dark:bg-gray-800">
           {mainPhoto ? (
             <img src={mainPhoto} alt="" className="h-14 w-14 rounded-lg object-cover" />
           ) : (
-            <BoxIcon />
+            <BoxIcon aria-hidden="true" />
           )}
         </div>
         <div className="min-w-0 flex-1">
-          <h4 className="text-base font-semibold text-gray-800 dark:text-white/90">
+          <h3 className="break-words text-value font-semibold text-brand-800 dark:text-white/90">
             {product.designation}
-          </h4>
-          <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-            {product.code} - {product.categorie}
+          </h3>
+          <p className="mt-0.5 text-body text-gray-500 dark:text-gray-400">
+            {product.code} · {product.categorie}
           </p>
-          <div className="mt-2 flex items-center gap-2">
-            <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${statusColors[product.status] || ""}`}>
-              {product.status}
-            </span>
-            {mainPrice && (
-              <span className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                {mainPrice.amount.toLocaleString("fr-FR")} {mainPrice.currency}
-              </span>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <Badge color={status.color}>{status.label}</Badge>
+            {mainPrice && isCurrency(mainPrice.currency) && (
+              <Money
+                amount={mainPrice.amount}
+                currency={mainPrice.currency}
+                className="text-value font-semibold text-gray-800 dark:text-white/90"
+              />
             )}
           </div>
-          <div className="mt-2 flex items-center gap-3 text-xs text-gray-500">
-            <span>Vendu: {product.totalVendu}</span>
-            <span>Stocks: {product.nbStocks}</span>
-          </div>
+          <p className="mt-2 text-body text-gray-500 dark:text-gray-400">
+            Vendus : <span className="tabular-nums">{product.totalVendu}</span> · Stocks :{" "}
+            <span className="tabular-nums">{product.nbStocks}</span>
+          </p>
         </div>
       </div>
       {product.description?.length > 0 && (
         <details className="mt-4 rounded-lg border border-gray-100 dark:border-gray-800">
-          <summary className="cursor-pointer list-none px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center px-3 text-body font-medium text-gray-700 dark:text-gray-300">
             Description
           </summary>
           <div className="space-y-3 border-t border-gray-100 px-3 py-3 dark:border-gray-800">
             {product.description.map((item: { title: string; content: string }, index: number) => (
               <div key={`${item.title}-${index}`}>
-                {item.title && <p className="text-xs font-medium text-gray-600 dark:text-gray-400">{item.title}</p>}
-                <p className="whitespace-pre-wrap break-words text-sm text-gray-500">{item.content}</p>
+                {item.title && <p className="text-body font-medium text-gray-600 dark:text-gray-400">{item.title}</p>}
+                <p className="whitespace-pre-wrap break-words text-body text-gray-500">{item.content}</p>
               </div>
             ))}
           </div>
         </details>
       )}
-      <div className="mt-4 flex flex-wrap gap-2 border-t border-gray-100 pt-4 dark:border-gray-800">
-        <button onClick={onEdit} className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-100 dark:text-gray-400">
-          <PencilIcon className="h-4 w-4" /> Modifier
+      <div className="mt-4 flex items-center gap-2 border-t border-gray-100 pt-4 dark:border-gray-800">
+        <button
+          type="button"
+          onClick={onEdit}
+          className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-brand-500 px-4 py-2 text-body font-medium text-white hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
+        >
+          <PencilIcon className="h-4 w-4" aria-hidden="true" /> Modifier
         </button>
-        <button onClick={onExport} className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium text-brand-500 hover:bg-brand-500/10">
-          <DownloadIcon className="h-4 w-4" /> Ventes
-        </button>
-        <button onClick={onArchive} className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium text-warning-500 hover:bg-warning-500/10">
-          Archiver
-        </button>
-        <button onClick={onDelete} className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium text-error-500 hover:bg-error-500/10">
-          <TrashBinIcon className="h-4 w-4" /> Supprimer
-        </button>
+        <CardActionMenu
+          label={`Plus d'actions pour l'article ${product.designation}`}
+          items={[
+            { label: "Exporter les ventes", onClick: onExport },
+            { label: "Archiver", onClick: onArchive, disabled: product.status === "ARCHIVED" },
+            { label: "Supprimer", onClick: onDelete, danger: true },
+          ]}
+        />
       </div>
+    </div>
+  );
+}
+
+function StepHeader({ step, total, title, hint }: { step: number; total: number; title: string; hint: string }) {
+  return (
+    <div>
+      <p className="text-body text-gray-500 dark:text-gray-400">
+        Étape {step} sur {total}
+      </p>
+      <div className="mt-1.5 flex gap-1.5" aria-hidden="true">
+        {Array.from({ length: total }, (_, i) => (
+          <span key={i} className={`h-1.5 flex-1 rounded-full ${i < step ? "bg-brand-500" : "bg-gray-200 dark:bg-gray-700"}`} />
+        ))}
+      </div>
+      <h4 className="mt-3 text-value font-semibold text-brand-800 dark:text-white/90">{title}</h4>
+      <p className="mt-0.5 text-body text-gray-500 dark:text-gray-400">{hint}</p>
+    </div>
+  );
+}
+
+const primaryBtn =
+  "inline-flex min-h-11 items-center justify-center rounded-lg bg-brand-500 px-5 py-2 text-body font-medium text-white hover:bg-brand-600 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500";
+const secondaryBtn =
+  "inline-flex min-h-11 items-center justify-center rounded-lg border border-gray-300 px-5 py-2 text-body font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/[0.05]";
+const textareaClass =
+  "w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-body text-gray-800 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90";
+
+/** Lignes de prix : montant et devise, avec libellés associés. */
+function PriceFields({
+  prices,
+  onChange,
+  error,
+  idPrefix,
+}: {
+  prices: Array<{ amount: number; currency: string }>;
+  onChange: (prices: Array<{ amount: number; currency: string }>) => void;
+  error?: string;
+  idPrefix: string;
+}) {
+  return (
+    <div className="space-y-3">
+      {prices.map((p, i) => (
+        <div key={i} className="flex gap-3">
+          <div className="flex-1">
+            <Label htmlFor={`${idPrefix}-montant-${i}`}>Prix *</Label>
+            <Input
+              id={`${idPrefix}-montant-${i}`}
+              type="number"
+              min="0"
+              step={0.01}
+              value={p.amount || ""}
+              placeholder="0"
+              required
+              error={!!error}
+              onChange={(e) => {
+                const next = [...prices];
+                next[i] = { ...next[i], amount: Number(e.target.value) };
+                onChange(next);
+              }}
+            />
+          </div>
+          <div className="w-28">
+            <Label htmlFor={`${idPrefix}-devise-${i}`}>Devise</Label>
+            <Select
+              id={`${idPrefix}-devise-${i}`}
+              options={[
+                { value: "USD", label: "USD" },
+                { value: "CDF", label: "CDF" },
+              ]}
+              defaultValue={p.currency}
+              onChange={(value) => {
+                const next = [...prices];
+                next[i] = { ...next[i], currency: value };
+                onChange(next);
+              }}
+            />
+          </div>
+        </div>
+      ))}
+      {error && (
+        <p role="alert" className="text-body text-error-600 dark:text-error-500">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
@@ -140,6 +253,7 @@ export default function ProductsClient({
   currentStatus,
 }: ProductsClientProps) {
   const router = useRouter();
+  const { currency: preferred } = useCurrency();
   const [data, setData] = useState(initialData);
   const [metrics, setMetrics] = useState(initialMetrics);
 
@@ -149,14 +263,7 @@ export default function ProductsClient({
 
   /* Create form */
   const [createStep, setCreateStep] = useState(1);
-  const [formData, setFormData] = useState({
-    designation: "",
-    categorie: "",
-    code: "",
-    price: [{ amount: 0, currency: "CDF" }],
-    photos: [] as Array<{ title: string; url: string }>,
-    description: [] as Array<{ title: string; content: string }>,
-  });
+  const [formData, setFormData] = useState<ProductFormData>(emptyForm(preferred));
   const [editId, setEditId] = useState<string | null>(null);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [actionLoading, setActionLoading] = useState(false);
@@ -164,7 +271,7 @@ export default function ProductsClient({
 
   /* Delete */
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
-  const [productToDelete, setProductToDelete] = useState<string | null>(null);
+  const [productToDelete, setProductToDelete] = useState<{ id: string; designation: string } | null>(null);
 
   /* Search */
   const [searchQuery, setSearchQuery] = useState(currentSearch);
@@ -182,8 +289,32 @@ export default function ProductsClient({
     [router, currentLimit]
   );
 
+  const openCreate = () => {
+    setCreateStep(1);
+    setFormData(emptyForm(preferred));
+    setFormErrors({});
+    setActionMessage("");
+    setCreateDrawerOpen(true);
+  };
+
+  /* ─── Validation par étape ─── */
+  const validateInfo = (): boolean => {
+    const errors: Record<string, string> = {};
+    if (formData.designation.trim().length < 2) errors.designation = "Indiquez le nom de l'article (2 caractères au moins).";
+    if (formData.categorie.trim().length < 2) errors.categorie = "Indiquez une catégorie (2 caractères au moins).";
+    setFormErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+
+  const validatePrice = (): boolean => {
+    const message = validatePrices(formData.price);
+    setFormErrors(message ? { price: message } : {});
+    return !message;
+  };
+
   /* ─── Create ─── */
   const handleCreate = async () => {
+    if (!validateInfo() || !validatePrice()) return;
     setActionLoading(true);
     setFormErrors({});
     setActionMessage("");
@@ -192,10 +323,14 @@ export default function ProductsClient({
     if (res.success) {
       setCreateDrawerOpen(false);
       setCreateStep(1);
-      setFormData({ designation: "", categorie: "", code: "", price: [{ amount: 0, currency: "CDF" }], photos: [], description: [] });
+      setFormData(emptyForm(preferred));
       await refreshData();
     } else {
-      if (res.errors) setFormErrors(res.errors);
+      if (res.errors) {
+        setFormErrors(res.errors);
+        if (res.errors.designation || res.errors.categorie) setCreateStep(1);
+        else if (res.errors.price) setCreateStep(2);
+      }
       setActionMessage(res.message);
     }
   };
@@ -203,8 +338,14 @@ export default function ProductsClient({
   /* ─── Edit ─── */
   const handleEdit = async () => {
     if (!editId) return;
+    const errors: Record<string, string> = {};
+    if (formData.designation.trim().length < 2) errors.designation = "Indiquez le nom de l'article (2 caractères au moins).";
+    if (formData.categorie.trim().length < 2) errors.categorie = "Indiquez une catégorie (2 caractères au moins).";
+    const priceMessage = validatePrices(formData.price);
+    if (priceMessage) errors.price = priceMessage;
+    setFormErrors(errors);
+    if (Object.keys(errors).length > 0) return;
     setActionLoading(true);
-    setFormErrors({});
     setActionMessage("");
     const res = await updateProduct(editId, formData);
     setActionLoading(false);
@@ -233,7 +374,7 @@ export default function ProductsClient({
     if (!productToDelete) return;
     setActionLoading(true);
     setActionMessage("");
-    const res = await deleteProduct(productToDelete);
+    const res = await deleteProduct(productToDelete.id);
     setActionLoading(false);
     if (res.success) {
       setDeleteModalOpen(false);
@@ -283,67 +424,46 @@ export default function ProductsClient({
 
   const items = data?.items ?? [];
   const isEmpty = items.length === 0;
+  const hasFilter = currentSearch !== "" || currentStatus !== "";
 
   return (
     <>
       <ResourcePageShell
         title="Articles"
-        description="Gérer vos articles : produits et services commercialisés"
+        description="Les produits et services que vous vendez."
         metrics={
           metrics ? (
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-              <MetricCard label="Total" value={metrics.total} />
-              <MetricCard label="Actifs" value={metrics.actifs} />
-              <MetricCard label="Inactifs" value={metrics.inactifs} />
-              <MetricCard
-                label="Plus vendu"
-                value={metrics.plusVendu?.designation ?? "Aucun"}
-              />
-            </div>
+            <p className="text-body text-gray-600 dark:text-gray-400">
+              <span className="tabular-nums font-semibold text-brand-800 dark:text-white/90">{metrics.total}</span>{" "}
+              article{metrics.total > 1 ? "s" : ""} ·{" "}
+              <span className="tabular-nums">{metrics.actifs}</span> actif{metrics.actifs > 1 ? "s" : ""} ·{" "}
+              <span className="tabular-nums">{metrics.inactifs}</span> inactif{metrics.inactifs > 1 ? "s" : ""}
+              {metrics.plusVendu?.designation ? <> · le plus vendu : {metrics.plusVendu.designation}</> : null}
+            </p>
           ) : null
         }
         toolbar={
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex flex-1 items-center gap-3">
-              <input
-                type="text"
-                placeholder="Rechercher un produit..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && handleSearch()}
-                className="h-10 w-full max-w-xs rounded-lg border border-gray-300 px-4 text-sm dark:border-gray-700 dark:bg-gray-900"
-              />
-              <select
-                value={statusFilter}
-                onChange={(e) => {
-                  setStatusFilter(e.target.value);
-                  navigateWithParams({ status: e.target.value, page: "1" });
-                }}
-                className="h-10 rounded-lg border border-gray-300 px-3 text-sm dark:border-gray-700 dark:bg-gray-900"
-              >
-                <option value="">Tous</option>
-                <option value="ACTIVE">Actif</option>
-                <option value="INACTIVE">Inactif</option>
-                <option value="ARCHIVED">Archive</option>
-              </select>
-            </div>
-            <button
-              onClick={() => {
-                setCreateStep(1);
-                setFormData({ designation: "", categorie: "", code: "", price: [{ amount: 0, currency: "CDF" }], photos: [], description: [] });
-                setFormErrors({});
-                setActionMessage("");
-                setCreateDrawerOpen(true);
-              }}
-              className="inline-flex items-center gap-2 rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-600"
-            >
-              <PlusIcon /> Nouveau produit
-            </button>
-          </div>
+          <ListToolbar
+            idPrefix="articles"
+            searchLabel="Rechercher un article"
+            searchPlaceholder="Rechercher un article"
+            searchValue={searchQuery}
+            onSearchChange={setSearchQuery}
+            onSearch={handleSearch}
+            statusLabel="Filtrer par statut"
+            statusValue={statusFilter}
+            statusOptions={STATUS_OPTIONS}
+            onStatusChange={(value) => {
+              setStatusFilter(value);
+              navigateWithParams({ search: searchQuery, status: value, page: "1" });
+            }}
+            actionLabel="Nouvel article"
+            onAction={openCreate}
+          />
         }
         content={
           isEmpty ? null : (
-            <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {items.map((p) => (
                 <ProductCard
                   key={p.id}
@@ -364,7 +484,7 @@ export default function ProductsClient({
                   }}
                   onArchive={() => handleArchive(p.id)}
                   onDelete={() => {
-                    setProductToDelete(p.id);
+                    setProductToDelete({ id: p.id, designation: p.designation });
                     setActionMessage("");
                     setDeleteModalOpen(true);
                   }}
@@ -376,12 +496,26 @@ export default function ProductsClient({
         }
         emptyState={
           isEmpty ? (
-            <EmptyState
-              onCreate={() => {
-                setCreateStep(1);
-                setCreateDrawerOpen(true);
-              }}
-            />
+            hasFilter ? (
+              <EmptyState
+                title="Aucun article trouvé"
+                description="Aucun article ne correspond à votre recherche. Essayez un autre mot ou affichez tous les articles."
+                action={{
+                  label: "Afficher tous les articles",
+                  onClick: () => {
+                    setSearchQuery("");
+                    setStatusFilter("");
+                    navigateWithParams({ page: "1" });
+                  },
+                }}
+              />
+            ) : (
+              <EmptyState
+                title="Aucun article"
+                description="Ajoutez votre premier article pour pouvoir le vendre."
+                action={{ label: "Ajouter un article", onClick: openCreate }}
+              />
+            )
           ) : undefined
         }
         pagination={
@@ -389,106 +523,83 @@ export default function ProductsClient({
             <Pagination
               currentPage={data.page}
               totalPages={data.totalPages}
-              onPageChange={(p) => navigateWithParams({ page: String(p) })}
+              onPageChange={(p) => navigateWithParams({ search: currentSearch, status: currentStatus, page: String(p) })}
             />
           ) : null
         }
       />
 
+      {actionMessage && !createDrawerOpen && !editDrawerOpen && !deleteModalOpen && (
+        <p role="alert" className="mt-4 text-body text-error-600 dark:text-error-500">
+          {actionMessage}
+        </p>
+      )}
+
       {/* Create Drawer */}
       <Drawer loading={actionLoading}
         isOpen={createDrawerOpen}
         onClose={() => setCreateDrawerOpen(false)}
-        title="Ajouter un produit"
-        description="Remplissez les informations du produit"
+        title="Ajouter un article"
+        description="Trois étapes : informations, prix, présentation."
       >
         {createStep === 1 && (
           <div className="space-y-4">
-            <h4 className="font-medium text-gray-800 dark:text-white/90">Étape 1: Informations</h4>
+            <StepHeader step={1} total={3} title="Informations" hint="Le nom et la catégorie que vous verrez dans la liste." />
             <div>
-              <Label>Désignation *</Label>
+              <Label htmlFor="article-designation">Nom de l&apos;article *</Label>
               <Input
+                id="article-designation"
                 value={formData.designation}
+                required
                 onChange={(e) => setFormData({ ...formData, designation: e.target.value })}
                 error={!!formErrors.designation}
                 hint={formErrors.designation}
               />
             </div>
             <div>
-              <Label>Catégorie *</Label>
+              <Label htmlFor="article-categorie">Catégorie *</Label>
               <Input
+                id="article-categorie"
                 value={formData.categorie}
+                required
                 onChange={(e) => setFormData({ ...formData, categorie: e.target.value })}
                 error={!!formErrors.categorie}
                 hint={formErrors.categorie}
               />
             </div>
-            {actionMessage && <p className="text-sm text-error-500">{actionMessage}</p>}
-            <button
-              onClick={() => setCreateStep(2)}
-              className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600"
-            >
-              Suivant: Tarification
-            </button>
+            <div className="flex gap-3 pt-2">
+              <button type="button" onClick={() => validateInfo() && setCreateStep(2)} className={primaryBtn}>
+                Suivant : prix
+              </button>
+            </div>
           </div>
         )}
         {createStep === 2 && (
           <div className="space-y-4">
-            <h4 className="font-medium text-gray-800 dark:text-white/90">Étape 2: Tarification</h4>
-            {formData.price.map((p, i) => (
-              <div key={i} className="flex gap-2">
-                <div className="flex-1">
-                  <Label>Montant</Label>
-                  <Input
-                    type="number"
-                    value={p.amount}
-                    onChange={(e) => {
-                      const newPrices = [...formData.price];
-                      newPrices[i] = { ...newPrices[i], amount: Number(e.target.value) };
-                      setFormData({ ...formData, price: newPrices });
-                    }}
-                  />
-                </div>
-                <div className="w-24">
-                  <Label>Devise</Label>
-                  <select
-                    value={p.currency}
-                    onChange={(e) => {
-                      const newPrices = [...formData.price];
-                      newPrices[i] = { ...newPrices[i], currency: e.target.value };
-                      setFormData({ ...formData, price: newPrices });
-                    }}
-                    className="h-11 w-full rounded-lg border border-gray-300 px-3 text-sm dark:border-gray-700 dark:bg-gray-900"
-                  >
-                    <option value="CDF">CDF</option>
-                    <option value="USD">USD</option>
-                  </select>
-                </div>
-              </div>
-            ))}
-            {formErrors.price && <p className="text-sm text-error-500">{formErrors.price}</p>}
+            <StepHeader step={2} total={3} title="Prix" hint="Le prix de vente doit être supérieur à 0." />
+            <PriceFields
+              idPrefix="article-creation"
+              prices={formData.price}
+              onChange={(price) => setFormData({ ...formData, price })}
+              error={formErrors.price}
+            />
             <div className="flex gap-3 pt-2">
-              <button
-                onClick={() => setCreateStep(1)}
-                className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-50"
-              >
+              <button type="button" onClick={() => setCreateStep(1)} className={secondaryBtn}>
                 Retour
               </button>
-              <button
-                onClick={() => setCreateStep(3)}
-                className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600"
-              >
-                Suivant: Présentation
+              <button type="button" onClick={() => validatePrice() && setCreateStep(3)} className={primaryBtn}>
+                Suivant : présentation
               </button>
             </div>
           </div>
         )}
         {createStep === 3 && (
           <div className="space-y-4">
-            <h4 className="font-medium text-gray-800 dark:text-white/90">Étape 3: Présentation</h4>
+            <StepHeader step={3} total={3} title="Présentation" hint="Facultatif : quelques mots pour décrire l'article." />
             <div>
-              <Label>Description</Label>
+              <Label htmlFor="article-description">Description</Label>
               <textarea
+                id="article-description"
                 value={formData.description?.[0]?.content ?? ""}
                 onChange={(e) =>
                   setFormData({
@@ -497,23 +608,16 @@ export default function ProductsClient({
                   })
                 }
                 rows={4}
-                className="h-24 w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+                className={textareaClass}
               />
             </div>
-            {actionMessage && <p className="text-sm text-error-500">{actionMessage}</p>}
+            {actionMessage && <p role="alert" className="text-body text-error-600 dark:text-error-500">{actionMessage}</p>}
             <div className="flex gap-3 pt-2">
-              <button
-                onClick={() => setCreateStep(2)}
-                className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-50"
-              >
+              <button type="button" onClick={() => setCreateStep(2)} className={secondaryBtn}>
                 Retour
               </button>
-              <button
-                onClick={handleCreate}
-                disabled={actionLoading}
-                className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-50"
-              >
-                {actionLoading ? "Création..." : "Créer le produit"}
+              <button type="button" onClick={handleCreate} disabled={actionLoading} className={primaryBtn}>
+                {actionLoading ? "Création…" : "Créer l'article"}
               </button>
             </div>
           </div>
@@ -525,74 +629,54 @@ export default function ProductsClient({
         <Drawer loading={actionLoading}
           isOpen={editDrawerOpen}
           onClose={() => setEditDrawerOpen(false)}
-          title="Modifier le produit"
+          title="Modifier l'article"
           description={formData.designation}
         >
           <div className="space-y-4">
             <div>
-              <Label>Désignation</Label>
+              <Label htmlFor="article-edit-designation">Nom de l&apos;article *</Label>
               <Input
+                id="article-edit-designation"
                 value={formData.designation}
+                required
                 onChange={(e) => setFormData({ ...formData, designation: e.target.value })}
+                error={!!formErrors.designation}
+                hint={formErrors.designation}
               />
             </div>
             <div>
-              <Label>Catégorie</Label>
+              <Label htmlFor="article-edit-categorie">Catégorie *</Label>
               <Input
+                id="article-edit-categorie"
                 value={formData.categorie}
+                required
                 onChange={(e) => setFormData({ ...formData, categorie: e.target.value })}
+                error={!!formErrors.categorie}
+                hint={formErrors.categorie}
               />
             </div>
             <div>
-              <Label>Description</Label>
+              <Label htmlFor="article-edit-description">Description</Label>
               <textarea
+                id="article-edit-description"
                 value={formData.description?.[0]?.content ?? ""}
                 onChange={(e) => setFormData({
                   ...formData,
                   description: [{ title: "Description", content: e.target.value }],
                 })}
                 rows={5}
-                className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+                className={textareaClass}
               />
             </div>
-            {formData.price.map((p, i) => (
-              <div key={i} className="flex gap-2">
-                <div className="flex-1">
-                  <Label>Montant</Label>
-                  <Input
-                    type="number"
-                    value={p.amount}
-                    onChange={(e) => {
-                      const newPrices = [...formData.price];
-                      newPrices[i] = { ...newPrices[i], amount: Number(e.target.value) };
-                      setFormData({ ...formData, price: newPrices });
-                    }}
-                  />
-                </div>
-                <div className="w-24">
-                  <Label>Devise</Label>
-                  <select
-                    value={p.currency}
-                    onChange={(e) => {
-                      const newPrices = [...formData.price];
-                      newPrices[i] = { ...newPrices[i], currency: e.target.value };
-                      setFormData({ ...formData, price: newPrices });
-                    }}
-                    className="h-11 w-full rounded-lg border border-gray-300 px-3 text-sm dark:border-gray-700 dark:bg-gray-900"
-                  >
-                    <option value="CDF">CDF</option>
-                    <option value="USD">USD</option>
-                  </select>
-                </div>
-              </div>
-            ))}
-            {actionMessage && <p className="text-sm text-error-500">{actionMessage}</p>}
-            <button
-              onClick={handleEdit}
-              disabled={actionLoading}
-              className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-50"
-            >
-              {actionLoading ? "Modification..." : "Enregistrer"}
+            <PriceFields
+              idPrefix="article-edit"
+              prices={formData.price}
+              onChange={(price) => setFormData({ ...formData, price })}
+              error={formErrors.price}
+            />
+            {actionMessage && <p role="alert" className="text-body text-error-600 dark:text-error-500">{actionMessage}</p>}
+            <button type="button" onClick={handleEdit} disabled={actionLoading} className={primaryBtn}>
+              {actionLoading ? "Enregistrement…" : "Enregistrer"}
             </button>
           </div>
         </Drawer>
@@ -601,39 +685,28 @@ export default function ProductsClient({
       {/* Delete Modal */}
       <Modal loading={actionLoading} isOpen={deleteModalOpen} onClose={() => setDeleteModalOpen(false)}>
         <div className="p-6 text-center">
-          <h3 className="mb-2 text-lg font-semibold">Confirmer la suppression</h3>
-          <p className="mb-6 text-sm text-gray-500">
-            Êtes-vous sûr de vouloir supprimer ce produit ?
+          <h3 className="mb-2 break-words text-value font-semibold text-brand-800 dark:text-white/90">
+            Supprimer l&apos;article {productToDelete?.designation}
+          </h3>
+          <p className="mb-6 text-body text-gray-500 dark:text-gray-400">
+            Cette action est définitive. Pour garder l&apos;historique des ventes, archivez plutôt l&apos;article.
           </p>
-          {actionMessage && <p className="mb-4 text-sm text-error-500">{actionMessage}</p>}
-          <div className="flex justify-center gap-3">
-            <button
-              onClick={() => setDeleteModalOpen(false)}
-              className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-50"
-            >
+          {actionMessage && <p role="alert" className="mb-4 text-body text-error-600 dark:text-error-500">{actionMessage}</p>}
+          <div className="flex flex-col justify-center gap-3 sm:flex-row">
+            <button type="button" onClick={() => setDeleteModalOpen(false)} className={secondaryBtn}>
               Annuler
             </button>
             <button
+              type="button"
               onClick={handleDeleteConfirm}
               disabled={actionLoading}
-              className="rounded-lg bg-error-500 px-4 py-2 text-sm font-medium text-white hover:bg-error-600 disabled:opacity-50"
+              className="inline-flex min-h-11 items-center justify-center rounded-lg bg-error-500 px-5 py-2 text-body font-medium text-white hover:bg-error-600 disabled:opacity-50"
             >
-              {actionLoading ? "Suppression..." : "Supprimer"}
+              {actionLoading ? "Suppression…" : "Supprimer l'article"}
             </button>
           </div>
         </div>
       </Modal>
     </>
-  );
-}
-
-function MetricCard({ label, value }: { label: string; value: number | string }) {
-  return (
-    <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-white/[0.03]">
-      <p className="text-sm text-gray-500 dark:text-gray-400">{label}</p>
-      <p className="mt-1 text-2xl font-bold text-gray-800 dark:text-white/90">
-        {typeof value === "number" ? value.toLocaleString("fr-FR") : value}
-      </p>
-    </div>
   );
 }

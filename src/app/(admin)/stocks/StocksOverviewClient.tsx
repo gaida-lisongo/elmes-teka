@@ -1,7 +1,14 @@
 "use client";
 
 import { useState } from "react";
+
+import EmptyState from "@/components/common/EmptyState";
+import Money from "@/components/common/Money";
 import ResourcePageShell from "@/components/common/ResourcePageShell";
+import Label from "@/components/form/Label";
+import Select from "@/components/form/Select";
+import Badge from "@/components/ui/badge/Badge";
+import type { Currency } from "@/lib/utils/money";
 
 interface StockRow {
   storeId: string;
@@ -9,8 +16,8 @@ interface StockRow {
   productId: string;
   productDesignation: string;
   qte: number;
-  prixUnitaire: number;
-  valeurTotale: number;
+  prixUnitaire: number | null;
+  valeurTotale: number | null;
   seuilCritique: number;
 }
 
@@ -18,9 +25,13 @@ interface Props {
   anneeLabel: string | null;
   rows: StockRow[];
   totalValeur: number;
+  /** Devise d'affichage : les prix et valeurs sont déjà exprimés dans cette devise. */
+  currency: Currency;
 }
 
-function stockStatus(qte: number, seuil: number): "critical" | "warning" | "ok" {
+type Level = "critical" | "warning" | "ok";
+
+function stockStatus(qte: number, seuil: number): Level {
   if (qte === 0) return "critical";
   if (seuil > 0) {
     if (qte <= seuil) return "critical";
@@ -31,39 +42,21 @@ function stockStatus(qte: number, seuil: number): "critical" | "warning" | "ok" 
   return "ok";
 }
 
-const statusDot: Record<"critical" | "warning" | "ok", string> = {
-  critical: "bg-error-500",
-  warning: "bg-warning-400",
-  ok: "bg-success-500",
-};
+const LEVEL_ORDER: Record<Level, number> = { critical: 0, warning: 1, ok: 2 };
 
-function QteBadge({ qte, seuil }: { qte: number; seuil: number }) {
-  const level = stockStatus(qte, seuil);
+function LevelBadge({ qte, level }: { qte: number; level: Level }) {
   if (level === "critical") {
-    return (
-      <span className="inline-flex items-center rounded-full bg-error-50 px-2.5 py-0.5 text-xs font-semibold text-error-700 tabular-nums dark:bg-error-500/10 dark:text-error-400">
-        {qte.toLocaleString()} — Rupture
-      </span>
-    );
+    return <Badge color="error">{qte === 0 ? "Rupture" : "Stock critique"}</Badge>;
   }
-  if (level === "warning") {
-    return (
-      <span className="inline-flex items-center rounded-full bg-warning-50 px-2.5 py-0.5 text-xs font-semibold text-warning-700 tabular-nums dark:bg-warning-500/10 dark:text-warning-400">
-        {qte.toLocaleString()} — Faible
-      </span>
-    );
-  }
-  return (
-    <span className="tabular-nums text-gray-800 dark:text-white/90">
-      {qte.toLocaleString()}
-    </span>
-  );
+  if (level === "warning") return <Badge color="warning">Stock faible</Badge>;
+  return <Badge color="success">Suffisant</Badge>;
 }
 
 export default function StocksOverviewClient({
   anneeLabel,
   rows,
   totalValeur,
+  currency,
 }: Props) {
   const stores = Array.from(
     new Map(rows.map((r) => [r.storeId, r.storeDesignation])).entries(),
@@ -71,191 +64,161 @@ export default function StocksOverviewClient({
 
   const [selectedStore, setSelectedStore] = useState<string>("all");
 
-  const filtered =
+  const filtered = (
     selectedStore === "all"
       ? rows
-      : rows.filter((r) => r.storeId === selectedStore);
+      : rows.filter((r) => r.storeId === selectedStore)
+  )
+    .map((row) => ({ row, level: stockStatus(row.qte, row.seuilCritique) }))
+    // Ruptures et stocks faibles d'abord, puis par boutique et par article.
+    .sort(
+      (a, b) =>
+        LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level] ||
+        a.row.storeDesignation.localeCompare(b.row.storeDesignation) ||
+        a.row.productDesignation.localeCompare(b.row.productDesignation),
+    );
 
-  const criticalCount = filtered.filter(
-    (r) => stockStatus(r.qte, r.seuilCritique) === "critical",
-  ).length;
-  const warningCount = filtered.filter(
-    (r) => stockStatus(r.qte, r.seuilCritique) === "warning",
-  ).length;
-  const filteredValeur = filtered.reduce((sum, r) => sum + r.valeurTotale, 0);
+  const ruptures = filtered.filter((f) => f.level === "critical").length;
+  const faibles = filtered.filter((f) => f.level === "warning").length;
+  const sansPrix = filtered.filter((f) => f.row.valeurTotale === null).length;
+  const filteredValeur =
+    selectedStore === "all"
+      ? totalValeur
+      : filtered.reduce((sum, f) => sum + (f.row.valeurTotale ?? 0), 0);
 
   return (
     <ResourcePageShell
       title="Stocks"
       description={
         anneeLabel
-          ? `Vue consolidée des stocks — exercice ${anneeLabel}`
-          : "Aucun exercice actif. Créez un exercice pour visualiser les stocks."
+          ? `Quantités en stock par point de vente, exercice ${anneeLabel}.`
+          : undefined
       }
       metrics={
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Metric label="Lignes de stock" value={filtered.length} />
-          <Metric
-            label="Valorisation totale"
-            value={`${filteredValeur.toLocaleString("fr-FR")} FC`}
-          />
-          <Metric
-            label="Boutiques"
-            value={new Set(filtered.map((r) => r.storeId)).size}
-          />
-          {criticalCount > 0 ? (
-            <Metric
-              label="Ruptures de stock"
-              value={`${criticalCount} produit${criticalCount > 1 ? "s" : ""}`}
-              highlight
-            />
-          ) : warningCount > 0 ? (
-            <div className="rounded-xl border border-warning-200 bg-warning-50 p-3 dark:border-warning-500/30 dark:bg-warning-500/10">
-              <small className="text-warning-600 dark:text-warning-400">
-                Stock faible
-              </small>
-              <strong className="block text-warning-700 dark:text-warning-300">
-                {warningCount} produit{warningCount > 1 ? "s" : ""}
-              </strong>
-            </div>
-          ) : (
-            <div className="rounded-xl border border-success-200 bg-success-50 p-3 dark:border-success-500/30 dark:bg-success-500/10">
-              <small className="text-success-600 dark:text-success-400">
-                Niveaux OK
-              </small>
-              <strong className="block text-success-700 dark:text-success-300">
-                Tous les stocks
-              </strong>
-            </div>
-          )}
-        </div>
+        anneeLabel && rows.length > 0 ? (
+          <div className="space-y-2">
+            {(ruptures > 0 || faibles > 0) && (
+              <p
+                role="status"
+                className={`rounded-lg border px-4 py-3 text-body ${
+                  ruptures > 0
+                    ? "border-error-200 bg-error-50 text-error-700 dark:border-error-500/30 dark:bg-error-500/10 dark:text-error-400"
+                    : "border-warning-200 bg-warning-50 text-warning-700 dark:border-warning-500/30 dark:bg-warning-500/10 dark:text-warning-400"
+                }`}
+              >
+                {ruptures > 0 && (
+                  <span className="font-semibold">
+                    {ruptures} article{ruptures > 1 ? "s" : ""} en rupture ou critique
+                  </span>
+                )}
+                {ruptures > 0 && faibles > 0 && " · "}
+                {faibles > 0 && (
+                  <span>
+                    {faibles} article{faibles > 1 ? "s" : ""} à stock faible
+                  </span>
+                )}
+              </p>
+            )}
+            <p className="text-body text-gray-600 dark:text-gray-400">
+              Valeur du stock :{" "}
+              <Money
+                amount={filteredValeur}
+                currency={currency}
+                className="text-section font-semibold text-brand-800 dark:text-white/90"
+              />
+              {sansPrix > 0 && (
+                <span className="ml-2">
+                  ({sansPrix} ligne{sansPrix > 1 ? "s" : ""} sans prix, non comptée{sansPrix > 1 ? "s" : ""})
+                </span>
+              )}
+            </p>
+          </div>
+        ) : null
       }
       toolbar={
         stores.length > 1 ? (
-          <div className="flex items-center gap-3">
-            <label className="text-sm text-gray-600 dark:text-gray-400">
-              Boutique :
-            </label>
-            <select
-              value={selectedStore}
-              onChange={(e) => setSelectedStore(e.target.value)}
-              className="h-10 rounded-lg border border-gray-300 px-3 text-sm dark:border-gray-700 dark:bg-gray-900"
-            >
-              <option value="all">Toutes les boutiques</option>
-              {stores.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
+          <div className="w-full sm:max-w-xs">
+            <Label htmlFor="stocks-boutique">Point de vente</Label>
+            <Select
+              id="stocks-boutique"
+              options={[
+                { value: "all", label: "Tous les points de vente" },
+                ...stores.map((s) => ({ value: s.id, label: s.name })),
+              ]}
+              defaultValue="all"
+              onChange={setSelectedStore}
+            />
           </div>
         ) : undefined
       }
       content={
-        filtered.length === 0 ? (
-          <div className="rounded-xl border border-gray-200 p-12 text-center text-sm text-gray-500 dark:border-gray-800">
-            Aucun stock disponible pour les critères sélectionnés.
-          </div>
+        !anneeLabel ? (
+          <EmptyState
+            title="Aucun exercice actif"
+            description="Créez un exercice pour suivre les stocks de vos points de vente."
+            action={{ label: "Créer un exercice", href: "/annees" }}
+          />
+        ) : filtered.length === 0 ? (
+          <EmptyState
+            title="Aucun stock"
+            description="Associez des articles à un point de vente pour suivre leurs quantités."
+            action={{ label: "Voir les points de vente", href: "/stores" }}
+          />
         ) : (
           <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
-            <table className="w-full text-sm">
-              <thead className="bg-gray-50 text-left text-xs font-medium uppercase text-gray-500 dark:bg-gray-800 dark:text-gray-400">
+            <table className="w-full text-body">
+              <caption className="sr-only">
+                Stocks par point de vente, ruptures et stocks faibles en premier
+              </caption>
+              <thead className="bg-gray-50 text-left text-body font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-400">
                 <tr>
-                  <th className="px-4 py-3">Boutique</th>
-                  <th className="px-4 py-3">Produit</th>
-                  <th className="px-4 py-3 text-right">Quantité</th>
-                  <th className="px-4 py-3 text-right">Prix unitaire</th>
-                  <th className="px-4 py-3 text-right">Valeur totale</th>
-                  <th className="px-4 py-3 text-center">Statut</th>
+                  <th scope="col" className="px-4 py-3">Point de vente</th>
+                  <th scope="col" className="px-4 py-3">Article</th>
+                  <th scope="col" className="px-4 py-3 text-right">Quantité</th>
+                  <th scope="col" className="px-4 py-3">État</th>
+                  <th scope="col" className="px-4 py-3 text-right">Prix unitaire</th>
+                  <th scope="col" className="px-4 py-3 text-right">Valeur</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-                {filtered.map((row, i) => {
-                  const status = stockStatus(row.qte, row.seuilCritique);
-                  return (
-                    <tr
-                      key={`${row.storeId}-${row.productId}-${i}`}
-                      className="bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800"
-                    >
-                      <td className="px-4 py-3 text-gray-700 dark:text-gray-200">
-                        {row.storeDesignation}
-                      </td>
-                      <td className="px-4 py-3 font-medium text-gray-900 dark:text-white">
-                        {row.productDesignation}
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <QteBadge qte={row.qte} seuil={row.seuilCritique} />
-                      </td>
-                      <td className="px-4 py-3 text-right tabular-nums">
-                        {row.prixUnitaire.toLocaleString("fr-FR")} FC
-                      </td>
-                      <td className="px-4 py-3 text-right tabular-nums font-medium">
-                        {row.valeurTotale.toLocaleString("fr-FR")} FC
-                      </td>
-                      <td className="px-4 py-3 text-center">
-                        <span
-                          title={
-                            status === "critical"
-                              ? "Stock critique"
-                              : status === "warning"
-                                ? "Stock faible"
-                                : "Stock suffisant"
-                          }
-                          className={`inline-block h-3 w-3 rounded-full ${statusDot[status]}`}
-                        />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-              <tfoot className="border-t border-gray-200 dark:border-gray-700">
-                <tr className="bg-gray-50 font-semibold dark:bg-gray-800">
-                  <td
-                    colSpan={5}
-                    className="px-4 py-3 text-right text-gray-700 dark:text-gray-200"
+                {filtered.map(({ row, level }, i) => (
+                  <tr
+                    key={`${row.storeId}-${row.productId}-${i}`}
+                    className="bg-white hover:bg-gray-50 dark:bg-gray-900 dark:hover:bg-gray-800"
                   >
-                    Valorisation totale
-                  </td>
-                  <td className="px-4 py-3 text-right tabular-nums text-gray-900 dark:text-white">
-                    {filteredValeur.toLocaleString("fr-FR")} FC
-                  </td>
-                </tr>
-              </tfoot>
+                    <td className="px-4 py-3 text-gray-700 dark:text-gray-200">
+                      {row.storeDesignation}
+                    </td>
+                    <td className="px-4 py-3 font-medium text-gray-900 dark:text-white">
+                      {row.productDesignation}
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums text-gray-800 dark:text-white/90">
+                      {row.qte.toLocaleString("fr-FR")}
+                    </td>
+                    <td className="px-4 py-3">
+                      <LevelBadge qte={row.qte} level={level} />
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      {row.prixUnitaire === null ? (
+                        <span className="text-gray-500">Prix non renseigné</span>
+                      ) : (
+                        <Money amount={row.prixUnitaire} currency={currency} />
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-right font-medium">
+                      {row.valeurTotale === null ? (
+                        <span className="text-gray-500">–</span>
+                      ) : (
+                        <Money amount={row.valeurTotale} currency={currency} />
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
             </table>
           </div>
         )
       }
     />
-  );
-}
-
-function Metric({
-  label,
-  value,
-  highlight,
-}: {
-  label: string;
-  value: string | number;
-  highlight?: boolean;
-}) {
-  return (
-    <div
-      className={`rounded-xl border p-3 dark:border-gray-800 ${
-        highlight
-          ? "border-error-200 bg-error-50 dark:bg-error-500/10"
-          : "border-gray-100"
-      }`}
-    >
-      <small className="text-gray-500">{label}</small>
-      <strong
-        className={`block ${
-          highlight
-            ? "text-error-600 dark:text-error-400"
-            : "text-gray-900 dark:text-white"
-        }`}
-      >
-        {value}
-      </strong>
-    </div>
   );
 }

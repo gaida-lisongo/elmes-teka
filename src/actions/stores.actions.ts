@@ -53,6 +53,9 @@ export interface StoreListItem {
   nbProducts: number;
   chiffreAffaires: number;
   depenses: number;
+  /** Ventes et dépenses par devise d'origine : jamais additionnées entre devises. */
+  ventesParDevise: Array<{ currency: string; amount: number }>;
+  depensesParDevise: Array<{ currency: string; amount: number }>;
 }
 
 export interface StoreMetrics {
@@ -213,6 +216,29 @@ export async function getStores(
           { $group: { _id: null, total: { $sum: "$depenses.amount" } } },
         ]);
 
+        /* Ventes et dépenses par devise (une ligne par devise, sans conversion) */
+        const [ventesDevises, depensesDevises] = await Promise.all([
+          Commande.aggregate([
+            {
+              $match: {
+                shopId: storeOid,
+                status: { $nin: ["CANCELLED", "DRAFT"] },
+              },
+            },
+            { $group: { _id: "$currency", amount: { $sum: "$totalAmount" } } },
+          ]),
+          Depense.aggregate([
+            { $match: { shopId: storeOid } },
+            { $unwind: "$depenses" },
+            { $match: { "depenses.status": { $nin: ["REJECTED"] } } },
+            { $group: { _id: "$currency", amount: { $sum: "$depenses.amount" } } },
+          ]),
+        ]);
+        const toLines = (lines: Array<{ _id: string; amount: number }>) =>
+          lines
+            .filter((line) => line._id === "USD" || line._id === "CDF")
+            .map((line) => ({ currency: line._id, amount: line.amount }));
+
         return {
           id: store._id.toString(),
           designation: store.designation,
@@ -242,6 +268,8 @@ export async function getStores(
           nbProducts: stocksAgg?.products?.length ?? 0,
           chiffreAffaires: ca?.total ?? 0,
           depenses: depAgg?.total ?? 0,
+          ventesParDevise: toLines(ventesDevises),
+          depensesParDevise: toLines(depensesDevises),
         };
       })
     );

@@ -7,6 +7,8 @@ import { useState } from "react";
 import { archivePromotion, createPromotion, updatePromotion } from "@/actions/promotions.actions";
 import Input from "@/components/form/input/InputField";
 import Label from "@/components/form/Label";
+import EmptyState from "@/components/common/EmptyState";
+import Money from "@/components/common/Money";
 import ResourcePageShell from "@/components/common/ResourcePageShell";
 import { Drawer } from "@/components/ui/drawer";
 import { PlusIcon, TrashBinIcon } from "@/icons";
@@ -68,6 +70,13 @@ export default function ClientsClient({ initialData }: { initialData: InitialDat
     setOpen(true);
   };
 
+  const openCreate = () => {
+    setEditingId(null);
+    setForm(emptyForm);
+    setMessage("");
+    setOpen(true);
+  };
+
   const submit = async () => {
     setLoading(true);
     setMessage("");
@@ -94,78 +103,46 @@ export default function ClientsClient({ initialData }: { initialData: InitialDat
         title="Clients et promotions"
         description="Segmentez et récompensez vos meilleurs clients selon leurs achats."
         metrics={
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {/* Total */}
-            <div className="rounded-xl border border-gray-100 p-4 dark:border-gray-800">
-              <small className="text-xs text-gray-500">Total clients</small>
-              <strong className="mt-1 block text-2xl text-gray-900 dark:text-white">
-                {metrics.customers.toLocaleString()}
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-xl border border-gray-200 p-4 dark:border-gray-800">
+              <p className="text-body text-gray-500">Clients enregistrés</p>
+              <strong className="mt-1 block text-section tabular-nums text-brand-800 dark:text-white">
+                {metrics.customers.toLocaleString("fr-FR")}
               </strong>
-              <span className="text-xs text-gray-400">base enregistrée</span>
+              <p className="mt-1 text-body text-gray-500">
+                dont {metrics.buyingCustomers.toLocaleString("fr-FR")} ont déjà acheté ({activeRate} %)
+              </p>
             </div>
-
-            {/* Actifs */}
-            <div className="rounded-xl border border-success-200 bg-success-50 p-4 dark:border-success-500/30 dark:bg-success-500/10">
-              <small className="text-xs text-success-600 dark:text-success-400">
-                Clients acheteurs
-              </small>
-              <strong className="mt-1 block text-2xl text-success-700 dark:text-success-300">
-                {metrics.buyingCustomers.toLocaleString()}
+            <div className="rounded-xl border border-gray-200 p-4 dark:border-gray-800">
+              <p className="text-body text-gray-500">Clients à relancer</p>
+              <strong className="mt-1 block text-section tabular-nums text-brand-800 dark:text-white">
+                {metrics.inactiveCustomers.toLocaleString("fr-FR")}
               </strong>
-              <span className="text-xs text-success-600/70 dark:text-success-400/70">
-                {activeRate}% du total
-              </span>
+              <p className="mt-1 text-body text-gray-500">
+                {metrics.inactiveCustomers > 0
+                  ? "n'ont encore rien acheté : proposez-leur une promotion"
+                  : "tous vos clients ont déjà acheté"}
+              </p>
             </div>
-
-            {/* Inactifs */}
-            <div className="rounded-xl border border-error-200 bg-error-50 p-4 dark:border-error-500/30 dark:bg-error-500/10">
-              <div className="flex items-center justify-between">
-                <small className="text-xs text-error-600 dark:text-error-400">
-                  Sans achat
-                </small>
-                {metrics.inactiveCustomers > 0 && (
-                  <span className="rounded-full bg-error-100 px-2 py-0.5 text-xs font-semibold text-error-700 dark:bg-error-500/20 dark:text-error-300">
-                    À réactiver
-                  </span>
-                )}
-              </div>
-              <strong className="mt-1 block text-2xl text-error-700 dark:text-error-300">
-                {metrics.inactiveCustomers.toLocaleString()}
+            <div className="rounded-xl border border-gray-200 p-4 sm:col-span-2 dark:border-gray-800">
+              <p className="text-body text-gray-500">Ventes cumulées aux clients</p>
+              <strong className="mt-1 block text-section tabular-nums text-brand-800 dark:text-white">
+                <Money amount={Number(metrics.revenue) || 0} currency="CDF" />
               </strong>
-              <span className="text-xs text-error-600/70 dark:text-error-400/70">
-                clients inactifs
-              </span>
-            </div>
-
-            {/* CA cumulé */}
-            <div className="rounded-xl border border-brand-200 bg-brand-50 p-4 dark:border-brand-500/30 dark:bg-brand-500/10">
-              <small className="text-xs text-brand-600 dark:text-brand-400">
-                CA cumulé
-              </small>
-              <strong className="mt-1 block text-xl font-bold text-brand-700 dark:text-brand-300">
-                {typeof metrics.revenue === "number"
-                  ? metrics.revenue.toLocaleString()
-                  : metrics.revenue}
-              </strong>
-              <span className="text-xs text-brand-600/70 dark:text-brand-400/70">
-                {metrics.orders.toLocaleString()} commandes
-              </span>
+              <p className="mt-1 text-body text-gray-500">
+                sur {metrics.orders.toLocaleString("fr-FR")} commande(s)
+              </p>
             </div>
           </div>
         }
         toolbar={
           <div className="flex flex-wrap items-center justify-between gap-3">
             <form className="flex-1">
-              <Input name="search" placeholder="Rechercher une promotion..." />
+              <Input name="search" ariaLabel="Rechercher une promotion" placeholder="Rechercher une promotion…" />
             </form>
             <button
-              onClick={() => {
-                setEditingId(null);
-                setForm(emptyForm);
-                setMessage("");
-                setOpen(true);
-              }}
-              className="inline-flex items-center gap-2 rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-600"
+              onClick={openCreate}
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand-500 px-4 py-2.5 text-body font-medium text-white hover:bg-brand-600"
             >
               <PlusIcon />
               Nouvelle promotion
@@ -182,7 +159,7 @@ export default function ClientsClient({ initialData }: { initialData: InitialDat
                 {/* Header */}
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-xs font-semibold tracking-wider text-brand-500">
+                    <p className="text-body font-semibold text-brand-500">
                       {item.code}
                     </p>
                     <h3 className="mt-0.5 font-semibold text-gray-900 dark:text-white">
@@ -190,7 +167,7 @@ export default function ClientsClient({ initialData }: { initialData: InitialDat
                     </h3>
                   </div>
                   <span
-                    className={`rounded-full px-2.5 py-1 text-xs font-medium ${
+                    className={`rounded-full px-2.5 py-1 text-body font-medium ${
                       item.status === "ACTIVE"
                         ? "bg-success-50 text-success-700 dark:bg-success-500/10 dark:text-success-400"
                         : "bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400"
@@ -202,7 +179,7 @@ export default function ClientsClient({ initialData }: { initialData: InitialDat
 
                 {/* Description */}
                 {item.description && (
-                  <p className="mt-3 line-clamp-2 text-sm text-gray-500">
+                  <p className="mt-3 line-clamp-2 text-body text-gray-500">
                     {item.description}
                   </p>
                 )}
@@ -210,22 +187,22 @@ export default function ClientsClient({ initialData }: { initialData: InitialDat
                 {/* Stats row */}
                 <div className="mt-4 grid grid-cols-3 gap-2">
                   <div className="rounded-lg bg-brand-50 p-2.5 text-center dark:bg-brand-500/10">
-                    <strong className="block text-lg font-bold text-brand-600 dark:text-brand-400">
+                    <strong className="block text-value font-bold tabular-nums text-brand-600 dark:text-brand-400">
                       {item.reduction}%
                     </strong>
-                    <small className="text-xs text-gray-500">Réduction</small>
+                    <small className="text-body text-gray-500">Réduction</small>
                   </div>
                   <div className="rounded-lg bg-gray-50 p-2.5 text-center dark:bg-gray-800">
-                    <strong className="block text-lg font-bold text-gray-700 dark:text-gray-200">
+                    <strong className="block text-value font-bold tabular-nums text-gray-700 dark:text-gray-200">
                       {item.commandes}
                     </strong>
-                    <small className="text-xs text-gray-500">Seuil produits</small>
+                    <small className="text-body text-gray-500">Produits achetés (seuil)</small>
                   </div>
                   <div className="rounded-lg bg-success-50 p-2.5 text-center dark:bg-success-500/10">
-                    <strong className="block text-lg font-bold text-success-600 dark:text-success-400">
+                    <strong className="block text-value font-bold tabular-nums text-success-600 dark:text-success-400">
                       {item.credits ?? 0}
                     </strong>
-                    <small className="text-xs text-gray-500">Crédits actifs</small>
+                    <small className="text-body text-gray-500">Crédits SMS</small>
                   </div>
                 </div>
 
@@ -234,7 +211,7 @@ export default function ClientsClient({ initialData }: { initialData: InitialDat
                   item.usedCount !== undefined) && (
                   <div className="mt-3 flex gap-3 border-t border-gray-100 pt-3 dark:border-gray-800">
                     {item.eligibleCount !== undefined && (
-                      <span className="text-xs text-gray-500">
+                      <span className="text-body text-gray-500">
                         <strong className="text-gray-800 dark:text-white">
                           {item.eligibleCount}
                         </strong>{" "}
@@ -242,7 +219,7 @@ export default function ClientsClient({ initialData }: { initialData: InitialDat
                       </span>
                     )}
                     {item.usedCount !== undefined && (
-                      <span className="text-xs text-gray-500">
+                      <span className="text-body text-gray-500">
                         <strong className="text-gray-800 dark:text-white">
                           {item.usedCount}
                         </strong>{" "}
@@ -256,25 +233,25 @@ export default function ClientsClient({ initialData }: { initialData: InitialDat
                 <div className="mt-4 flex flex-wrap gap-2 border-t border-gray-100 pt-4 dark:border-gray-800">
                   <Link
                     href={`/clients/${item.code}`}
-                    className="rounded-lg bg-brand-500 px-3 py-2 text-sm font-medium text-white hover:bg-brand-600"
+                    className="inline-flex min-h-11 items-center rounded-lg bg-brand-500 px-4 py-2 text-body font-medium text-white hover:bg-brand-600"
                   >
-                    Voir les clients
+                    Voir les clients concernés
                   </Link>
                   <button
                     onClick={() => edit(item)}
-                    className="rounded-lg border border-gray-300 px-3 py-2 text-sm hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800"
+                    className="min-h-11 rounded-lg border border-gray-300 px-4 py-2 text-body hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800"
                   >
                     Modifier
                   </button>
                   <button
-                    aria-label="Archiver"
+                    aria-label={`Archiver la promotion ${item.designation}`}
                     onClick={async () => {
-                      if (confirm("Archiver cette promotion ?")) {
+                      if (confirm(`Archiver la promotion ${item.designation} ?`)) {
                         await archivePromotion(item.id);
                         router.refresh();
                       }
                     }}
-                    className="rounded-lg border border-gray-300 p-2 text-error-500 hover:bg-error-50 dark:border-gray-700 dark:hover:bg-error-500/10"
+                    className="inline-flex size-11 items-center justify-center rounded-lg border border-gray-300 text-error-500 hover:bg-error-50 dark:border-gray-700 dark:hover:bg-error-500/10"
                   >
                     <TrashBinIcon />
                   </button>
@@ -285,9 +262,11 @@ export default function ClientsClient({ initialData }: { initialData: InitialDat
         }
         emptyState={
           !initialData.items.length ? (
-            <div className="rounded-xl border border-gray-200 p-12 text-center text-sm text-gray-500 dark:border-gray-800">
-              Aucune promotion n&apos;est encore configurée.
-            </div>
+            <EmptyState
+              title="Aucune promotion"
+              description="Créez une promotion pour récompenser vos clients selon le nombre de produits qu'ils ont achetés."
+              action={{ label: "Nouvelle promotion", onClick: openCreate }}
+            />
           ) : undefined
         }
       />
@@ -302,15 +281,17 @@ export default function ClientsClient({ initialData }: { initialData: InitialDat
       >
         <div className="space-y-4">
           <div>
-            <Label>Désignation</Label>
+            <Label htmlFor="promo-designation">Désignation</Label>
             <Input
+              id="promo-designation"
               value={form.designation}
               onChange={(e) => setForm({ ...form, designation: e.target.value })}
             />
           </div>
           <div>
-            <Label>Code</Label>
+            <Label htmlFor="promo-code">Code</Label>
             <Input
+              id="promo-code"
               disabled={Boolean(editingId)}
               value={form.code}
               onChange={(e) =>
@@ -319,18 +300,20 @@ export default function ClientsClient({ initialData }: { initialData: InitialDat
             />
           </div>
           <div>
-            <Label>Description</Label>
+            <Label htmlFor="promo-description">Description</Label>
             <textarea
+              id="promo-description"
               rows={4}
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
-              className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm dark:border-gray-700 dark:bg-gray-900"
+              className="w-full rounded-lg border border-gray-300 px-4 py-3 text-body dark:border-gray-700 dark:bg-gray-900"
             />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <Label>Réduction (%)</Label>
+              <Label htmlFor="promo-reduction">Réduction (%)</Label>
               <Input
+                id="promo-reduction"
                 type="number"
                 value={form.reduction}
                 onChange={(e) =>
@@ -339,8 +322,9 @@ export default function ClientsClient({ initialData }: { initialData: InitialDat
               />
             </div>
             <div>
-              <Label>Produits achetés minimum</Label>
+              <Label htmlFor="promo-seuil">Produits achetés minimum</Label>
               <Input
+                id="promo-seuil"
                 type="number"
                 value={form.commandes}
                 onChange={(e) =>
@@ -351,6 +335,7 @@ export default function ClientsClient({ initialData }: { initialData: InitialDat
           </div>
           {editingId && (
             <select
+              aria-label="Statut de la promotion"
               value={form.status}
               onChange={(e) =>
                 setForm({
@@ -364,13 +349,13 @@ export default function ClientsClient({ initialData }: { initialData: InitialDat
               <option value="INACTIVE">Inactive</option>
             </select>
           )}
-          {message && <p className="text-sm text-error-500">{message}</p>}
+          {message && <p className="text-body text-error-500" role="alert">{message}</p>}
           <button
             disabled={loading}
             onClick={submit}
-            className="rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50 hover:bg-brand-600"
+            className="min-h-11 rounded-lg bg-brand-500 px-4 py-2.5 text-body font-medium text-white disabled:opacity-50 hover:bg-brand-600"
           >
-            {loading ? "Enregistrement..." : "Enregistrer"}
+            {loading ? "Enregistrement…" : "Enregistrer"}
           </button>
         </div>
       </Drawer>

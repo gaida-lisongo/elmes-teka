@@ -112,7 +112,7 @@ export default function JournalClient({
       title="Journal comptable"
       description="Vue chronologique de toutes les opérations financières."
       filters={
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <label className="text-sm text-gray-500">Filtrer :</label>
           <select
             value={currentType}

@@ -287,8 +287,8 @@ export default function ProductsClient({
   return (
     <>
       <ResourcePageShell
-        title="Produits et services"
-        description="Gerer les produits et services commercialises"
+        title="Articles"
+        description="Gérer vos articles : produits et services commercialisés"
         metrics={
           metrics ? (
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -404,9 +404,9 @@ export default function ProductsClient({
       >
         {createStep === 1 && (
           <div className="space-y-4">
-            <h4 className="font-medium text-gray-800 dark:text-white/90">Etape 1: Informations</h4>
+            <h4 className="font-medium text-gray-800 dark:text-white/90">Étape 1: Informations</h4>
             <div>
-              <Label>Designation *</Label>
+              <Label>Désignation *</Label>
               <Input
                 value={formData.designation}
                 onChange={(e) => setFormData({ ...formData, designation: e.target.value })}
@@ -415,7 +415,7 @@ export default function ProductsClient({
               />
             </div>
             <div>
-              <Label>Categorie *</Label>
+              <Label>Catégorie *</Label>
               <Input
                 value={formData.categorie}
                 onChange={(e) => setFormData({ ...formData, categorie: e.target.value })}
@@ -434,7 +434,7 @@ export default function ProductsClient({
         )}
         {createStep === 2 && (
           <div className="space-y-4">
-            <h4 className="font-medium text-gray-800 dark:text-white/90">Etape 2: Tarification</h4>
+            <h4 className="font-medium text-gray-800 dark:text-white/90">Étape 2: Tarification</h4>
             {formData.price.map((p, i) => (
               <div key={i} className="flex gap-2">
                 <div className="flex-1">
@@ -478,14 +478,14 @@ export default function ProductsClient({
                 onClick={() => setCreateStep(3)}
                 className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600"
               >
-                Suivant: Presentation
+                Suivant: Présentation
               </button>
             </div>
           </div>
         )}
         {createStep === 3 && (
           <div className="space-y-4">
-            <h4 className="font-medium text-gray-800 dark:text-white/90">Etape 3: Presentation</h4>
+            <h4 className="font-medium text-gray-800 dark:text-white/90">Étape 3: Présentation</h4>
             <div>
               <Label>Description</Label>
               <textarea
@@ -513,7 +513,7 @@ export default function ProductsClient({
                 disabled={actionLoading}
                 className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-50"
               >
-                {actionLoading ? "Creation..." : "Creer le produit"}
+                {actionLoading ? "Création..." : "Créer le produit"}
               </button>
             </div>
           </div>
@@ -530,14 +530,14 @@ export default function ProductsClient({
         >
           <div className="space-y-4">
             <div>
-              <Label>Designation</Label>
+              <Label>Désignation</Label>
               <Input
                 value={formData.designation}
                 onChange={(e) => setFormData({ ...formData, designation: e.target.value })}
               />
             </div>
             <div>
-              <Label>Categorie</Label>
+              <Label>Catégorie</Label>
               <Input
                 value={formData.categorie}
                 onChange={(e) => setFormData({ ...formData, categorie: e.target.value })}
@@ -603,7 +603,7 @@ export default function ProductsClient({
         <div className="p-6 text-center">
           <h3 className="mb-2 text-lg font-semibold">Confirmer la suppression</h3>
           <p className="mb-6 text-sm text-gray-500">
-            Etes-vous sur de vouloir supprimer ce produit ?
+            Êtes-vous sûr de vouloir supprimer ce produit ?
           </p>
           {actionMessage && <p className="mb-4 text-sm text-error-500">{actionMessage}</p>}
           <div className="flex justify-center gap-3">

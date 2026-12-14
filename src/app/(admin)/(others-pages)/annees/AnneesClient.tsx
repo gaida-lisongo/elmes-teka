@@ -54,7 +54,7 @@ function EmptyState({ onCreate }: { onCreate: () => void }) {
         onClick={onCreate}
         className="inline-flex items-center gap-2 rounded-lg bg-brand-500 px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-600"
       >
-        <PlusIcon /> Creer un exercice
+        <PlusIcon /> Créer un exercice
       </button>
     </div>
   );
@@ -94,7 +94,7 @@ function AnneeCard({
   const statusLabels: Record<string, string> = {
     PENDING: "En attente",
     ACTIVE: "Actif",
-    COMPLETED: "Cloture",
+    COMPLETED: "Clôture",
   };
 
   return (
@@ -133,7 +133,7 @@ function AnneeCard({
           </p>
         </div>
         <div>
-          <p className="text-xs text-gray-500">Depenses</p>
+          <p className="text-xs text-gray-500">Dépenses</p>
           <p className="text-sm font-semibold text-gray-800 dark:text-white/90">
             {annee.totalDepensesUSD} USD<br />{annee.totalDepensesCDF} CDF
           </p>
@@ -166,7 +166,7 @@ function AnneeCard({
         )}
         {annee.status === "PENDING" && annee.provider.orderNumber && (
           <button onClick={onVerify} disabled={busy} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-brand-500 hover:bg-brand-500/10 disabled:opacity-60">
-            {busy ? <Spinner className="h-3.5 w-3.5" label="Verification..." /> : "Verifier le paiement"}
+            {busy ? <Spinner className="h-3.5 w-3.5" label="Vérification..." /> : "Vérifier le paiement"}
           </button>
         )}
         {annee.status === "PENDING" && annee.provider.status === "FAILED" && (
@@ -176,7 +176,7 @@ function AnneeCard({
         )}
         {annee.status === "ACTIVE" && (
           <button onClick={onComplete} disabled={busy} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-warning-500 hover:bg-warning-500/10 disabled:opacity-60">
-            {busy ? <Spinner className="h-3.5 w-3.5" label="Cloture..." /> : "Cloturer"}
+            {busy ? <Spinner className="h-3.5 w-3.5" label="Clôture..." /> : "Clôturer"}
           </button>
         )}
         {annee.status === "ACTIVE" && annee.plan !== "PREMIUM" && <button onClick={onUpgrade} className="rounded-lg px-3 py-1.5 text-xs font-medium text-brand-500">Gérer la formule</button>}
@@ -341,7 +341,7 @@ export default function AnneesClient({
     const active = res.success && res.data.status === "ACTIVE";
     setNotice({
       variant: active ? "success" : res.success ? "info" : "error",
-      title: active ? "Paiement confirme" : res.success ? "Paiement en cours" : "Verification impossible",
+      title: active ? "Paiement confirmé" : res.success ? "Paiement en cours" : "Vérification impossible",
       message: res.message,
     });
   };
@@ -351,7 +351,7 @@ export default function AnneesClient({
     const res = await completeAnnee(anneeId);
     if (res.success) await refreshData();
     setBusyId(null);
-    setNotice({ variant: res.success ? "success" : "error", title: res.success ? "Exercice cloture" : "Cloture impossible", message: res.message });
+    setNotice({ variant: res.success ? "success" : "error", title: res.success ? "Exercice clôturé" : "Clôture impossible", message: res.message });
   };
 
   const handleSetActive = async (anneeId: string) => {
@@ -450,14 +450,14 @@ export default function AnneesClient({
       )}
       <ResourcePageShell
         title="Exercices"
-        description="Gerer les exercices comptables de votre entreprise"
+        description="Gérer les exercices comptables de votre entreprise"
         metrics={
           metrics ? (
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
               <MetricCard label="Total exercices" value={metrics.total} />
               <MetricCard label="Exercice courant" value={metrics.courant ?? "Aucun"} />
               <MetricCard label="Recettes USD" value={metrics.totalRecettesUSD} />
-              <MetricCard label="Depenses USD" value={metrics.totalDepensesUSD} />
+              <MetricCard label="Dépenses USD" value={metrics.totalDepensesUSD} />
             </div>
           ) : null
         }
@@ -548,7 +548,7 @@ export default function AnneesClient({
       <Drawer loading={actionLoading}
         isOpen={createDrawerOpen}
         onClose={() => setCreateDrawerOpen(false)}
-        title="Creer un exercice"
+        title="Créer un exercice"
         description="Definissez la periode de l'exercice comptable."
       >
         <div className="space-y-4">
@@ -584,7 +584,7 @@ export default function AnneesClient({
             </select>
           </div>
           <div>
-            <Label>Telephone Mobile Money *</Label>
+            <Label>Téléphone Mobile Money *</Label>
             <Input
               value={formData.phone}
               onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
@@ -627,7 +627,7 @@ export default function AnneesClient({
           </div>
           {actionMessage && <p className="text-sm text-error-500">{actionMessage}</p>}
           <Button className="w-full" onClick={handleCreate} loading={actionLoading} disabled={priceLoading}>
-            {actionLoading ? "Envoi de la demande de paiement..." : price?.amount === 0 ? "Activer l'exercice offert" : "Creer et payer"}
+            {actionLoading ? "Envoi de la demande de paiement..." : price?.amount === 0 ? "Activer l'exercice offert" : "Créer et payer"}
           </Button>
         </div>
       </Drawer>
@@ -651,7 +651,7 @@ export default function AnneesClient({
             </select>
           </div>
           <div>
-            <Label>Telephone Mobile Money *</Label>
+            <Label>Téléphone Mobile Money *</Label>
             <Input
               value={formData.phone}
               onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
@@ -737,7 +737,7 @@ export default function AnneesClient({
         <div className="p-6 text-center">
           <h3 className="mb-2 text-lg font-semibold">Confirmer la suppression</h3>
           <p className="mb-6 text-sm text-gray-500">
-            Etes-vous sur de vouloir supprimer cet exercice ?
+            Êtes-vous sûr de vouloir supprimer cet exercice ?
           </p>
           {actionMessage && <p className="mb-4 text-sm text-error-500">{actionMessage}</p>}
           <div className="flex justify-center gap-3">

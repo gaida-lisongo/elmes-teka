@@ -8,7 +8,7 @@ const RAW = require('path').join(TMP_ROOT, 'raw');
 fs.mkdirSync(RAW, { recursive: true });
 const VP = { width: 1280, height: 800 };
 const dlg = (p) => p.locator('[role=dialog]').last();
-const B = (p, name) => p.locator(`button:has-text("${name}")`).first();
+const B = (p, name) => p.locator('button').filter({ hasText: name }).first();
 const go = async (p, path) => { await p.goto(BASE + path, { waitUntil: 'networkidle' }); await M.install(p); await p.waitForTimeout(700); };
 const safe = async (label, fn) => { try { await fn(); } catch (e) { console.log('  step fail', label, e.message.split('\n')[0]); } };
 
@@ -41,7 +41,7 @@ const SCENES = {
     await M.caption(p, 'Votre numéro Mobile Money et, si vous en avez un, votre code promo', 'Étape 3 · Le paiement');
     await safe('phone', () => M.type(p, dlg(p).locator('input[placeholder*="243"]').first(), '0812345678'));
     await safe('prix', () => M.ring(p, dlg(p).getByText('Abonnement annuel').locator('xpath=..'), 1800));
-    await safe('payer', () => M.ring(p, B(p, 'Creer et payer'), 1600));
+    await safe('payer', () => M.ring(p, B(p, /Cr[ée]er et payer/i), 1600));
     await M.caption(p, 'Validez la demande reçue sur votre téléphone : l’exercice s’active tout seul dès la confirmation', 'Résultat');
     await p.waitForTimeout(2600);
   } },
@@ -71,7 +71,7 @@ const SCENES = {
     await M.caption(p, 'Choisissez l’exercice et les articles vendus dans cette boutique', 'Étape 3 · Associer les articles');
     await p.waitForTimeout(2600);
     await p.keyboard.press('Escape'); await p.waitForTimeout(600);
-    await safe('capitaux', () => M.ring(p, B(p, 'Gerer les capitaux'), 1500));
+    await safe('capitaux', () => M.ring(p, B(p, /G[ée]rer les capitaux/i), 1500));
     await M.caption(p, '« Gérer les capitaux » : le capital investi, pour mesurer la rentabilité', 'Étape 4 · Le capital');
     await p.waitForTimeout(2200);
   } },
@@ -93,7 +93,7 @@ const SCENES = {
     await M.title(p, 'Vendeur et gestionnaire', 'Déclarer une dépense', 'Le vendeur déclare, le gestionnaire valide');
     await M.caption(p, 'Les dépenses de la boutique et leur statut', 'Étape 1 · Vos dépenses');
     await p.waitForTimeout(1200);
-    await M.click(p, B(p, 'Nouvelle depense'));
+    await M.click(p, B(p, /Nouvelle d[ée]pense/i));
     await M.caption(p, 'Une ligne par dépense : libellé, montant, observation', 'Étape 2 · La déclaration');
     await safe('libelle', () => M.type(p, dlg(p).locator('input[placeholder*="Libelle"]').first(), 'Transport marchandises'));
     await safe('montant', () => M.type(p, dlg(p).locator('input[placeholder="Montant"]').first(), '15000'));

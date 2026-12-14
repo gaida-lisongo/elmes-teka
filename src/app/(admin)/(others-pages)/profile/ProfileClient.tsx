@@ -131,7 +131,7 @@ export default function ProfileClient({ session }: { session: any }) {
             />
           </div>
           <div>
-            <Label>Telephone</Label>
+            <Label>Téléphone</Label>
             <Input
               value={telephone}
               onChange={(e) => setTelephone(e.target.value)}
@@ -154,7 +154,7 @@ export default function ProfileClient({ session }: { session: any }) {
             {saving ? "Enregistrement..." : "Enregistrer"}
           </button>
           {success && (
-            <span className="text-sm text-success-500">Modifications enregistrees.</span>
+            <span className="text-sm text-success-500">Modifications enregistrées.</span>
           )}
         </div>
 

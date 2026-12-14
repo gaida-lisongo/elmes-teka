@@ -22,7 +22,7 @@ const T = {
   'stores': async (p) => { await go(p, '/stores'); await shot(p, 'tenant-stores'); },
   'stores-create': async (p) => { await go(p, '/stores'); await btn(p, 'Nouveau point de vente').click(); await dialog(p).waitFor(); await fillIn(p, 0, 'Boutique Matonge'); await shot(p, 'tenant-stores-create'); },
   'stores-products': async (p) => { await go(p, '/stores'); await btn(p, 'Associer produits').click(); await dialog(p).waitFor(); await shot(p, 'tenant-stores-products', { wait: 1500 }); },
-  'stores-capital': async (p) => { await go(p, '/stores'); await btn(p, 'Gerer les capitaux').click(); await dialog(p).waitFor(); await shot(p, 'tenant-stores-capital', { wait: 1500 }); },
+  'stores-capital': async (p) => { await go(p, '/stores'); await btn(p, /G[ée]rer les capitaux/i).click(); await dialog(p).waitFor(); await shot(p, 'tenant-stores-capital', { wait: 1500 }); },
   'stores-detail': async (p) => { await go(p, '/stores'); await btn(p, 'Voir').click(); await dialog(p).waitFor(); await shot(p, 'tenant-stores-detail', { wait: 1800 }); },
   'products': async (p) => { await go(p, '/products'); await shot(p, 'tenant-products'); },
   'products-create': async (p) => { await go(p, '/products'); await btn(p, 'Nouveau produit').click(); await dialog(p).waitFor(); await fillIn(p, 0, 'Pagne Wax 6 yards'); await fillIn(p, 1, 'Textile'); await shot(p, 'tenant-products-create'); },
@@ -47,7 +47,7 @@ const S = {
   'ventes': async (p) => { await go(p, '/commandes/2026'); await shot(p, 'saler-ventes'); },
   'ventes-create': async (p) => { await go(p, '/commandes/2026'); await btn(p, 'Nouvelle vente').click(); await dialog(p).waitFor(); await shot(p, 'saler-ventes-create', { wait: 1500 }); },
   'depenses': async (p) => { await go(p, '/depenses/2026'); await shot(p, 'saler-depenses'); },
-  'depenses-create': async (p) => { await go(p, '/depenses/2026'); await btn(p, 'Nouvelle depense').click(); await dialog(p).waitFor(); await shot(p, 'saler-depenses-create', { wait: 1200 }); },
+  'depenses-create': async (p) => { await go(p, '/depenses/2026'); await btn(p, /Nouvelle d[ée]pense/i).click(); await dialog(p).waitFor(); await shot(p, 'saler-depenses-create', { wait: 1200 }); },
   'stocks': async (p) => { await go(p, '/stocks/2026'); await shot(p, 'saler-stocks'); },
   'stocks-create': async (p) => { await go(p, '/stocks/2026'); await btn(p, 'Nouvelle demande').click(); await dialog(p).waitFor(); await shot(p, 'saler-stocks-create', { wait: 1200 }); },
 };

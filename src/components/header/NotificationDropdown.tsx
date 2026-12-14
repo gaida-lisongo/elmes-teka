@@ -127,6 +127,8 @@ export default function NotificationDropdown() {
     <div className="relative">
       <button
         onClick={() => setOpen(!open)}
+        aria-label="Notifications"
+        aria-expanded={open}
         className="relative flex h-11 w-11 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-500 transition-colors hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-900 dark:hover:bg-white/[0.05]"
       >
         <BellIcon />
@@ -153,6 +155,7 @@ export default function NotificationDropdown() {
           </div>
           <button
             onClick={() => setOpen(false)}
+            aria-label="Fermer les notifications"
             className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-800"
           >
             <CloseIcon />

@@ -59,7 +59,7 @@ export default async function DashboardPage({
           <h1 className="text-xl font-bold text-gray-900 dark:text-white">
             Tableau de bord
           </h1>
-          <p className="mt-0.5 text-sm capitalize text-gray-400 dark:text-gray-500">
+          <p className="mt-0.5 text-sm first-letter:uppercase text-gray-400 dark:text-gray-500">
             {today}
           </p>
         </div>

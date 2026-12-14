@@ -126,7 +126,7 @@ export const GUIDE_TOPICS: GuideTopic[] = [
     summary: "Chaque boutique, dépôt ou agence a sa propre fiche, ses vendeurs, ses articles et son stock.",
     benefit: "Vous comparez vos boutiques et vous savez ce qui se passe dans chacune, même à distance.",
     duration: "5 min par boutique",
-    where: "Menu › Points de ventes",
+    where: "Menu › Points de vente",
     prerequisites: ["Un exercice actif"],
     video: "points-de-vente",
     steps: [
@@ -187,7 +187,7 @@ export const GUIDE_TOPICS: GuideTopic[] = [
       },
       {
         title: "Le rendre disponible en boutique",
-        text: "Associez l'article aux boutiques qui le vendent (Points de ventes › Associer produits) puis approvisionnez le stock.",
+        text: "Associez l'article aux boutiques qui le vendent (Points de vente › Associer produits) puis approvisionnez le stock.",
       },
     ],
     faq: [

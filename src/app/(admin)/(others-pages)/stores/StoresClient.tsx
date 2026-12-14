@@ -51,7 +51,7 @@ function EmptyState({ onCreate }: { onCreate: () => void }) {
         onClick={onCreate}
         className="inline-flex items-center gap-2 rounded-lg bg-brand-500 px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-600"
       >
-        <PlusIcon /> Creer un point de vente
+        <PlusIcon /> Créer un point de vente
       </button>
     </div>
   );
@@ -105,11 +105,11 @@ function StoreCard({
           <p className="text-sm font-semibold">{store.chiffreAffaires}</p>
         </div>
         <div>
-          <p className="text-xs text-gray-500">Depenses</p>
+          <p className="text-xs text-gray-500">Dépenses</p>
           <p className="text-sm font-semibold">{store.depenses}</p>
         </div>
         <div>
-          <p className="text-xs text-gray-500">Resultat</p>
+          <p className="text-xs text-gray-500">Résultat</p>
           <p className={`text-sm font-semibold ${store.chiffreAffaires - store.depenses >= 0 ? "text-success-500" : "text-error-500"}`}>
             {store.chiffreAffaires - store.depenses}
           </p>
@@ -126,7 +126,7 @@ function StoreCard({
           Associer produits
         </button>
         <button onClick={onCapitals} className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium text-brand-500 hover:bg-brand-500/10">
-          Gerer les capitaux
+          Gérer les capitaux
         </button>
         <button onClick={onArchive} className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium text-warning-500 hover:bg-warning-500/10">
           Archiver
@@ -482,7 +482,7 @@ export default function StoresClient({
     <>
       <ResourcePageShell
         title="Points de vente"
-        description="Gerer les points de vente de votre entreprise"
+        description="Gérer les points de vente de votre entreprise"
         metrics={
           metrics ? (
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -582,14 +582,14 @@ export default function StoresClient({
         loading={actionLoading || verificationLoading}
         isOpen={createDrawerOpen}
         onClose={() => setCreateDrawerOpen(false)}
-        title="Creer un point de vente"
+        title="Créer un point de vente"
         description="Renseignez les informations du point de vente."
       >
         {createStep === 1 && (
           <div className="space-y-4">
             <h4 className="font-medium text-gray-800 dark:text-white/90">Informations</h4>
             <div>
-              <Label>Designation *</Label>
+              <Label>Désignation *</Label>
               <Input
                 value={createInfo.designation}
                 onChange={(e) => setCreateInfo({ ...createInfo, designation: e.target.value })}
@@ -619,14 +619,14 @@ export default function StoresClient({
               disabled={actionLoading}
               className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-50"
             >
-              {actionLoading ? "Creation..." : "Creer"}
+              {actionLoading ? "Création..." : "Créer"}
             </button>
           </div>
         )}
 
         {createStep === 2 && (
           <div className="space-y-4">
-            <h4 className="font-medium text-gray-800 dark:text-white/90">Etape 2: Paiement</h4>
+            <h4 className="font-medium text-gray-800 dark:text-white/90">Étape 2: Paiement</h4>
             <p className="text-sm text-gray-500">
               La creation d'un point de vente coute <strong>50 USD</strong>.
             </p>
@@ -642,7 +642,7 @@ export default function StoresClient({
               </select>
             </div>
             <div>
-              <Label>Telephone Mobile Money *</Label>
+              <Label>Téléphone Mobile Money *</Label>
               <Input
                 value={createInfo.phone}
                 onChange={(e) => setCreateInfo({ ...createInfo, phone: e.target.value })}
@@ -650,7 +650,7 @@ export default function StoresClient({
               />
             </div>
             <p className="text-xs text-gray-500">
-              Reference: {storeRef}
+              Référence: {storeRef}
             </p>
             {actionMessage && <p className="text-sm text-error-500">{actionMessage}</p>}
             <div className="flex gap-3 pt-2">
@@ -673,7 +673,7 @@ export default function StoresClient({
 
         {createStep === 3 && (
           <div className="space-y-4">
-            <h4 className="font-medium text-gray-800 dark:text-white/90">Etape 3: Verification</h4>
+            <h4 className="font-medium text-gray-800 dark:text-white/90">Étape 3: Vérification</h4>
             <p className="text-sm text-gray-500">
               Order Number: <strong>{orderNumber}</strong>
             </p>
@@ -702,7 +702,7 @@ export default function StoresClient({
                 disabled={verificationLoading}
                 className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-50"
               >
-                {verificationLoading ? "Verification..." : "Verifier le paiement"}
+                {verificationLoading ? "Vérification..." : "Vérifier le paiement"}
               </button>
             </div>
           </div>
@@ -718,7 +718,7 @@ export default function StoresClient({
       >
         <div className="space-y-4">
           <div>
-            <Label>Designation</Label>
+            <Label>Désignation</Label>
             <Input
               value={editData.designation}
               onChange={(e) => setEditData({ ...editData, designation: e.target.value })}
@@ -759,7 +759,7 @@ export default function StoresClient({
                 Informations generales
               </summary>
               <div className="grid grid-cols-2 gap-4 border-t border-gray-100 p-4 dark:border-gray-800">
-                <div><Label>Reference</Label><p className="text-sm">{viewStore.reference}</p></div>
+                <div><Label>Référence</Label><p className="text-sm">{viewStore.reference}</p></div>
                 <div><Label>Statut</Label><p className="text-sm">{viewStore.status}</p></div>
                 <div className="col-span-2">
                   <Label>Description</Label>
@@ -789,11 +789,11 @@ export default function StoresClient({
 
             <details className="group rounded-xl border border-gray-200 dark:border-gray-700">
               <summary className="cursor-pointer list-none px-4 py-3 text-sm font-medium text-gray-800 dark:text-white/90">
-                Produits associes ({storeProducts.length})
+                Produits associés ({storeProducts.length})
               </summary>
               <div className="space-y-2 border-t border-gray-100 p-4 dark:border-gray-800">
                 {storeProducts.length === 0 ? (
-                  <p className="text-sm text-gray-500">Aucun produit associe.</p>
+                  <p className="text-sm text-gray-500">Aucun produit associé.</p>
                 ) : storeProducts.map((sp) => (
                   <details key={`${sp.productId}-${sp.anneeId}`} className="rounded-lg border border-gray-200 dark:border-gray-700">
                     <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2 text-sm font-medium">
@@ -804,7 +804,7 @@ export default function StoresClient({
                       <p className="text-xs text-gray-500">{sp.anneeLabel}</p>
                       <div className="flex flex-wrap items-end gap-3">
                         <div className="min-w-32 flex-1">
-                          <Label>Quantite en stock</Label>
+                          <Label>Quantité en stock</Label>
                           <Input
                             type="number"
                             min="0"
@@ -908,7 +908,7 @@ export default function StoresClient({
                   onChange={(e) => setCapitalForm({ ...capitalForm, anneeId: e.target.value })}
                   className="h-11 w-full rounded-lg border border-gray-300 px-4 text-sm dark:border-gray-700 dark:bg-gray-900"
                 >
-                  <option value="">Selectionner un exercice actif</option>
+                  <option value="">Sélectionner un exercice actif</option>
                   {availableAnnees.map((annee) => (
                     <option key={annee.id} value={annee.id}>{annee.label}</option>
                   ))}
@@ -945,7 +945,7 @@ export default function StoresClient({
                 >
                   <option value="PENDING">En attente</option>
                   <option value="ACTIVE">Actif</option>
-                  <option value="CLOSED">Cloture</option>
+                  <option value="CLOSED">Clôture</option>
                   <option value="CANCELLED">Annule</option>
                 </select>
               </div>
@@ -988,7 +988,7 @@ export default function StoresClient({
               onChange={(e) => setSelectedAnneeId(e.target.value)}
               className="h-11 w-full rounded-lg border border-gray-300 px-4 text-sm dark:border-gray-700 dark:bg-gray-900"
             >
-              <option value="">Selectionner un exercice</option>
+              <option value="">Sélectionner un exercice</option>
               {availableAnnees.map((a) => (
                 <option key={a.id} value={a.id}>{a.label}</option>
               ))}

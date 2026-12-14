@@ -10,7 +10,9 @@ import type { MenuAppSection } from "@/layout/AppSidebar";
 import type { Plan } from "@/lib/payments/plans";
 
 function formatAnneeLabel(debut: Date, fin: Date): string {
-  return `${debut.getFullYear()} - ${fin.getFullYear()}`;
+  const from = debut.getFullYear();
+  const to = fin.getFullYear();
+  return from === to ? `Exercice ${from}` : `${from} - ${to}`;
 }
 
 export default async function AdminLayout({
@@ -90,7 +92,7 @@ export default async function AdminLayout({
       },
       {
         icon: "folder",
-        name: "Points de ventes",
+        name: "Points de vente",
         path: "/stores",
       },
       {

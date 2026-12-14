@@ -48,7 +48,7 @@ function EmptyState({ onCreate }: { onCreate: () => void }) {
         onClick={onCreate}
         className="inline-flex items-center gap-2 rounded-lg bg-brand-500 px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-600"
       >
-        <PlusIcon /> Creer un agent
+        <PlusIcon /> Créer un agent
       </button>
     </div>
   );
@@ -324,7 +324,7 @@ export default function AgentsClient({
     <>
       <ResourcePageShell
         title="Agents"
-        description="Gerer les agents commerciaux de votre entreprise"
+        description="Gérer les agents commerciaux de votre entreprise"
         metrics={
           metrics ? (
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -432,7 +432,7 @@ export default function AgentsClient({
       <Drawer loading={actionLoading}
         isOpen={createDrawerOpen}
         onClose={() => setCreateDrawerOpen(false)}
-        title="Creer un agent"
+        title="Créer un agent"
         description="Recherchez un utilisateur existant ou creez un nouveau compte."
       >
         {createStep === "search" && (
@@ -451,7 +451,7 @@ export default function AgentsClient({
                 onClick={() => setCreateStep("user-form")}
                 className="inline-flex items-center gap-2 rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-50 dark:border-gray-700"
               >
-                <PlusIcon /> Creer un nouvel utilisateur
+                <PlusIcon /> Créer un nouvel utilisateur
               </button>
             </div>
             {actionMessage && (
@@ -462,7 +462,7 @@ export default function AgentsClient({
 
         {createStep === "user-form" && (
           <div className="space-y-4">
-            <h4 className="font-medium text-gray-800 dark:text-white/90">Etape 1: Informations</h4>
+            <h4 className="font-medium text-gray-800 dark:text-white/90">Étape 1: Informations</h4>
             <div>
               <Label>Pseudo *</Label>
               <Input
@@ -473,7 +473,7 @@ export default function AgentsClient({
               />
             </div>
             <div>
-              <Label>Telephone *</Label>
+              <Label>Téléphone *</Label>
               <Input
                 value={newUserForm.telephone}
                 onChange={(e) => setNewUserForm({ ...newUserForm, telephone: e.target.value })}
@@ -516,7 +516,7 @@ export default function AgentsClient({
                 disabled={actionLoading}
                 className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-50"
               >
-                {actionLoading ? "Creation..." : "Creer l'agent"}
+                {actionLoading ? "Création..." : "Créer l'agent"}
               </button>
             </div>
           </div>
@@ -540,7 +540,7 @@ export default function AgentsClient({
               />
             </div>
             <div>
-              <Label>Telephone</Label>
+              <Label>Téléphone</Label>
               <Input
                 value={editForm.telephone}
                 onChange={(e) => setEditForm({ ...editForm, telephone: e.target.value })}
@@ -582,7 +582,7 @@ export default function AgentsClient({
             onChange={(e) => setAssignStoreId(e.target.value)}
             className="h-11 w-full rounded-lg border border-gray-300 px-4 text-sm dark:border-gray-700 dark:bg-gray-900"
           >
-            <option value="">Selectionner une boutique</option>
+            <option value="">Sélectionner une boutique</option>
             {stores.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.designation}
@@ -622,7 +622,7 @@ export default function AgentsClient({
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <Label>Telephone</Label>
+                <Label>Téléphone</Label>
                 <p className="text-sm">{selectedAgent.telephone}</p>
               </div>
               <div>
@@ -647,7 +647,7 @@ export default function AgentsClient({
         <div className="p-6 text-center">
           <h3 className="mb-2 text-lg font-semibold">Confirmer la suppression</h3>
           <p className="mb-6 text-sm text-gray-500">
-            Etes-vous sur de vouloir supprimer cet agent ? Cette action est irreversible.
+            Êtes-vous sûr de vouloir supprimer cet agent ? Cette action est irréversible.
           </p>
           {actionMessage && (
             <p className="mb-4 text-sm text-error-500">{actionMessage}</p>

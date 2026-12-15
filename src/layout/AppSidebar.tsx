@@ -167,7 +167,7 @@ const AppSidebar: React.FC<{ menuApp?: MenuAppSection[] }> = ({
     isMobileOpen,
     isHovered,
     setIsHovered,
-    toggleMobileSidebar,
+    closeMobileSidebar,
   } = useSidebar();
   const pathname = usePathname();
   const { currentSlug } = useExercice();
@@ -235,6 +235,7 @@ const AppSidebar: React.FC<{ menuApp?: MenuAppSection[] }> = ({
               <Link
                 href={hrefOf(nav) ?? nav.path}
                 prefetch={nav.path === "/" ? false : undefined}
+                onClick={closeMobileSidebar}
                 aria-current={isNavActive(nav) ? "page" : undefined}
                 title={!isExpanded && !isHovered ? nav.name : undefined}
                 className={`menu-item group ${
@@ -274,6 +275,7 @@ const AppSidebar: React.FC<{ menuApp?: MenuAppSection[] }> = ({
                   <li key={subItem.name}>
                     <Link
                       href={subItem.path}
+                      onClick={closeMobileSidebar}
                       className={`menu-dropdown-item ${
                         isActive(subItem.path)
                           ? "menu-dropdown-item-active"
@@ -333,9 +335,9 @@ const AppSidebar: React.FC<{ menuApp?: MenuAppSection[] }> = ({
   useEffect(() => {
     if (previousPath.current !== pathname) {
       previousPath.current = pathname;
-      if (isMobileOpen) toggleMobileSidebar();
+      closeMobileSidebar();
     }
-  }, [pathname, isMobileOpen, toggleMobileSidebar]);
+  }, [pathname, closeMobileSidebar]);
 
   useEffect(() => {
     // Check if the current path matches any submenu item
@@ -401,7 +403,7 @@ const AppSidebar: React.FC<{ menuApp?: MenuAppSection[] }> = ({
         }
         ${isMobileOpen ? "translate-x-0" : "-translate-x-full"}
         lg:translate-x-0`}
-      onMouseEnter={() => !isExpanded && setIsHovered(true)}
+      onMouseEnter={() => !isExpanded && !isMobileOpen && setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
       <div

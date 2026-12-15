@@ -48,6 +48,8 @@ La commune est celle du commerce, déclarée dans le formulaire. La séance du 1
 
 - **14/12 vers 21 h 50 :** ciblage de l'ensemble Perte resserré sur les 6 communes de la Session 1 (détail dans `visuels/meta-ids.md`). À partir de là, les nouvelles demandes des sessions 2 à 4 devraient se raréfier ; surveiller le CPL, qui peut monter sur une audience plus petite.
 
+- **15/12 vers 9 h, décision du fondateur :** aucune modification de la campagne jusqu'au 16/12 vers 20 h. Les analyses continuent (constat seulement, pas de nouvelle proposition de changement d'ici là). La pause au seuil de 60 en Session 1 reste autorisée.
+
 ## Procédure (à chaque analyse)
 
 1. Chiffres Meta par publicité : `meta_insights` > `get`, `object=campaign`, `object_id=52552047465790`, `level=ad`, `date_preset=maximum`, `fields=ad_name,adset_name,spend,impressions,inline_link_clicks,actions`, `action_types=lead,offsite_conversion.fb_pixel_lead,landing_page_view,link_click`. En cas d'erreur 1504043, réessayer avec `since`/`until` explicites.

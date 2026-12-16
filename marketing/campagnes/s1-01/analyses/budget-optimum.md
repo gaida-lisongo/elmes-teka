@@ -65,3 +65,17 @@ Les trois restent très loin du coût d'acquisition maximum (50 $). Le CPL monte
 - Le taux de vente réel sur place.
 - Le coût de la salle et de la logistique, à ajouter au coût d'acquisition.
 - Le taux de renouvellement (si les clients renouvellent, la valeur passe à 100 $ ou plus et le coût d'acquisition acceptable double).
+
+## Simulation « ville entière à 10 $ par jour » (16/12)
+
+Données ajoutées par le fondateur : salle de 31 à 60 places à 30 $/h (budget 100 $ par séance) ou, à défaut, salle de 21 à 30 places à 20 $/h pour deux séances le même jour (40 $, 60 places). Présence = QR scanné.
+
+Méthode : simulation Monte-Carlo (200 000 tirages, `.claude/skills/elmes-data/scripts/simulation_ville.py`). CPL ville entière tiré autour de 0,58 $ (Perte en ville entière : 0,46 $, majoré de 25 % pour un budget doublé) ; répartition des inscrits entre les 4 sessions tirée d'après les 34 inscrits réels (32 / 18 / 32 / 18 %) ; présence autour de 50 % ; vente autour de 10 % ; 50 présents au plus par séance ; 4 séances (une par session). Fourchettes : 10e - 90e centile.
+
+| Durée | Budget pub | Inscrits | Inscrits Session 1 | Clients (4 séances) | P(au moins 10 clients) | Coût total (salles 100 $ / 40 $) | Coût par client médian (100 $ / 40 $) |
+|---|---|---|---|---|---|---|---|
+| 7 jours | 70 $ | 83 - 122 - 177 | 23 - 38 - 60 | 2 - 6 - 12 | 19 % | 470 $ / 230 $ | 78 $ / 38 $ |
+| 10 jours | 100 $ | 119 - 174 - 251 | 32 - 54 - 86 | 3 - 8 - 16 | 38 % | 500 $ / 260 $ | 62 $ / 32 $ |
+| 14 jours | 140 $ | 168 - 244 - 351 | 46 - 75 - 120 | 4 - 11 - 21 | 58 % | 540 $ / 300 $ | 49 $ / 27 $ |
+
+Lecture : à 10 $ par jour sur toute la ville, la publicité remplit les 4 séances à la fois. Le poste de coût principal devient la salle, pas la publicité. Avec des salles à 100 $, le coût par client dépasse 50 $ sous 14 jours ; avec la formule 2 x 30 places (40 $), il reste sous 40 $ dès 7 jours et vers 27 $ à 14 jours.

@@ -35,7 +35,14 @@ Rappels de la charte : vouvoiement, pas d'emoji, pas de faux témoignage, pas de
 | Ne pas réduire la zone à quelques communes : l'audience devient trop petite pour le budget et le CPL ne baisse pas. Viser la ville et trier ensuite par commune. | Zone de 6 communes : environ 3 $ dépensés sur 5 $ par jour. Ville entière : environ 0,23 $ par demande et 3 demandes par heure. | S1-01 |
 | Un seul ensemble bien doté par objectif plutôt que plusieurs ensembles à 2 $ : chaque ensemble doit pouvoir atteindre environ 50 demandes par semaine. | Voir `s1-01/analyses/budget-optimum.md`. | S1-01 |
 
-## 5. À tester dans la prochaine campagne
+## 5. Écriture des textes et scripts
+
+| Règle | Preuve | Campagne |
+|---|---|---|
+| Les scripts de vidéo et les textes de carrousel de S1-01 étaient mal écrits, de l'avis du fondateur à la réécoute. Aucun script ni texte de publicité ne part sans passer par le skill `ad-creative` (accroches, variantes, hypothèse de test) puis une relecture `humanizer`, et une validation du fondateur. | Vidéo Perte : CTR 1,75 % ; carrousels : 1 demande pour 3,82 $ au total. | S1-01 |
+| Pour un script vidéo : une seule idée, la perte chiffrée dans la première phrase, l'appel à l'action à l'écran dès 3 secondes, 15 secondes au plus, lu à voix haute avant production. | Même source. | S1-01 (à confirmer) |
+
+## 6. À tester dans la prochaine campagne
 
 - Vidéo Perte avec l'appel à l'action dès les 3 premières secondes, face à la vidéo actuelle.
 - Deux statiques Perte avec deux chiffres de perte différents, pour savoir quel chiffre accroche.
@@ -43,4 +50,5 @@ Rappels de la charte : vouvoiement, pas d'emoji, pas de faux témoignage, pas de
 
 ## Journal des mises à jour
 
+- 16/12/2026 : ajout de la section « Écriture des textes et scripts » (scripts vidéo et carrousel jugés mal écrits par le fondateur).
 - 16/12/2026 : création à partir de S1-01 (45 demandes, 18,19 $).

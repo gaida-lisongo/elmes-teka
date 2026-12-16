@@ -77,3 +77,12 @@ avec suggestions Petites entreprises / Entrepreneuriat / Retail ; Facebook + Ins
 - C · Perte (`52552050873190`) : budget 5 $ → 3 $ par jour. Zone inchangée (6 points de la Session 1).
 - B · Liberté (`52552048277990`) : réactivé à 2 $ par jour, sur la même zone que Perte (6 points de la Session 1). Choisi parmi les ensembles en pause parce que c'est le seul qui avait produit une demande (1, contre 0 pour Paix). Ses 4 publicités (statique, carrousel, GIF, vidéo) sont actives.
 - Budget total de la campagne inchangé : 5 $ par jour.
+
+## Changement du 16/12 vers 13 h 10 (accord du fondateur)
+
+Le fondateur réserve une salle de 40 à 50 places (25 $ pour 2 h) pour le 19/12 : la séance s'ouvre à tout Kinshasa.
+
+- C · Perte (`52552050873190`) : zone ville entière (Kinshasa, rayon 30 km), 10 $ par jour, fin programmée le 19/12 à 12 h. Carrousel Perte (`52552061793790`) en pause ; statique, GIF et vidéo actifs.
+- B · Liberté (`52552048277990`) : en pause.
+- A · Paix : toujours en pause.
+- Un seul ensemble actif : pas de CBO (inutile avec un ensemble, et trop peu de temps pour l'apprentissage entre ensembles).

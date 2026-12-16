@@ -54,6 +54,8 @@ La commune est celle du commerce, déclarée dans le formulaire. La séance du 1
 
 - **16/12 vers 13 h 10, décision du fondateur :** séance du 19/12 ouverte à tout Kinshasa (salle de 40 à 50 places). **Nouvelle règle d'arrêt : 90 inscrits au total (hors refusés), toutes sessions confondues** ; elle remplace le seuil de 60 en Session 1. Le signaler à partir de 75. Seul ensemble actif : Perte, ville entière, 10 $ par jour, fin le 19/12 à 12 h. À partir du 17/12 au soir, le fondateur appelle les invités, confirmés et demandes pour fixer la présence définitive.
 
+- **16/12 vers 17 h 40, décision du fondateur : plus de règle d'arrêt sur le nombre d'inscrits.** La campagne continue même à 200 inscrits et s'arrête seulement le 19/12 à 12 h (fin programmée de l'ensemble Perte). Aucune mise en pause n'est plus autorisée d'avance.
+
 ## Procédure (à chaque analyse)
 
 1. Chiffres Meta par publicité : `meta_insights` > `get`, `object=campaign`, `object_id=52552047465790`, `level=ad`, `date_preset=maximum`, `fields=ad_name,adset_name,spend,impressions,inline_link_clicks,actions`, `action_types=lead,offsite_conversion.fb_pixel_lead,landing_page_view,link_click`. En cas d'erreur 1504043, réessayer avec `since`/`until` explicites.

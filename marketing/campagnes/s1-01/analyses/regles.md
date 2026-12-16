@@ -67,7 +67,8 @@ La commune est celle du commerce, déclarée dans le formulaire. La séance du 1
      --rapport marketing/campagnes/s1-01/analyses/rapports/<AAAA-MM-JJ-HHhMM>.md
    ```
 4. Ajouter en fin de rapport une section **« Lecture et recommandations »** : évolution depuis le rapport précédent (`journal.csv`), session en tête et pourquoi, angle qui convertit le mieux, ce que cela change pour la présentation et la démonstration (voir `docs/conference-s1/`), limites (retard Meta, petits nombres).
-5. Commit et push sur la branche de travail (aucune donnée personnelle dans les rapports : seulement des agrégats). Résumer en 5 lignes au fondateur.
+5. Mettre à jour `marketing/campagnes/guide-creatives.md` : ajouter ou corriger les règles (angle, format, message, diffusion) selon les nouveaux chiffres, avec leur preuve, marquer « à confirmer » celles qui reposent sur peu de demandes, et ajouter une ligne au journal des mises à jour (décision du fondateur du 16/12).
+6. Commit et push sur la branche de travail (aucune donnée personnelle dans les rapports : seulement des agrégats). Résumer en 5 lignes au fondateur.
 
 ## Fichiers
 

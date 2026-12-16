@@ -15,10 +15,11 @@ Rappels de la charte : vouvoiement, pas d'emoji, pas de faux témoignage, pas de
 
 | Règle | Preuve | Campagne |
 |---|---|---|
-| La **statique** est le format de base : c'est elle que Meta diffuse le plus et elle convertit le mieux en volume. | 32 demandes, CTR 5,1 %, 0,24 $ par demande. | S1-01 |
-| Le **GIF** (mouvement court, une seule idée) convertit au même coût que la statique avec un meilleur CTR. Toujours en prévoir un. | 8 demandes, CTR 5,8 %, 0,24 $ par demande. | S1-01 |
+| La **statique** est le format de base : c'est elle que Meta diffuse le plus et elle convertit le mieux en volume. | 37 demandes, CTR 5,2 %, 0,29 $ par demande (16/12 21 h). | S1-01 |
+| Le **GIF** (mouvement court, une seule idée) convertit au même coût que la statique avec un meilleur CTR, et il est mieux regardé que la vidéo. Toujours en prévoir un. | 8 demandes, CTR 5,8 %, 0,24 $ par demande ; 8,1 % des impressions regardées à 75 %. | S1-01 |
 | Le **carrousel** coûte cher pour peu de demandes. Ne pas en faire, sauf pour montrer un produit en plusieurs écrans. | 1 demande pour 2,19 $ (Perte) ; 0 sur Paix et Liberté. | S1-01 |
 | La **vidéo** retient l'attention mais fait peu cliquer **(à confirmer)**. Mettre l'appel à l'action (« Inscription gratuite », lieu, date) **à l'écran dès les 3 premières secondes** et le répéter à la fin ; garder la vidéo courte (15 s au plus). | Vidéo Perte le 16/12 : 25 % de visionnages de 3 s, 6 % des impressions jusqu'à 75 %, mais CTR 1,75 % et 2 pages vues pour 7 clics. Au total 2 demandes à 0,74 $. | S1-01 |
+| Quand le budget monte, Meta concentre la dépense sur la statique et laisse le GIF et la vidéo de côté. Pour vraiment tester un format, lui donner son propre ensemble (ou une règle de répartition), sinon il ne reçoit pas assez d'impressions pour être jugé. | 16/12, 16 h 34 - 21 h 34 : 2,84 $ sur 2,87 $ dépensés sur la statique. | S1-01 (à confirmer) |
 | Ne pas mettre 4 formats dans un ensemble à petit budget : Meta n'en diffuse qu'un ou deux. Au-dessous de 5 $ par jour, 2 formats par ensemble au plus (statique + GIF). | À 2 $ par jour, GIF et vidéo n'ont presque pas été diffusés les deux premiers jours. | S1-01 |
 
 ## 3. Message
@@ -50,5 +51,6 @@ Rappels de la charte : vouvoiement, pas d'emoji, pas de faux témoignage, pas de
 
 ## Journal des mises à jour
 
+- 16/12/2026 21 h 34 : statique et GIF mis à jour (37 et 8 demandes) ; nouvelle règle : Meta concentre le budget sur la statique, un format à tester doit avoir son propre ensemble.
 - 16/12/2026 : ajout de la section « Écriture des textes et scripts » (scripts vidéo et carrousel jugés mal écrits par le fondateur).
 - 16/12/2026 : création à partir de S1-01 (45 demandes, 18,19 $).

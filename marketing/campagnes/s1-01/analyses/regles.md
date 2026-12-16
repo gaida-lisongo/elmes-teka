@@ -50,6 +50,8 @@ La commune est celle du commerce, déclarée dans le formulaire. La séance du 1
 
 - **15/12 vers 9 h, décision du fondateur :** aucune modification de la campagne jusqu'au 16/12 vers 20 h. Les analyses continuent (constat seulement, pas de nouvelle proposition de changement d'ici là). La pause au seuil de 60 en Session 1 reste autorisée.
 
+- **16/12 vers 8 h 20, décision du fondateur (lève le gel) :** Perte à 3 $ par jour, Liberté réactivé à 2 $ par jour sur la même zone. La règle d'arrêt à 60 inscrits en Session 1 s'applique désormais aux deux ensembles actifs (`52552050873190` et `52552048277990`).
+
 ## Procédure (à chaque analyse)
 
 1. Chiffres Meta par publicité : `meta_insights` > `get`, `object=campaign`, `object_id=52552047465790`, `level=ad`, `date_preset=maximum`, `fields=ad_name,adset_name,spend,impressions,inline_link_clicks,actions`, `action_types=lead,offsite_conversion.fb_pixel_lead,landing_page_view,link_click`. En cas d'erreur 1504043, réessayer avec `since`/`until` explicites.

@@ -70,3 +70,10 @@ avec suggestions Petites entreprises / Entrepreneuriat / Retail ; Facebook + Ins
   - Kintambo : -4.327, 15.272, rayon 1,5 km
   - Ngaliema : -4.365, 15.250, rayon 3 km
 - Budget inchangé (5 $ par jour), même âge, mêmes centres d'intérêt, mêmes placements. Coordonnées approximatives des centres de communes : quelques personnes des communes voisines peuvent encore être touchées.
+
+## Changement du 16/12 vers 8 h 20 (demande du fondateur)
+
+- Le compte publicitaire était bloqué depuis la soirée du 15/12 (solde impayé de 4,53 $). Le fondateur l'a réglé : compte de nouveau actif.
+- C · Perte (`52552050873190`) : budget 5 $ → 3 $ par jour. Zone inchangée (6 points de la Session 1).
+- B · Liberté (`52552048277990`) : réactivé à 2 $ par jour, sur la même zone que Perte (6 points de la Session 1). Choisi parmi les ensembles en pause parce que c'est le seul qui avait produit une demande (1, contre 0 pour Paix). Ses 4 publicités (statique, carrousel, GIF, vidéo) sont actives.
+- Budget total de la campagne inchangé : 5 $ par jour.

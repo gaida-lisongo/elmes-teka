@@ -67,7 +67,8 @@ export default function TenantsClient({
   }
 
   function openPlan(t: TenantRow) {
-    setPlanInput((t.activeAnnee?.plan ?? t.plan) as "STARTER" | "BUSINESS" | "PREMIUM");
+    const current = t.plan in PLAN_COLOR ? t.plan : t.preferredPlan in PLAN_COLOR ? t.preferredPlan : "STARTER";
+    setPlanInput(current as "STARTER" | "BUSINESS" | "PREMIUM");
     setFeedback(null);
     setModal({ kind: "plan", tenant: t });
   }
@@ -101,12 +102,17 @@ export default function TenantsClient({
       setFeedback({ ok: false, msg: "Aucun exercice actif trouvé pour ce tenant." });
       return;
     }
+    if (tenant.subscription !== "PAID" && tenant.subscription !== "FREE") {
+      setFeedback({ ok: false, msg: "Impossible de changer le plan : l'exercice n'est pas payé." });
+      return;
+    }
     startTransition(async () => {
       const res = await adminUpdateTenantPlan(tenant.id, tenant.activeAnnee!.id, planInput);
       setFeedback({ ok: res.success, msg: res.message });
       if (res.success) {
         applyUpdate(tenant.id, {
           plan: planInput,
+          preferredPlan: planInput,
           activeAnnee: tenant.activeAnnee ? { ...tenant.activeAnnee, plan: planInput } : null,
         });
         setTimeout(() => setModal(null), 1200);
@@ -172,9 +178,18 @@ export default function TenantsClient({
                   <TableCell className="px-4 py-3 text-sm text-gray-600 dark:text-gray-400">{t.telephone}</TableCell>
                   <TableCell className="px-4 py-3 text-xs font-mono text-gray-500">{t.matricule}</TableCell>
                   <TableCell className="px-4 py-3">
-                    <Badge color={PLAN_COLOR[t.plan as keyof typeof PLAN_COLOR] ?? "light"} size="sm">
-                      {t.plan}
-                    </Badge>
+                    {t.subscription === "PAID" || t.subscription === "FREE" ? (
+                      <div className="flex items-center gap-1.5">
+                        <Badge color={PLAN_COLOR[t.plan as keyof typeof PLAN_COLOR] ?? "light"} size="sm">
+                          {t.plan}
+                        </Badge>
+                        {t.subscription === "FREE" && <span className="text-xs text-gray-500">Offert</span>}
+                      </div>
+                    ) : t.subscription === "PENDING" ? (
+                      <Badge color="warning" size="sm">En attente de paiement</Badge>
+                    ) : (
+                      <Badge color="light" size="sm">Aucun abonnement</Badge>
+                    )}
                   </TableCell>
                   <TableCell className="px-4 py-3">
                     <Badge color={STATUS_COLOR[t.status as keyof typeof STATUS_COLOR] ?? "light"} size="sm">
@@ -191,9 +206,15 @@ export default function TenantsClient({
                       </button>
                       <button
                         onClick={() => openPlan(t)}
-                        disabled={!t.activeAnnee}
+                        disabled={!t.activeAnnee || (t.subscription !== "PAID" && t.subscription !== "FREE")}
                         className="rounded-lg border border-gray-200 px-2.5 py-1 text-xs text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-400 transition disabled:opacity-40"
-                        title={!t.activeAnnee ? "Aucun exercice actif" : undefined}
+                        title={
+                          !t.activeAnnee
+                            ? "Aucun exercice actif"
+                            : t.subscription !== "PAID" && t.subscription !== "FREE"
+                              ? "L'exercice n'est pas payé"
+                              : undefined
+                        }
                       >
                         Plan
                       </button>

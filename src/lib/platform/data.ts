@@ -181,7 +181,11 @@ export interface TenantRow {
   matricule: string;
   userId: string;
   status: string;
+  /** Plan de l'abonnement réel (exercice ACTIVE + PAID) ; "NONE" sinon. */
   plan: string;
+  /** Choix fait à l'inscription (n'est pas un abonnement). */
+  preferredPlan: string;
+  subscription: "PAID" | "FREE" | "PENDING" | "NONE";
   nRef: string;
   createdAt: string;
   activeAnnee: {
@@ -240,6 +244,12 @@ export async function getTenants(
 
   const rows: TenantRow[] = tenants.map((t) => {
     const annee = t.activeAnneeId ? anneeMap[t.activeAnneeId.toString()] : null;
+    const isPaid = !!annee && annee.status === "ACTIVE" && annee.provider?.status === "PAID";
+    const subscription: TenantRow["subscription"] = !annee
+      ? "NONE"
+      : isPaid
+        ? annee.provider?.amount === 0 ? "FREE" : "PAID"
+        : "PENDING";
     return {
       id: t._id.toString(),
       designation: t.designation,
@@ -248,7 +258,9 @@ export async function getTenants(
       matricule: userMap[t.userId.toString()] ?? "-",
       userId: t.userId.toString(),
       status: t.status,
-      plan: t.preferredPlan ?? "STARTER",
+      plan: isPaid && annee ? annee.plan : "NONE",
+      preferredPlan: t.preferredPlan ?? "STARTER",
+      subscription,
       nRef: t.nRef,
       createdAt: t.createdAt instanceof Date ? t.createdAt.toISOString() : String(t.createdAt),
       activeAnnee: annee

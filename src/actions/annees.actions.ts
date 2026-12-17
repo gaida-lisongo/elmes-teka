@@ -681,6 +681,10 @@ export async function verifyAnneePayment(
       return { success: false, message: result.error ?? "Vérification impossible." };
     }
 
+    if (result.reference && result.reference !== `ANNEE-${anneeId}`) {
+      return { success: false, message: "Transaction différente de celle de cet exercice." };
+    }
+
     const applied = await applyAnneePayment(anneeId, result, tenantId);
     return {
       success: true,

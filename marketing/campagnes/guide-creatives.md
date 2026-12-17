@@ -52,6 +52,7 @@ Rappels de la charte : vouvoiement, pas d'emoji, pas de faux témoignage, pas de
 
 ## Journal des mises à jour
 
+- 17/12/2026 6 h 34 : nuit sans demande, aucune règle modifiée.
 - 17/12/2026 1 h 34 : statique mise à jour (47 demandes, 0,26 $) ; nouvelle règle sur le créneau du soir (0,16 $ par demande).
 - 16/12/2026 21 h 34 : statique et GIF mis à jour (37 et 8 demandes) ; nouvelle règle : Meta concentre le budget sur la statique, un format à tester doit avoir son propre ensemble.
 - 16/12/2026 : ajout de la section « Écriture des textes et scripts » (scripts vidéo et carrousel jugés mal écrits par le fondateur).

@@ -15,7 +15,7 @@ Rappels de la charte : vouvoiement, pas d'emoji, pas de faux témoignage, pas de
 
 | Règle | Preuve | Campagne |
 |---|---|---|
-| La **statique** est le format de base : c'est elle que Meta diffuse le plus et elle convertit le mieux en volume. | 37 demandes, CTR 5,2 %, 0,29 $ par demande (16/12 21 h). | S1-01 |
+| La **statique** est le format de base : c'est elle que Meta diffuse le plus et elle convertit le mieux en volume. | 47 demandes, CTR 5,4 %, 0,26 $ par demande (17/12 1 h). | S1-01 |
 | Le **GIF** (mouvement court, une seule idée) convertit au même coût que la statique avec un meilleur CTR, et il est mieux regardé que la vidéo. Toujours en prévoir un. | 8 demandes, CTR 5,8 %, 0,24 $ par demande ; 8,1 % des impressions regardées à 75 %. | S1-01 |
 | Le **carrousel** coûte cher pour peu de demandes. Ne pas en faire, sauf pour montrer un produit en plusieurs écrans. | 1 demande pour 2,19 $ (Perte) ; 0 sur Paix et Liberté. | S1-01 |
 | La **vidéo** retient l'attention mais fait peu cliquer **(à confirmer)**. Mettre l'appel à l'action (« Inscription gratuite », lieu, date) **à l'écran dès les 3 premières secondes** et le répéter à la fin ; garder la vidéo courte (15 s au plus). | Vidéo Perte le 16/12 : 25 % de visionnages de 3 s, 6 % des impressions jusqu'à 75 %, mais CTR 1,75 % et 2 pages vues pour 7 clics. Au total 2 demandes à 0,74 $. | S1-01 |
@@ -27,6 +27,7 @@ Rappels de la charte : vouvoiement, pas d'emoji, pas de faux témoignage, pas de
 | Règle | Preuve | Campagne |
 |---|---|---|
 | Parler au commerçant **qui vend seul** ou avec 1 à 2 vendeurs : c'est la grande majorité des inscrits. | 20 sur 33 vendent seuls, 9 ont 1 à 2 vendeurs (16/12). | S1-01 |
+| En ville entière, le **soir (21 h - 1 h)** est le créneau le moins cher : laisser la diffusion tourner la nuit, ne pas la couper par une programmation horaire. | 16/12 21 h 34 - 17/12 1 h 34 : 10 demandes pour 1,63 $ (0,16 $ par demande). | S1-01 (à confirmer) |
 | Annoncer clairement que c'est **gratuit** et donner une date proche : les inscriptions arrivent vite après l'affichage. | Pic d'inscriptions 7 h - 9 h et 13 h - 16 h ; inscriptions dans l'heure suivant la diffusion. | S1-01 (à confirmer) |
 
 ## 4. Diffusion (liée aux créatives)
@@ -51,6 +52,7 @@ Rappels de la charte : vouvoiement, pas d'emoji, pas de faux témoignage, pas de
 
 ## Journal des mises à jour
 
+- 17/12/2026 1 h 34 : statique mise à jour (47 demandes, 0,26 $) ; nouvelle règle sur le créneau du soir (0,16 $ par demande).
 - 16/12/2026 21 h 34 : statique et GIF mis à jour (37 et 8 demandes) ; nouvelle règle : Meta concentre le budget sur la statique, un format à tester doit avoir son propre ensemble.
 - 16/12/2026 : ajout de la section « Écriture des textes et scripts » (scripts vidéo et carrousel jugés mal écrits par le fondateur).
 - 16/12/2026 : création à partir de S1-01 (45 demandes, 18,19 $).

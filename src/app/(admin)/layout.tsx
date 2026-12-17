@@ -9,6 +9,7 @@ import { CurrencyProvider } from "@/context/CurrencyContext";
 import AdminLayoutClient from "@/layout/AdminLayoutClient";
 import type { MenuAppSection, NavItem } from "@/layout/AppSidebar";
 import type { Plan } from "@/lib/payments/plans";
+import { getSubscriptionState } from "@/lib/payments/subscription-access";
 import { getPreferredCurrency } from "@/lib/utils/currency-server";
 
 function formatAnneeLabel(debut: Date, fin: Date): string {
@@ -79,6 +80,12 @@ export default async function AdminLayout({
     }
   }
 
+  // État d'abonnement calculé une seule fois : sans exercice payé et en cours, seule la configuration reste ouverte.
+  const subscribed = shell.account.tenantId
+    ? (await getSubscriptionState(shell.account.tenantId)).active
+    : false;
+  const locked = !subscribed;
+
   const exercices = annees.map((annee) => ({
     slug: annee.slug,
     label: exerciceLabel(annee.debut, annee.fin),
@@ -92,26 +99,26 @@ export default async function AdminLayout({
   // Menu gestionnaire : 6 groupes. Les pages par exercice pointent vers
   // l'exercice actif ; la barre latérale les redirige vers l'exercice courant.
   const argentItems: NavItem[] = [];
-  if (activeSlug) {
+  if (activeSlug || locked) {
     argentItems.push(
       {
         icon: "dollar",
         name: "Liquidités",
-        path: `/liquidites/${activeSlug}`,
+        path: `/liquidites/${activeSlug ?? ""}`,
         exerciceBase: "/liquidites",
         activePrefix: "/liquidites",
       },
       {
         icon: "list",
         name: "Créances",
-        path: `/creances/${activeSlug}`,
+        path: `/creances/${activeSlug ?? ""}`,
         exerciceBase: "/creances",
         activePrefix: "/creances",
       },
       {
         icon: "table",
         name: "Dettes",
-        path: `/dettes/${activeSlug}`,
+        path: `/dettes/${activeSlug ?? ""}`,
         exerciceBase: "/dettes",
         activePrefix: "/dettes",
       },
@@ -183,7 +190,27 @@ export default async function AdminLayout({
     },
     { menuType: "Argent", plainTitle: true, navItems: argentItems },
     { menuType: "Bilan", plainTitle: true, navItems: bilanItems },
+    {
+      menuType: "Compte",
+      plainTitle: true,
+      navItems: [
+        { icon: "calendar", name: "Exercices et plan", path: "/annees", activePrefix: "/annees" },
+        { icon: "user", name: "Profil", path: "/profile", activePrefix: "/profile" },
+      ],
+    },
   ];
+
+  // Entrées dépendant d'un exercice payé : désactivées (cadenas) et renvoyées vers le choix du plan.
+  const lockedMenuTypes = new Set(["Clients", "Argent", "Bilan"]);
+  const lockNav = (nav: NavItem, href: string): NavItem => ({ ...nav, locked: true, lockedHref: href });
+  const lockedTenantMenu: MenuAppSection[] = locked
+    ? tenantMenuSections.map((section) => ({
+        ...section,
+        navItems: section.navItems.map((nav) =>
+          lockedMenuTypes.has(section.menuType) || nav.path === "/stocks" || nav.path === "/stores" ? lockNav(nav, "/annees") : nav,
+        ),
+      }))
+    : tenantMenuSections;
 
   const salerMenu: MenuAppSection = {
     menuType: "VENDEUR",
@@ -250,10 +277,21 @@ export default async function AdminLayout({
     ],
   };
 
+  const lockedSalerMenu: MenuAppSection[] = [salerMenu, salerComptaMenu].map((section) => ({
+    ...section,
+    navItems: section.navItems.map((nav) =>
+      nav.path === "/dashboard"
+        ? nav
+        : lockNav({ ...nav, path: "/dashboard", subItems: undefined }, "/dashboard"),
+    ),
+  }));
+
   const menuApp: MenuAppSection[] =
     shell.account.type === "TENANT"
-      ? tenantMenuSections
-      : [salerMenu, salerComptaMenu];
+      ? lockedTenantMenu
+      : locked
+        ? lockedSalerMenu
+        : [salerMenu, salerComptaMenu];
 
   const preferredCurrency = await getPreferredCurrency();
 

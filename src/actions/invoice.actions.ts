@@ -1,6 +1,6 @@
 "use server";
 import { Types } from "mongoose";
-import { requireSalerSession } from "@/lib/auth/require-saler";
+import { requireSubscribedSalerSession } from "@/lib/auth/require-saler";
 import Commande from "@/lib/models/Commande";
 import { Tenant, User } from "@/lib/models/User";
 import Store from "@/lib/models/Store";
@@ -38,7 +38,7 @@ export async function getInvoiceData(
   commandId: string,
 ): Promise<ActionResult<InvoiceData>> {
   try {
-    const context = await requireSalerSession();
+    const context = await requireSubscribedSalerSession();
     if (!Types.ObjectId.isValid(commandId))
       return { success: false, message: "Facture invalide." };
 

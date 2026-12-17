@@ -7,6 +7,7 @@ import { Types } from "mongoose";
 import { randomBytes } from "node:crypto";
 
 import { requireTenantSession } from "@/lib/auth/require-tenant";
+import { requirePaidSubscription } from "@/lib/payments/subscription-access";
 import connectToDb from "@/lib/utils/db";
 import Store from "@/lib/models/Store";
 import Product from "@/lib/models/Product";
@@ -85,6 +86,7 @@ function escapeRegExp(value: string): string {
 export async function getStoreMetrics(): Promise<ActionResponse<StoreMetrics>> {
   try {
     const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     await connectToDb();
 
     const tenantOid = new Types.ObjectId(tenantId);
@@ -137,6 +139,7 @@ export async function getStores(
 ): Promise<ActionResponse<PaginatedStores>> {
   try {
     const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     await connectToDb();
 
     const safePage = Math.max(1, Math.min(page, 100));
@@ -300,6 +303,7 @@ export async function createStoreStep1(input: {
 }): Promise<ActionResponse<{ storeId: string; reference: string }>> {
   try {
     const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     await connectToDb();
 
     const errors: Record<string, string> = {};
@@ -577,6 +581,7 @@ export async function updateStore(
 ): Promise<ActionResponse<null>> {
   try {
     const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     await connectToDb();
 
     if (!Types.ObjectId.isValid(id)) {
@@ -610,6 +615,7 @@ export async function updateStore(
 export async function archiveStore(id: string): Promise<ActionResponse<null>> {
   try {
     const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     await connectToDb();
 
     if (!Types.ObjectId.isValid(id)) {
@@ -677,6 +683,7 @@ export async function addStoreCapital(
 ): Promise<ActionResponse<null>> {
   try {
     const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     await connectToDb();
     const scope = await validateCapitalScope(tenantId, storeId, input);
     if (!scope.success) return scope;
@@ -717,6 +724,7 @@ export async function updateStoreCapital(
 ): Promise<ActionResponse<null>> {
   try {
     const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     await connectToDb();
     if (!Types.ObjectId.isValid(capitalId)) {
       return { success: false, message: "Capital invalide." };
@@ -769,6 +777,7 @@ export async function deleteStoreCapital(
 ): Promise<ActionResponse<null>> {
   try {
     const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     await connectToDb();
     if (!Types.ObjectId.isValid(storeId) || !Types.ObjectId.isValid(capitalId)) {
       return { success: false, message: "Boutique ou capital invalide." };
@@ -796,6 +805,7 @@ export async function associateProductsWithStore(
 ): Promise<ActionResponse<null>> {
   try {
     const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     await connectToDb();
 
     if (!Types.ObjectId.isValid(storeId)) {
@@ -895,6 +905,7 @@ export async function getStoreProducts(
 > {
   try {
     const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     await connectToDb();
 
     if (!Types.ObjectId.isValid(storeId)) {
@@ -949,6 +960,7 @@ export async function removeProductFromStore(
 ): Promise<ActionResponse<null>> {
   try {
     const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     await connectToDb();
 
     if (
@@ -1008,6 +1020,7 @@ export async function updateStoreProductQuantity(
 ): Promise<ActionResponse<{ quantity: number }>> {
   try {
     const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     await connectToDb();
 
     if (
@@ -1070,6 +1083,7 @@ export async function getTenantProductsForSelect(): Promise<
 > {
   try {
     const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     await connectToDb();
 
     const products = await Product.find({
@@ -1101,6 +1115,7 @@ export async function getTenantAnneesForSelect(): Promise<
 > {
   try {
     const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     await connectToDb();
 
     const annees = await Annee.find({

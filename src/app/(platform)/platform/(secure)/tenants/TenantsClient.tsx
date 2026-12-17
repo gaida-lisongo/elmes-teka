@@ -10,9 +10,19 @@ import {
 import type { TenantRow } from "@/lib/platform/data";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import Badge from "@/components/ui/badge/Badge";
+import Button from "@/components/ui/button/Button";
+import Link from "next/link";
 
 const PLAN_COLOR = { STARTER: "light", BUSINESS: "info", PREMIUM: "warning" } as const;
 const STATUS_COLOR = { ACTIVE: "success", SUSPENDED: "error", PENDING: "warning", INACTIVE: "light" } as const;
+
+const STATUS_LABEL: Record<string, string> = { ACTIVE: "Actif", SUSPENDED: "Suspendu", PENDING: "En attente", INACTIVE: "Inactif" };
+
+const FILTERS = [
+  { key: "status", label: "Statut du compte", options: [["", "Tous"], ["ACTIVE", "Actif"], ["SUSPENDED", "Suspendu"], ["PENDING", "En attente"], ["INACTIVE", "Inactif"]] },
+  { key: "subscription", label: "Abonnement", options: [["", "Tous"], ["PAID", "Payé"], ["FREE", "Offert"], ["PENDING", "En attente de paiement"], ["NONE", "Aucun"]] },
+  { key: "plan", label: "Plan", options: [["", "Tous"], ["STARTER", "Starter"], ["BUSINESS", "Business"], ["PREMIUM", "Premium"]] },
+] as const satisfies ReadonlyArray<{ key: "status" | "subscription" | "plan"; label: string; options: ReadonlyArray<readonly [string, string]> }>;
 
 type Modal =
   | { kind: "email"; tenant: TenantRow }
@@ -26,12 +36,16 @@ export default function TenantsClient({
   page,
   search: initialSearch,
   perPage,
+  filters,
+  storeCounts,
 }: {
   rows: TenantRow[];
   total: number;
   page: number;
   search: string;
   perPage: number;
+  filters: { status: string; subscription: string; plan: string };
+  storeCounts: Record<string, number>;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -48,9 +62,12 @@ export default function TenantsClient({
 
   const pages = Math.ceil(total / perPage);
 
-  function navigate(p: number, q: string) {
+  function navigate(p: number, q: string, f = filters) {
     const params = new URLSearchParams();
     if (q) params.set("q", q);
+    if (f.status) params.set("status", f.status);
+    if (f.subscription) params.set("subscription", f.subscription);
+    if (f.plan) params.set("plan", f.plan);
     if (p > 1) params.set("page", String(p));
     router.push(`${pathname}?${params.toString()}`);
   }
@@ -58,7 +75,8 @@ export default function TenantsClient({
   const handleSearch = useCallback((e: React.FormEvent) => {
     e.preventDefault();
     navigate(1, search);
-  }, [search]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search, filters]);
 
   function openEmail(t: TenantRow) {
     setEmailInput(t.email);
@@ -133,109 +151,152 @@ export default function TenantsClient({
     });
   }
 
+  const actionCls = "cursor-pointer rounded-lg border border-gray-200 px-3 py-2.5 text-xs md:px-2.5 md:py-1.5 text-gray-600 transition hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-brand-500 disabled:opacity-40 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-white/5";
+
+  function subscriptionBadge(t: TenantRow) {
+    if (t.subscription === "PAID" || t.subscription === "FREE") {
+      return (
+        <div className="flex items-center gap-1.5">
+          <Badge color={PLAN_COLOR[t.plan as keyof typeof PLAN_COLOR] ?? "light"} size="sm">{t.plan}</Badge>
+          <span className="text-xs text-gray-500 dark:text-gray-400">{t.subscription === "FREE" ? "Offert" : "Payé"}</span>
+        </div>
+      );
+    }
+    if (t.subscription === "PENDING") return <Badge color="warning" size="sm">En attente de paiement</Badge>;
+    return <Badge color="light" size="sm">Aucun abonnement</Badge>;
+  }
+
+  function rowActions(t: TenantRow) {
+    const planBlocked = !t.activeAnnee || (t.subscription !== "PAID" && t.subscription !== "FREE");
+    return (
+      <>
+        <Link href={`/platform/tenants/${t.id}`} className="rounded-lg bg-brand-500 px-3 py-2.5 text-xs md:px-2.5 md:py-1.5 font-medium text-white transition hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-brand-500">
+          Gérer
+        </Link>
+        <button type="button" onClick={() => openEmail(t)} className={actionCls}>Email</button>
+        <button
+          type="button"
+          onClick={() => openPlan(t)}
+          disabled={planBlocked}
+          className={actionCls}
+          title={!t.activeAnnee ? "Aucun exercice actif" : planBlocked ? "L'exercice n'est pas payé" : undefined}
+        >
+          Plan
+        </button>
+        <button
+          type="button"
+          onClick={() => openStatus(t)}
+          className={`cursor-pointer rounded-lg border px-3 py-2.5 text-xs transition md:px-2.5 md:py-1.5 focus-visible:outline-2 focus-visible:outline-brand-500 ${
+            t.status === "ACTIVE"
+              ? "border-error-200 text-error-600 hover:bg-error-50 dark:border-error-800 dark:text-error-400"
+              : "border-success-200 text-success-600 hover:bg-success-50 dark:border-success-800 dark:text-success-400"
+          }`}
+        >
+          {t.status === "ACTIVE" ? "Suspendre" : "Réactiver"}
+        </button>
+      </>
+    );
+  }
+
   return (
     <>
-      {/* Barre de recherche */}
-      <form onSubmit={handleSearch} className="flex gap-2">
-        <input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Rechercher par nom, email, nRef…"
-          className="flex-1 rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm outline-none focus:border-brand-400 dark:border-gray-700 dark:bg-gray-900 dark:text-white"
-        />
-        <button
-          type="submit"
-          className="rounded-xl bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 transition"
-        >
-          Rechercher
-        </button>
+      {/* Recherche et filtres */}
+      <form onSubmit={handleSearch} role="search" className="space-y-3">
+        <div className="flex gap-2">
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Nom, email ou référence"
+            aria-label="Rechercher un compte"
+            className="min-w-0 flex-1 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm outline-none focus:border-brand-400 focus-visible:ring-2 focus-visible:ring-brand-200 dark:border-gray-700 dark:bg-gray-900 dark:text-white"
+          />
+          <Button type="submit" size="sm" className="!py-2.5">Rechercher</Button>
+        </div>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          {FILTERS.map((f) => (
+            <label key={f.key} className="text-xs text-gray-500 dark:text-gray-400">
+              <span className="mb-1 block">{f.label}</span>
+              <select
+                value={filters[f.key]}
+                onChange={(e) => navigate(1, search, { ...filters, [f.key]: e.target.value })}
+                className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-700 outline-none focus:border-brand-400 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200"
+              >
+                {f.options.map(([v, l]) => (
+                  <option key={v} value={v}>{l}</option>
+                ))}
+              </select>
+            </label>
+          ))}
+        </div>
+        {(filters.status || filters.subscription || filters.plan || initialSearch) && (
+          <button type="button" onClick={() => { setSearch(""); navigate(1, "", { status: "", subscription: "", plan: "" }); }} className="text-sm text-brand-600 hover:underline dark:text-brand-400">
+            Effacer les filtres
+          </button>
+        )}
       </form>
 
-      {/* Tableau */}
-      <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
-        <div className="overflow-x-auto">
-          <Table>
-            <TableHeader className="border-b border-gray-100 dark:border-gray-800">
-              <TableRow>
-                {["Entreprise", "Email", "Téléphone", "Matricule", "Plan", "Statut", "Actions"].map((h) => (
-                  <TableCell key={h} isHeader className="px-4 py-3 text-left text-xs font-medium text-gray-500">{h}</TableCell>
-                ))}
-              </TableRow>
-            </TableHeader>
-            <TableBody className="divide-y divide-gray-100 dark:divide-gray-800">
-              {rows.length === 0 && (
-                <TableRow>
-                  <TableCell className="px-4 py-8 text-center text-sm text-gray-400">Aucun résultat.</TableCell>
-                </TableRow>
-              )}
-              {rows.map((t) => (
-                <TableRow key={t.id} className="hover:bg-gray-50 dark:hover:bg-white/[0.02]">
-                  <TableCell className="px-4 py-3">
-                    <div className="font-medium text-gray-800 dark:text-white/90 text-sm">{t.designation}</div>
-                    <div className="text-xs text-gray-400">{t.nRef}</div>
-                  </TableCell>
-                  <TableCell className="px-4 py-3 text-sm text-gray-600 dark:text-gray-400">{t.email}</TableCell>
-                  <TableCell className="px-4 py-3 text-sm text-gray-600 dark:text-gray-400">{t.telephone}</TableCell>
-                  <TableCell className="px-4 py-3 text-xs font-mono text-gray-500">{t.matricule}</TableCell>
-                  <TableCell className="px-4 py-3">
-                    {t.subscription === "PAID" || t.subscription === "FREE" ? (
-                      <div className="flex items-center gap-1.5">
-                        <Badge color={PLAN_COLOR[t.plan as keyof typeof PLAN_COLOR] ?? "light"} size="sm">
-                          {t.plan}
-                        </Badge>
-                        {t.subscription === "FREE" && <span className="text-xs text-gray-500">Offert</span>}
-                      </div>
-                    ) : t.subscription === "PENDING" ? (
-                      <Badge color="warning" size="sm">En attente de paiement</Badge>
-                    ) : (
-                      <Badge color="light" size="sm">Aucun abonnement</Badge>
-                    )}
-                  </TableCell>
-                  <TableCell className="px-4 py-3">
-                    <Badge color={STATUS_COLOR[t.status as keyof typeof STATUS_COLOR] ?? "light"} size="sm">
-                      {t.status}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="px-4 py-3">
-                    <div className="flex gap-1.5">
-                      <button
-                        onClick={() => openEmail(t)}
-                        className="rounded-lg border border-gray-200 px-2.5 py-1 text-xs text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-400 transition"
-                      >
-                        Email
-                      </button>
-                      <button
-                        onClick={() => openPlan(t)}
-                        disabled={!t.activeAnnee || (t.subscription !== "PAID" && t.subscription !== "FREE")}
-                        className="rounded-lg border border-gray-200 px-2.5 py-1 text-xs text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-400 transition disabled:opacity-40"
-                        title={
-                          !t.activeAnnee
-                            ? "Aucun exercice actif"
-                            : t.subscription !== "PAID" && t.subscription !== "FREE"
-                              ? "L'exercice n'est pas payé"
-                              : undefined
-                        }
-                      >
-                        Plan
-                      </button>
-                      <button
-                        onClick={() => openStatus(t)}
-                        className={`rounded-lg border px-2.5 py-1 text-xs transition ${
-                          t.status === "ACTIVE"
-                            ? "border-error-200 text-error-600 hover:bg-error-50 dark:border-error-800 dark:text-error-400"
-                            : "border-success-200 text-success-600 hover:bg-success-50 dark:border-success-800 dark:text-success-400"
-                        }`}
-                      >
-                        {t.status === "ACTIVE" ? "Suspendre" : "Réactiver"}
-                      </button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+      {rows.length === 0 && (
+        <div className="rounded-2xl border border-dashed border-gray-300 bg-white px-6 py-12 text-center text-sm text-gray-500 dark:border-gray-700 dark:bg-white/[0.03] dark:text-gray-400">
+          Aucun compte ne correspond à cette recherche.
         </div>
-      </div>
+      )}
+
+      {/* Cartes (mobile) */}
+      <ul className="space-y-3 md:hidden">
+        {rows.map((t) => (
+          <li key={t.id} className="rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-white/[0.03]">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <Link href={`/platform/tenants/${t.id}`} className="block truncate text-sm font-semibold text-gray-800 hover:underline dark:text-white/90">{t.designation}</Link>
+                <p className="truncate text-xs text-gray-500 dark:text-gray-400">{t.email}</p>
+                <p className="text-xs text-gray-400">{t.nRef} · {storeCounts[t.id] ?? 0} boutique{(storeCounts[t.id] ?? 0) > 1 ? "s" : ""}</p>
+              </div>
+              <Badge color={STATUS_COLOR[t.status as keyof typeof STATUS_COLOR] ?? "light"} size="sm">{STATUS_LABEL[t.status] ?? t.status}</Badge>
+            </div>
+            <div className="mt-3">{subscriptionBadge(t)}</div>
+            <div className="mt-3 flex flex-wrap gap-2">{rowActions(t)}</div>
+          </li>
+        ))}
+      </ul>
+
+      {/* Tableau (ordinateur) */}
+      {rows.length > 0 && (
+        <div className="hidden overflow-hidden rounded-2xl border border-gray-200 bg-white md:block dark:border-gray-800 dark:bg-white/[0.03]">
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader className="border-b border-gray-100 dark:border-gray-800">
+                <TableRow>
+                  {["Entreprise", "Contact", "Boutiques", "Abonnement", "Statut", "Actions"].map((h) => (
+                    <TableCell key={h} isHeader className="px-4 py-3 text-left text-xs font-medium text-gray-500">{h}</TableCell>
+                  ))}
+                </TableRow>
+              </TableHeader>
+              <TableBody className="divide-y divide-gray-100 dark:divide-gray-800">
+                {rows.map((t) => (
+                  <TableRow key={t.id} className="hover:bg-gray-50 dark:hover:bg-white/[0.02]">
+                    <TableCell className="px-4 py-3">
+                      <Link href={`/platform/tenants/${t.id}`} className="text-sm font-medium text-gray-800 hover:underline focus-visible:outline-2 focus-visible:outline-brand-500 dark:text-white/90">{t.designation}</Link>
+                      <div className="text-xs text-gray-400">{t.nRef} · {t.matricule}</div>
+                    </TableCell>
+                    <TableCell className="px-4 py-3 text-sm text-gray-600 dark:text-gray-400">
+                      <div>{t.email}</div>
+                      <div className="text-xs text-gray-400">{t.telephone}</div>
+                    </TableCell>
+                    <TableCell className="px-4 py-3 text-sm text-gray-600 dark:text-gray-400">{storeCounts[t.id] ?? 0}</TableCell>
+                    <TableCell className="px-4 py-3">{subscriptionBadge(t)}</TableCell>
+                    <TableCell className="px-4 py-3">
+                      <Badge color={STATUS_COLOR[t.status as keyof typeof STATUS_COLOR] ?? "light"} size="sm">{STATUS_LABEL[t.status] ?? t.status}</Badge>
+                    </TableCell>
+                    <TableCell className="px-4 py-3">
+                      <div className="flex flex-wrap gap-1.5">{rowActions(t)}</div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </div>
+      )}
 
       {/* Pagination */}
       {pages > 1 && (
@@ -262,13 +323,13 @@ export default function TenantsClient({
 
       {/* Modales */}
       {modal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl dark:bg-gray-900">
 
             {/* Modale Email */}
             {modal.kind === "email" && (
               <>
-                <h3 className="mb-1 text-base font-bold text-gray-800 dark:text-white">Modifier l'email</h3>
+                <h3 className="mb-1 text-base font-bold text-gray-800 dark:text-white">Modifier l&apos;email</h3>
                 <p className="mb-4 text-sm text-gray-500">{modal.tenant.designation}</p>
                 <input
                   value={emailInput}
@@ -277,7 +338,7 @@ export default function TenantsClient({
                   className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm outline-none focus:border-brand-400 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
                 />
                 {feedback && (
-                  <p className={`mt-2 text-sm ${feedback.ok ? "text-success-600" : "text-error-500"}`}>{feedback.msg}</p>
+                  <p role="alert" className={`mt-2 text-sm ${feedback.ok ? "text-success-600" : "text-error-500"}`}>{feedback.msg}</p>
                 )}
                 <div className="mt-4 flex gap-2">
                   <button onClick={() => setModal(null)} className="flex-1 rounded-xl border border-gray-200 py-2.5 text-sm text-gray-600 dark:border-gray-700">Annuler</button>
@@ -305,7 +366,7 @@ export default function TenantsClient({
                   <p className="mt-2 text-xs text-warning-600">Aucun exercice actif — le plan sera stocké mais sans exercice associé.</p>
                 )}
                 {feedback && (
-                  <p className={`mt-2 text-sm ${feedback.ok ? "text-success-600" : "text-error-500"}`}>{feedback.msg}</p>
+                  <p role="alert" className={`mt-2 text-sm ${feedback.ok ? "text-success-600" : "text-error-500"}`}>{feedback.msg}</p>
                 )}
                 <div className="mt-4 flex gap-2">
                   <button onClick={() => setModal(null)} className="flex-1 rounded-xl border border-gray-200 py-2.5 text-sm text-gray-600 dark:border-gray-700">Annuler</button>

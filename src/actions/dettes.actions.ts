@@ -5,6 +5,7 @@ import { randomBytes } from "node:crypto";
 import { Types } from "mongoose";
 
 import { requireTenantSession } from "@/lib/auth/require-tenant";
+import { requirePaidSubscription } from "@/lib/payments/subscription-access";
 import { getCurrencyScope } from "@/lib/utils/currency-server";
 import { isCurrency } from "@/lib/utils/money";
 import connectToDb from "@/lib/utils/db";
@@ -68,6 +69,7 @@ export async function getDettes(
 ): Promise<ActionResponse<DetteListItem[]>> {
   try {
     const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     await connectToDb();
 
     if (!Types.ObjectId.isValid(anneeId)) {
@@ -126,6 +128,7 @@ export async function createDette(data: {
 }): Promise<ActionResponse<{ id: string; reference: string }>> {
   try {
     const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     await connectToDb();
 
     const scope = await resolveScope(tenantId, data.shopId, data.anneeId);
@@ -195,6 +198,7 @@ export async function updateDette(
 ): Promise<ActionResponse<null>> {
   try {
     const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     await connectToDb();
 
     if (!Types.ObjectId.isValid(id)) {
@@ -232,6 +236,7 @@ export async function updateDette(
 export async function marquerRemboursee(id: string): Promise<ActionResponse<null>> {
   try {
     const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     await connectToDb();
 
     if (!Types.ObjectId.isValid(id)) {
@@ -263,6 +268,7 @@ export async function marquerRemboursee(id: string): Promise<ActionResponse<null
 export async function deleteDette(id: string): Promise<ActionResponse<null>> {
   try {
     const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     await connectToDb();
 
     if (!Types.ObjectId.isValid(id)) {

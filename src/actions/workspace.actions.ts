@@ -5,7 +5,7 @@ import { randomBytes } from "node:crypto";
 import { Types } from "mongoose";
 import connectToDb from "@/lib/utils/db";
 import {
-  requireSalerSession,
+  requireSubscribedSalerSession,
   requireActiveAnnee,
 } from "@/lib/auth/require-saler";
 import type { ActionResult } from "@/lib/utils/action-result";
@@ -18,6 +18,7 @@ import Stock from "@/lib/models/Stock";
 import Depense, { type IDepenseItem } from "@/lib/models/Depense";
 import SupplyRequest from "@/lib/models/SupplyRequest";
 import { requireTenantSession } from "@/lib/auth/require-tenant";
+import { requirePaidSubscription } from "@/lib/payments/subscription-access";
 import { getCurrencyScope } from "@/lib/utils/currency-server";
 import { formCurrency, isCurrency, type Currency } from "@/lib/utils/money";
 
@@ -62,7 +63,7 @@ function failureMessage(error: unknown, fallback: string) {
 }
 
 async function scope(slug: string) {
-  const context = await requireSalerSession();
+  const context = await requireSubscribedSalerSession();
   const annee = await requireActiveAnnee(context, slug);
   return { context, annee };
 }
@@ -105,7 +106,7 @@ export async function searchCustomers(
   >
 > {
   try {
-    const context = await requireSalerSession();
+    const context = await requireSubscribedSalerSession();
     const q = query.trim();
     if (q.length < 2)
       return { success: true, message: "Recherche.", data: [] };
@@ -155,7 +156,7 @@ export async function createWorkspaceCustomer(input: {
   }>
 > {
   try {
-    const context = await requireSalerSession();
+    const context = await requireSubscribedSalerSession();
     const phone = normalizePhone(input.phone);
     if (input.name.trim().length < 2 || phone.length < 8)
       return { success: false, message: "Nom ou téléphone invalide." };
@@ -371,7 +372,7 @@ export async function createSale(
       created = createdDocs[0];
     });
     await publishTenantEvent(
-      (await requireSalerSession()).tenantId,
+      (await requireSubscribedSalerSession()).tenantId,
       "commandes",
       "commande.created",
       {
@@ -883,7 +884,7 @@ export async function cancelSupplyRequest(slug: string, id: string) {
 
 export async function listCustomers(page = 1, search = "") {
   try {
-    const context = await requireSalerSession();
+    const context = await requireSubscribedSalerSession();
     const match: any = { tenantId: oid(context.tenantId) };
     if (search)
       match.$or = [
@@ -963,7 +964,7 @@ export async function listCustomers(page = 1, search = "") {
 
 export async function getCustomerDetail(id: string) {
   try {
-    const context = await requireSalerSession();
+    const context = await requireSubscribedSalerSession();
     if (!Types.ObjectId.isValid(id))
       return { success: false, message: "Client invalide." } as const;
     const customer = await Customer.findOne({
@@ -1021,7 +1022,7 @@ export async function updateCustomer(
   input: { name: string; phone: string; email?: string },
 ) {
   try {
-    const context = await requireSalerSession();
+    const context = await requireSubscribedSalerSession();
     const phone = normalizePhone(input.phone);
     const result = await Customer.updateOne(
       { _id: id, tenantId: context.tenantId },
@@ -1047,7 +1048,7 @@ export async function updateCustomer(
 
 export async function listAvailablePromotions(customerId: string) {
   try {
-    const context = await requireSalerSession();
+    const context = await requireSubscribedSalerSession();
     const customer = await Customer.findOne({
       _id: customerId,
       tenantId: context.tenantId,
@@ -1091,6 +1092,7 @@ export async function setCustomerPromotion() {
 export async function getTenantSupplyRequests() {
   try {
     const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     const requests = await SupplyRequest.find({
       tenantId: oid(tenantId),
       status: "PENDING",
@@ -1127,6 +1129,7 @@ export async function reviewSupplyRequest(
   const mongoSession = await db.startSession();
   try {
     const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     if (
       !Types.ObjectId.isValid(id) ||
       !["APPROVED", "REJECTED"].includes(decision)
@@ -1187,6 +1190,7 @@ export async function reviewSupplyRequest(
 export async function getTenantSaleCancellations() {
   try {
     const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     const sales = await Commande.find({
       tenantId: oid(tenantId),
       status: { $ne: "CANCELLED" },
@@ -1228,6 +1232,7 @@ export async function reviewSaleCancellation(
   const mongoSession = await db.startSession();
   try {
     const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     if (
       !Types.ObjectId.isValid(id) ||
       !["APPROVED", "REJECTED"].includes(decision)
@@ -1287,6 +1292,7 @@ export async function reviewSaleCancellation(
 export async function getTenantExpenses() {
   try {
     const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     const expenses = await Depense.find({
       tenantId: oid(tenantId),
       status: "PENDING",
@@ -1324,6 +1330,7 @@ export async function reviewExpense(
 ) {
   try {
     const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     if (
       !Types.ObjectId.isValid(id) ||
       !["APPROVED", "REJECTED"].includes(decision)

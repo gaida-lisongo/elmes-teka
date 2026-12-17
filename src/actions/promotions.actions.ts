@@ -5,6 +5,7 @@ import { randomBytes } from "crypto";
 import { Types } from "mongoose";
 
 import { requireTenantSession } from "@/lib/auth/require-tenant";
+import { requirePaidSubscription } from "@/lib/payments/subscription-access";
 import Commande from "@/lib/models/Commande";
 import Customer from "@/lib/models/Customer";
 import Promotion from "@/lib/models/Promotion";
@@ -21,6 +22,7 @@ const objectId = (value: string) => new Types.ObjectId(value);
 
 export async function getTenantPromotionWorkspace(page = 1, search = "") {
   const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
   const { match: currencyFilter } = await getCurrencyScope();
   const query: Record<string, unknown> = { tenantId: objectId(tenantId), status: { $ne: "ARCHIVED" } };
   if (search.trim()) {
@@ -61,6 +63,7 @@ export async function getTenantPromotionWorkspace(page = 1, search = "") {
 export async function createPromotion(input: { designation: string; description: string; code: string; reduction: number; commandes: number }) {
   try {
     const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     const code = input.code.trim().toUpperCase();
     if (!input.designation.trim() || !input.description.trim() || !code) return { success: false, message: "Tous les champs obligatoires doivent être renseignés." } as const;
     if (!Number.isInteger(input.commandes) || input.commandes < 1) return { success: false, message: "Le critère de commandes doit être un entier positif." } as const;
@@ -76,6 +79,7 @@ export async function createPromotion(input: { designation: string; description:
 export async function updatePromotion(id: string, input: { designation: string; description: string; reduction: number; commandes: number; status: "ACTIVE" | "INACTIVE" }) {
   try {
     const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     if (!Types.ObjectId.isValid(id) || !Number.isInteger(input.commandes) || input.commandes < 1 || input.reduction < 0 || input.reduction > 100) return { success: false, message: "Données invalides." } as const;
     const result = await Promotion.updateOne({ _id: id, tenantId }, { $set: { designation: input.designation.trim(), description: input.description.trim(), reduction: input.reduction, commandes: input.commandes, status: input.status } });
     if (!result.matchedCount) return { success: false, message: "Promotion introuvable." } as const;
@@ -87,6 +91,7 @@ export async function updatePromotion(id: string, input: { designation: string; 
 export async function archivePromotion(id: string) {
   try {
     const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     if (!Types.ObjectId.isValid(id)) return { success: false, message: "Promotion invalide." } as const;
     const db = await connectToDb(); const session = await db.startSession(); let removed = 0;
     try { await session.withTransaction(async () => { const result = await Promotion.updateOne({ _id: id, tenantId }, { $set: { status: "ARCHIVED" } }, { session }); if (!result.matchedCount) throw new Error("Promotion introuvable."); const cleanup = await Customer.updateMany({ tenantId, promotions: objectId(id) }, { $pull: { promotions: objectId(id) } }, { session }); removed = cleanup.modifiedCount; }); } finally { await session.endSession(); }
@@ -97,6 +102,7 @@ export async function archivePromotion(id: string) {
 
 export async function getPromotionAudience(code: string, page = 1, search = "") {
   const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
   const { match: currencyFilter } = await getCurrencyScope();
   const promotion = await Promotion.findOne({ tenantId, code: code.toUpperCase(), status: { $ne: "ARCHIVED" } }).lean();
   if (!promotion) return null;
@@ -132,6 +138,7 @@ export async function getPromotionAudience(code: string, page = 1, search = "") 
 export async function initiatePromotionRecharge(input: { promotionId: string; credits: number; phone: string }) {
   try {
     const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     if (!Types.ObjectId.isValid(input.promotionId) || !Number.isInteger(input.credits) || input.credits < 30 || input.credits % 30 !== 0) return { success: false, message: "Les crédits doivent être achetés par multiples de 30." } as const;
     if (input.phone.trim().length < 8) return { success: false, message: "Numéro de transaction invalide." } as const;
     const promotion = await Promotion.findOne({ _id: input.promotionId, tenantId, status: { $ne: "ARCHIVED" } }).select("_id code").lean();
@@ -151,6 +158,7 @@ export async function initiatePromotionRecharge(input: { promotionId: string; cr
 export async function verifyPromotionRecharge(promotionId: string, orderNumber: string) {
   try {
     const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     const promotion = await Promotion.findOne({ _id: promotionId, tenantId, recharges: { $elemMatch: { orderNumber, status: "PENDING" } } }).select("_id").lean();
     if (!promotion) return { success: false, message: "Recharge en attente introuvable." } as const;
     const status = await checkStatus(orderNumber);
@@ -162,12 +170,14 @@ export async function verifyPromotionRecharge(promotionId: string, orderNumber: 
 }
 
 export async function removePromotionFromAllCustomers(promotionId: string) {
-  try { const { tenantId } = await requireTenantSession(); if (!Types.ObjectId.isValid(promotionId)) return { success: false, message: "Promotion invalide." } as const; const promotion = await Promotion.findOne({ _id: promotionId, tenantId }).select("_id code").lean(); if (!promotion) return { success: false, message: "Promotion introuvable." } as const; const result = await Customer.updateMany({ tenantId, promotions: promotion._id }, { $pull: { promotions: promotion._id } }); revalidatePath(`/clients/${promotion.code}`); return { success: true, message: `${result.modifiedCount} association(s) retirée(s).`, data: { removed: result.modifiedCount } } as const; } catch (error: any) { return { success: false, message: error.message || "Nettoyage impossible." } as const; }
+  try { const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId); if (!Types.ObjectId.isValid(promotionId)) return { success: false, message: "Promotion invalide." } as const; const promotion = await Promotion.findOne({ _id: promotionId, tenantId }).select("_id code").lean(); if (!promotion) return { success: false, message: "Promotion introuvable." } as const; const result = await Customer.updateMany({ tenantId, promotions: promotion._id }, { $pull: { promotions: promotion._id } }); revalidatePath(`/clients/${promotion.code}`); return { success: true, message: `${result.modifiedCount} association(s) retirée(s).`, data: { removed: result.modifiedCount } } as const; } catch (error: any) { return { success: false, message: error.message || "Nettoyage impossible." } as const; }
 }
 
 export async function sendPromotionSmsToCustomers(input: { promotionId: string; customerIds: string[]; message: string }) {
   try {
     const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     const { match: currencyFilter } = await getCurrencyScope();
     const ids = [...new Set(input.customerIds)].filter((id) => Types.ObjectId.isValid(id));
     if (!Types.ObjectId.isValid(input.promotionId) || !ids.length || ids.length > 50) return { success: false, message: "Sélection invalide ou supérieure à 50 clients." } as const;

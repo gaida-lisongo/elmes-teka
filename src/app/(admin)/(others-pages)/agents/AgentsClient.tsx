@@ -30,6 +30,8 @@ interface AgentsClientProps {
   initialData: PaginatedSalers | null;
   initialMetrics: SalerMetrics | null;
   stores: Array<{ id: string; designation: string }>;
+  /** Faux sans plan payé : l'affectation à un point de vente est désactivée. */
+  canAssign?: boolean;
   currentPage: number;
   currentLimit: number;
   currentSearch: string;
@@ -71,7 +73,9 @@ function AgentCard({
   onRemoveStore,
   onToggleStatus,
   onDelete,
+  canAssign,
 }: {
+  canAssign: boolean;
   agent: any;
   onView: () => void;
   onEdit: () => void;
@@ -113,8 +117,13 @@ function AgentCard({
             Voir la fiche
           </button>
         ) : (
-          <button type="button" onClick={onAssign} className={`${primaryBtn} flex-1`}>
-            Affecter à un point de vente
+          <button
+            type="button"
+            onClick={onAssign}
+            disabled={!canAssign}
+            className={`${primaryBtn} flex-1 disabled:cursor-not-allowed disabled:opacity-60`}
+          >
+            {canAssign ? "Affecter à un point de vente" : "Disponible avec un plan"}
           </button>
         )}
         <CardActionMenu
@@ -122,7 +131,7 @@ function AgentCard({
           items={[
             ...(hasStore ? [] : [{ label: "Voir la fiche", onClick: onView }]),
             { label: "Modifier", onClick: onEdit },
-            ...(hasStore ? [{ label: "Retirer du point de vente", onClick: onRemoveStore }] : []),
+            ...(hasStore && canAssign ? [{ label: "Retirer du point de vente", onClick: onRemoveStore }] : []),
             {
               label: agent.status === "ACTIVE" ? "Suspendre" : "Réactiver",
               onClick: onToggleStatus,
@@ -140,6 +149,7 @@ export default function AgentsClient({
   initialData,
   initialMetrics,
   stores,
+  canAssign = true,
   currentPage,
   currentLimit,
   currentSearch,
@@ -367,6 +377,7 @@ export default function AgentsClient({
                 <AgentCard
                   key={agent.id}
                   agent={agent}
+                  canAssign={canAssign}
                   onView={() => {
                     setSelectedAgent(agent);
                     setViewDrawerOpen(true);

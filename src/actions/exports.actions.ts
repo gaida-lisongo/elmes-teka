@@ -5,6 +5,7 @@ import { Types } from "mongoose";
 import ExcelJS from "exceljs";
 
 import { requireTenantSession } from "@/lib/auth/require-tenant";
+import { requirePaidSubscription } from "@/lib/payments/subscription-access";
 import connectToDb from "@/lib/utils/db";
 import Annee from "@/lib/models/Annee";
 import Commande from "@/lib/models/Commande";
@@ -78,6 +79,7 @@ export async function exportAnneeJournal(
 ): Promise<ActionResponse<{ buffer: number[]; filename: string }>> {
   try {
     const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     await requireSubscriptionFeature(tenantId, "advancedReports");
     await connectToDb();
 
@@ -274,6 +276,7 @@ export async function exportProductSales(
 ): Promise<ActionResponse<{ buffer: number[]; filename: string }>> {
   try {
     const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     await requireSubscriptionFeature(tenantId, "advancedReports");
     await connectToDb();
 
@@ -392,6 +395,7 @@ export async function exportDossierFinancement(
 ): Promise<ActionResponse<{ buffer: number[]; filename: string }>> {
   try {
     const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     await requireSubscriptionFeature(tenantId, "advancedReports");
     await connectToDb();
 

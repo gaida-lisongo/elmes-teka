@@ -3,6 +3,7 @@
 import { Types } from "mongoose";
 
 import { getTenantSession } from "@/lib/auth/require-tenant";
+import { getSubscriptionState, SUBSCRIPTION_REQUIRED_MESSAGE } from "@/lib/payments/subscription-access";
 import connectToDb from "@/lib/utils/db";
 import Annee from "@/lib/models/Annee";
 import { callLLM } from "@/lib/ai/llm-client";
@@ -31,6 +32,7 @@ export async function getRecommendations(
 ): Promise<ActionResponse<{ recommendations: string[] }>> {
   const session = await getTenantSession();
   if (!session) return { success: false, message: "Non autorisé." };
+  if (!(await getSubscriptionState(session.tenantId)).active) return { success: false, message: SUBSCRIPTION_REQUIRED_MESSAGE };
 
   await connectToDb();
 
@@ -70,6 +72,7 @@ export async function sendChatMessage(
 ): Promise<ActionResponse<{ reply: string }>> {
   const session = await getTenantSession();
   if (!session) return { success: false, message: "Non autorisé." };
+  if (!(await getSubscriptionState(session.tenantId)).active) return { success: false, message: SUBSCRIPTION_REQUIRED_MESSAGE };
 
   if (!message.trim()) return { success: false, message: "Message vide." };
 
@@ -104,6 +107,7 @@ export async function generateEnrichedDossier(
 ): Promise<ActionResponse<{ dossier: string; score: number; disclaimer: string }>> {
   const session = await getTenantSession();
   if (!session) return { success: false, message: "Non autorisé." };
+  if (!(await getSubscriptionState(session.tenantId)).active) return { success: false, message: SUBSCRIPTION_REQUIRED_MESSAGE };
 
   await connectToDb();
 

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { Types } from "mongoose";
 
 import { getTenantSession } from "@/lib/auth/require-tenant";
+import { getSubscriptionState, SUBSCRIPTION_REQUIRED_MESSAGE } from "@/lib/payments/subscription-access";
 import connectToDb from "@/lib/utils/db";
 import Annee from "@/lib/models/Annee";
 import type { ActionResponse } from "./annees.actions";
@@ -50,6 +51,7 @@ export async function deductCredits(
 ): Promise<ActionResponse> {
   const session = await getTenantSession();
   if (!session) return { success: false, message: "Non autorisé." };
+  if (!(await getSubscriptionState(session.tenantId)).active) return { success: false, message: SUBSCRIPTION_REQUIRED_MESSAGE };
 
   await connectToDb();
 
@@ -97,6 +99,7 @@ export async function initiateRecharge(
 ): Promise<ActionResponse<{ orderNumber: string; amount: number }>> {
   const session = await getTenantSession();
   if (!session) return { success: false, message: "Non autorisé." };
+  if (!(await getSubscriptionState(session.tenantId)).active) return { success: false, message: SUBSCRIPTION_REQUIRED_MESSAGE };
 
   await connectToDb();
 

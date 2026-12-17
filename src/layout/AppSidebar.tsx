@@ -18,6 +18,7 @@ import {
   GroupIcon,
   HorizontaLDots,
   ListIcon,
+  LockIcon,
   PageIcon,
   PieChartIcon,
   PlugInIcon,
@@ -56,6 +57,10 @@ export type NavItem = {
    * `${exerciceBase}/${slug de l'exercice courant}` ; `path` sert de repli.
    */
   exerciceBase?: string;
+  /** Entrée verrouillée (aucun plan payé) : affichée désactivée avec un cadenas. */
+  locked?: boolean;
+  /** Destination d'une entrée verrouillée (page de choix du plan). */
+  lockedHref?: string;
   subItems?: { name: string; path: string; pro?: boolean; new?: boolean }[];
 };
 
@@ -194,7 +199,24 @@ const AppSidebar: React.FC<{ menuApp?: MenuAppSection[] }> = ({
     <ul className={`flex flex-col ${dense ? "gap-1" : "gap-4"}`}>
       {navItems.map((nav, index) => (
         <li key={nav.name}>
-          {nav.subItems ? (
+          {nav.locked ? (
+            <Link
+              href={nav.lockedHref ?? "/annees"}
+              aria-disabled="true"
+              title="Choisissez un plan pour débloquer cette page"
+              className={`menu-item group menu-item-inactive opacity-60 ${
+                !isExpanded && !isHovered ? "lg:justify-center" : "lg:justify-start"
+              }`}
+            >
+              <span className="menu-item-icon-inactive">{menuIcons[nav.icon]}</span>
+              {(isExpanded || isHovered || isMobileOpen) && (
+                <>
+                  <span className="menu-item-text">{nav.name}<span className="sr-only"> (verrouillé, choisissez un plan)</span></span>
+                  <LockIcon aria-hidden="true" className="ml-auto h-4 w-4" />
+                </>
+              )}
+            </Link>
+          ) : nav.subItems ? (
             <button
               onClick={() => handleSubmenuToggle(index, menuType)}
               className={`menu-item group  ${

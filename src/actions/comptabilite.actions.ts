@@ -3,6 +3,7 @@
 import { Types } from "mongoose";
 
 import { requireTenantSession } from "@/lib/auth/require-tenant";
+import { requirePaidSubscription } from "@/lib/payments/subscription-access";
 import { getCurrencyScope } from "@/lib/utils/currency-server";
 import connectToDb from "@/lib/utils/db";
 import Commande from "@/lib/models/Commande";
@@ -41,6 +42,7 @@ export async function getJournalOperations(
 ): Promise<ActionResponse<JournalEntry[]>> {
   try {
     const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     await connectToDb();
 
     if (!Types.ObjectId.isValid(anneeId)) {
@@ -193,6 +195,7 @@ export async function getClosureData(
 ): Promise<ActionResponse<ClosureStats>> {
   try {
     const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     await connectToDb();
 
     if (!Types.ObjectId.isValid(anneeId)) {

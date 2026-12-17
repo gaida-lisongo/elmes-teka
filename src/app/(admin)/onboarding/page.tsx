@@ -2,10 +2,10 @@ import { redirect } from "next/navigation";
 
 import { getTenantSession } from "@/lib/auth/require-tenant";
 import Annee from "@/lib/models/Annee";
-import { Tenant } from "@/lib/models/User";
-import { isPlan } from "@/lib/payments/plans";
+import Product from "@/lib/models/Product";
+import { Saler, Tenant } from "@/lib/models/User";
 import { isTenantActivity } from "@/lib/tenant/activity";
-import OnboardingClient, { type PendingAnnee } from "./OnboardingClient";
+import OnboardingClient from "./OnboardingClient";
 
 export const metadata = {
   title: "Bienvenue | ELMES-TEKA",
@@ -15,39 +15,31 @@ export default async function OnboardingPage() {
   const session = await getTenantSession();
   /* Le layout admin a déjà exigé une connexion : un vendeur n'a pas d'onboarding. */
   if (!session) redirect("/dashboard");
+  const tenantId = session.tenantId;
 
-  const [tenant, active, pending] = await Promise.all([
-    Tenant.findById(session.tenantId).select("telephone preferredPlan activity").lean(),
-    Annee.exists({ tenantId: session.tenantId, status: "ACTIVE" }),
-    Annee.findOne({ tenantId: session.tenantId, status: "PENDING" })
-      .sort({ createdAt: -1 })
-      .select("plan debut fin provider")
-      .lean(),
+  const [tenant, paid, products, salers] = await Promise.all([
+    Tenant.findById(tenantId).select("activity onboardingCompletedAt").lean(),
+    Annee.exists({ tenantId, status: "ACTIVE", "provider.status": "PAID" }),
+    Product.find({ tenantId, status: { $ne: "ARCHIVED" } }).select("designation categorie").sort({ createdAt: 1 }).lean(),
+    Saler.find({ tenantId }).select("userId").populate("userId", "pseudo").sort({ createdAt: 1 }).lean(),
   ]);
 
-  /* Déjà un exercice actif : l'onboarding est terminé. */
-  if (active) redirect("/dashboard");
+  /* Configuration déjà terminée, ou abonnement payé (comptes existants) : direct au tableau de bord. */
+  if (tenant?.onboardingCompletedAt || paid) redirect("/dashboard");
 
-  let pendingAnnee: PendingAnnee | null = null;
-  if (pending) {
-    const provider = pending.provider;
-    pendingAnnee = {
-      id: pending._id.toString(),
-      plan: isPlan(pending.plan) ? pending.plan : "STARTER",
-      year: pending.debut.getFullYear(),
-      amount: provider?.amount ?? 0,
-      currency: provider?.currency === "CDF" ? "CDF" : "USD",
-      status: provider?.status === "FAILED" ? "FAILED" : "PENDING",
-      message: provider?.message ?? "",
-    };
-  }
+  const activity = isTenantActivity(tenant?.activity) ? tenant.activity : "";
 
   return (
     <OnboardingClient
-      initialPlan={isPlan(tenant?.preferredPlan) ? tenant.preferredPlan : "STARTER"}
-      initialActivity={isTenantActivity(tenant?.activity) ? tenant.activity : ""}
-      defaultPhone={tenant?.telephone ?? ""}
-      pendingAnnee={pendingAnnee}
+      initialActivity={activity}
+      initialProducts={products.map((p) => ({ id: p._id.toString(), designation: p.designation, categorie: p.categorie }))}
+      initialAgents={salers.map((a) => {
+        const user = a.userId as unknown as { pseudo?: string } | null;
+        return {
+          id: a._id.toString(),
+          pseudo: user?.pseudo ?? "Agent",
+        };
+      })}
     />
   );
 }

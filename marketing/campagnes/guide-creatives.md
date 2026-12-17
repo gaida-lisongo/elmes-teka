@@ -15,7 +15,7 @@ Rappels de la charte : vouvoiement, pas d'emoji, pas de faux témoignage, pas de
 
 | Règle | Preuve | Campagne |
 |---|---|---|
-| La **statique** est le format de base : c'est elle que Meta diffuse le plus et elle convertit le mieux en volume. | 47 demandes, CTR 5,4 %, 0,26 $ par demande (17/12 1 h). | S1-01 |
+| La **statique** est le format de base : c'est elle que Meta diffuse le plus et elle convertit le mieux en volume. | 52 demandes, CTR 5,3 %, 0,27 $ par demande (17/12 10 h 50). | S1-01 |
 | Le **GIF** (mouvement court, une seule idée) convertit au même coût que la statique avec un meilleur CTR, et il est mieux regardé que la vidéo. Toujours en prévoir un. | 8 demandes, CTR 5,8 %, 0,24 $ par demande ; 8,1 % des impressions regardées à 75 %. | S1-01 |
 | Le **carrousel** coûte cher pour peu de demandes. Ne pas en faire, sauf pour montrer un produit en plusieurs écrans. | 1 demande pour 2,19 $ (Perte) ; 0 sur Paix et Liberté. | S1-01 |
 | La **vidéo** retient l'attention mais fait peu cliquer **(à confirmer)**. Mettre l'appel à l'action (« Inscription gratuite », lieu, date) **à l'écran dès les 3 premières secondes** et le répéter à la fin ; garder la vidéo courte (15 s au plus). | Vidéo Perte le 16/12 : 25 % de visionnages de 3 s, 6 % des impressions jusqu'à 75 %, mais CTR 1,75 % et 2 pages vues pour 7 clics. Au total 2 demandes à 0,74 $. | S1-01 |
@@ -52,6 +52,7 @@ Rappels de la charte : vouvoiement, pas d'emoji, pas de faux témoignage, pas de
 
 ## Journal des mises à jour
 
+- 17/12/2026 10 h 50 : statique mise à jour (52 demandes, 0,27 $).
 - 17/12/2026 6 h 34 : nuit sans demande, aucune règle modifiée.
 - 17/12/2026 1 h 34 : statique mise à jour (47 demandes, 0,26 $) ; nouvelle règle sur le créneau du soir (0,16 $ par demande).
 - 16/12/2026 21 h 34 : statique et GIF mis à jour (37 et 8 demandes) ; nouvelle règle : Meta concentre le budget sur la statique, un format à tester doit avoir son propre ensemble.

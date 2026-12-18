@@ -15,8 +15,8 @@ Rappels de la charte : vouvoiement, pas d'emoji, pas de faux témoignage, pas de
 
 | Règle | Preuve | Campagne |
 |---|---|---|
-| La **statique** est le format de base : c'est elle que Meta diffuse le plus et elle convertit le mieux en volume. | 52 demandes, CTR 5,3 %, 0,27 $ par demande (17/12 10 h 50). | S1-01 |
-| Le **GIF** (mouvement court, une seule idée) convertit au même coût que la statique avec un meilleur CTR, et il est mieux regardé que la vidéo. Toujours en prévoir un. | 8 demandes, CTR 5,8 %, 0,24 $ par demande ; 8,1 % des impressions regardées à 75 %. | S1-01 |
+| La **statique** est le format de base : c'est elle que Meta diffuse le plus et elle convertit le mieux en volume. | 83 demandes, CTR 4,9 %, 0,28 $ par demande (18/12). | S1-01 |
+| Le **GIF** (mouvement court, une seule idée) convertit au même coût que la statique avec un meilleur CTR, et il est mieux regardé que la vidéo. Toujours en prévoir un. | 13 demandes, CTR 5,8 %, 0,23 $ par demande ; 7,8 % des impressions regardées à 75 %. | S1-01 |
 | Le **carrousel** coûte cher pour peu de demandes. Ne pas en faire, sauf pour montrer un produit en plusieurs écrans. | 1 demande pour 2,19 $ (Perte) ; 0 sur Paix et Liberté. | S1-01 |
 | La **vidéo** retient l'attention mais fait peu cliquer **(à confirmer)**. Mettre l'appel à l'action (« Inscription gratuite », lieu, date) **à l'écran dès les 3 premières secondes** et le répéter à la fin ; garder la vidéo courte (15 s au plus). | Vidéo Perte le 16/12 : 25 % de visionnages de 3 s, 6 % des impressions jusqu'à 75 %, mais CTR 1,75 % et 2 pages vues pour 7 clics. Au total 2 demandes à 0,74 $. | S1-01 |
 | Quand le budget monte, Meta concentre la dépense sur la statique et laisse le GIF et la vidéo de côté. Pour vraiment tester un format, lui donner son propre ensemble (ou une règle de répartition), sinon il ne reçoit pas assez d'impressions pour être jugé. | 16/12, 16 h 34 - 21 h 34 : 2,84 $ sur 2,87 $ dépensés sur la statique. | S1-01 (à confirmer) |
@@ -28,6 +28,7 @@ Rappels de la charte : vouvoiement, pas d'emoji, pas de faux témoignage, pas de
 |---|---|---|
 | Parler au commerçant **qui vend seul** ou avec 1 à 2 vendeurs : c'est la grande majorité des inscrits. | 20 sur 33 vendent seuls, 9 ont 1 à 2 vendeurs (16/12). | S1-01 |
 | En ville entière, le **soir (21 h - 1 h)** est le créneau le moins cher : laisser la diffusion tourner la nuit, ne pas la couper par une programmation horaire. | 16/12 21 h 34 - 17/12 1 h 34 : 10 demandes pour 1,63 $ (0,16 $ par demande). | S1-01 (à confirmer) |
+| Avant de lancer une campagne, vérifier le moyen de paiement et prévoir un solde : le compte facture par seuils et s'est bloqué deux fois (15/12 soir et 18/12 14 h), coupant la diffusion des heures les plus productives. | Deux blocages UNSETTLED en 5 jours. | S1-01 |
 | Annoncer clairement que c'est **gratuit** et donner une date proche : les inscriptions arrivent vite après l'affichage. | Pic d'inscriptions 7 h - 9 h et 13 h - 16 h ; inscriptions dans l'heure suivant la diffusion. | S1-01 (à confirmer) |
 
 ## 4. Diffusion (liée aux créatives)
@@ -52,6 +53,7 @@ Rappels de la charte : vouvoiement, pas d'emoji, pas de faux témoignage, pas de
 
 ## Journal des mises à jour
 
+- 18/12/2026 21 h 34 : statique (83 demandes, 0,28 $) et GIF (13, 0,23 $) mis à jour ; ajout de la règle sur le moyen de paiement (deux blocages).
 - 17/12/2026 10 h 50 : statique mise à jour (52 demandes, 0,27 $).
 - 17/12/2026 6 h 34 : nuit sans demande, aucune règle modifiée.
 - 17/12/2026 1 h 34 : statique mise à jour (47 demandes, 0,26 $) ; nouvelle règle sur le créneau du soir (0,16 $ par demande).

@@ -7,6 +7,7 @@ import {
   confirmRequestPlace,
   deleteEvent,
   deleteRequest,
+  exportEventRequests,
   inviteRequest,
   inviteRequestBySms,
   setEventStatus,
@@ -20,7 +21,7 @@ import Label from "@/components/form/Label";
 import Badge from "@/components/ui/badge/Badge";
 import Button from "@/components/ui/button/Button";
 import { Drawer } from "@/components/ui/drawer";
-import { ChatIcon, CheckCircleIcon, CopyIcon, EyeIcon, PaperPlaneIcon, PencilIcon, TrashBinIcon } from "@/icons";
+import { ChatIcon, CheckCircleIcon, CopyIcon, DownloadIcon, EyeIcon, PaperPlaneIcon, PencilIcon, TrashBinIcon } from "@/icons";
 import { EVENT_STATUS_LABELS, PACK_LABELS, PLACE_LABELS, REQUEST_STATUS_LABELS, TZ, whatsappLink } from "@/lib/events/constants";
 import type { AdminEventRow, AdminRequestRow } from "@/lib/events/data";
 import { EVENT_STATUSES, PLACES, REQUEST_STATUSES, type EventStatus, type Place, type RequestStatus } from "@/lib/events/enums";
@@ -117,6 +118,19 @@ export default function EventDetailClient({ event, requests, hasWhatsapp }: { ev
     }
   };
 
+  const downloadExcel = async () => {
+    const res = await run("export", () => exportEventRequests(event.id));
+    if (!res.success || !res.data) return;
+    const file = res.data as { buffer: number[]; filename: string };
+    const blob = new Blob([new Uint8Array(file.buffer)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = file.filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const askDelete = (target: NonNullable<typeof toDelete>) => {
     setDeleteError("");
     setToDelete(target);
@@ -160,6 +174,7 @@ export default function EventDetailClient({ event, requests, hasWhatsapp }: { ev
           <Link href={`/evenements/${event.slug}`} target="_blank" className="inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm text-gray-700 ring-1 ring-gray-300 hover:bg-gray-50 dark:text-gray-300 dark:ring-gray-700">
             <EyeIcon className="h-4 w-4" /> Page publique
           </Link>
+          <Button variant="outline" startIcon={<DownloadIcon />} loading={busy === "export"} onClick={downloadExcel}>Exporter Excel</Button>
           <Button variant="outline" startIcon={<PencilIcon />} onClick={() => setEditOpen(true)}>Modifier</Button>
           <Button variant="outline" startIcon={<TrashBinIcon />} onClick={() => askDelete({ kind: "event" })}>Supprimer</Button>
         </div>

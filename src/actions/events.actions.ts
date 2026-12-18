@@ -5,11 +5,12 @@ import { revalidatePath } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { after } from "next/server";
 import { Types } from "mongoose";
+import ExcelJS from "exceljs";
 
 import { getPlatformAdmin } from "@/lib/auth/platform-admin";
 import { getSessionSecret } from "@/lib/auth/session";
 import { invalidateCachePrefix } from "@/lib/cache/redis";
-import { KINSHASA_COMMUNES, PLACE_LABELS, SELLER_RANGES, STORE_RANGES, formatEventDate, formatEventTime, whatsappLink } from "@/lib/events/constants";
+import { KINSHASA_COMMUNES, PLACE_LABELS, REQUEST_STATUS_LABELS, TZ, SELLER_RANGES, STORE_RANGES, formatEventDate, formatEventTime, whatsappLink } from "@/lib/events/constants";
 import { PLACES, type Place } from "@/lib/events/enums";
 import { PUBLIC_EVENTS_CACHE_PREFIX } from "@/lib/events/data";
 import { generateInviteCode, invitationPath, normalizeInviteCode } from "@/lib/events/invitation";
@@ -254,6 +255,58 @@ export async function setRequestNote(id: string, note: string): Promise<ActionRe
   await EventRequest.updateOne({ _id: id }, { $set: { note: (note ?? "").trim().slice(0, 500) } });
   revalidatePath("/platform/evenements");
   return { success: true, message: "Note enregistree.", data: null };
+}
+
+/** Liste des demandes en Excel : une feuille « Toutes » puis une feuille par zone (commune). Les demandes refusées sont exclues. */
+export async function exportEventRequests(id: string): Promise<ActionResult<{ buffer: number[]; filename: string }>> {
+  if (!(await getPlatformAdmin())) return SESSION_EXPIRED;
+  if (!Types.ObjectId.isValid(id)) return { success: false, message: "Evenement introuvable." };
+  await connectToDb();
+  const [event, requests] = await Promise.all([
+    Event.findById(id).select("slug title").lean<{ slug: string; title: string }>(),
+    EventRequest.find({ eventId: id, status: { $ne: "DECLINED" } }).sort({ commune: 1, createdAt: 1 }).limit(2000).lean(),
+  ]);
+  if (!event) return { success: false, message: "Evenement introuvable." };
+
+  const workbook = new ExcelJS.Workbook();
+  const columns = [
+    { header: "Nom", key: "name", width: 28 },
+    { header: "Telephone", key: "phone", width: 18 },
+    { header: "Commune", key: "commune", width: 16 },
+    { header: "Activite", key: "metier", width: 30 },
+    { header: "Boutiques", key: "stores", width: 20 },
+    { header: "Vendeurs", key: "sellers", width: 18 },
+    { header: "Statut", key: "status", width: 12 },
+    { header: "Place", key: "place", width: 16 },
+    { header: "Note", key: "note", width: 30 },
+  ];
+  const rows = requests.map((r) => ({
+    name: r.fullName,
+    phone: `+${r.phone}`,
+    commune: r.commune,
+    metier: r.metier,
+    stores: r.stores ?? "",
+    sellers: r.sellers ?? "",
+    status: REQUEST_STATUS_LABELS[r.status],
+    place: r.place ? PLACE_LABELS[r.place] : "",
+    note: r.note ?? "",
+  }));
+  const addSheet = (name: string, data: typeof rows) => {
+    const sheet = workbook.addWorksheet(name.replace(/[\\/?*[\]:]/g, " ").slice(0, 31));
+    sheet.columns = columns;
+    sheet.addRows(data);
+    const header = sheet.getRow(1);
+    header.font = { bold: true, color: { argb: "FFFFFFFF" } };
+    header.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF465FFF" } };
+    sheet.views = [{ state: "frozen", ySplit: 1 }];
+  };
+  addSheet("Toutes", rows);
+  const zones = [...new Set(rows.map((r) => r.commune))].sort((a, b) => a.localeCompare(b, "fr"));
+  for (const zone of zones) addSheet(zone, rows.filter((r) => r.commune === zone));
+
+  const buffer = Array.from(new Uint8Array(await workbook.xlsx.writeBuffer()));
+  const day = new Date().toLocaleDateString("sv-SE", { timeZone: TZ });
+  return { success: true, message: `${rows.length} demandes exportees.`, data: { buffer, filename: `${event.slug}-demandes-${day}.xlsx` } };
 }
 
 type InvitationPayload = { code: string; invitationUrl: string; message: string; whatsappUrl: string; phone: string };

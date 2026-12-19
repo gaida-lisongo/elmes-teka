@@ -85,6 +85,16 @@ export async function deductCredits(
   return { success: true, message: `${amount} crédit(s) déduit(s).`, data: undefined };
 }
 
+/** Recrédite des crédits déjà déduits quand l'appel IA échoue après coup (ex: service indisponible). */
+export async function refundCredits(anneeId: string, tenantId: string, amount: number): Promise<void> {
+  if (!Types.ObjectId.isValid(anneeId)) return;
+  await Annee.updateOne(
+    { _id: anneeId, tenantId },
+    { $inc: { "aiCredits.used": -amount } },
+  );
+  revalidatePath("/advisor");
+}
+
 const RECHARGE_PACKS = {
   "50cr": { credits: 50, usd: 2 },
   "200cr": { credits: 200, usd: 6 },

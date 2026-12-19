@@ -14,7 +14,7 @@ import AdvisorClient from "./AdvisorClient";
  * false : la page affiche « Bientôt disponible » (aucun bouton « Générer », aucun crédit).
  * true : réactive la page complète (AdvisorClient et les actions serveur sont conservés).
  */
-const ADVISOR_ENABLED = false;
+const ADVISOR_ENABLED = true;
 
 export const metadata: Metadata = {
   title: "Conseiller | ELMES-TEKA",

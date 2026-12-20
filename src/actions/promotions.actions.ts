@@ -69,7 +69,7 @@ export async function createPromotion(input: { designation: string; description:
     if (!Number.isInteger(input.commandes) || input.commandes < 1) return { success: false, message: "Le critère de commandes doit être un entier positif." } as const;
     if (!Number.isFinite(input.reduction) || input.reduction < 0 || input.reduction > 100) return { success: false, message: "Réduction invalide." } as const;
     const promotion = await Promotion.create({ tenantId, designation: input.designation.trim(), description: input.description.trim(), code, reduction: input.reduction, commandes: input.commandes, credits: 0, recharges: [] });
-    revalidatePath("/clients");
+    revalidatePath("/clients"); revalidatePath("/clients/promotions");
     return { success: true, message: "Promotion créée.", data: { id: promotion._id.toString(), code: promotion.code } } as const;
   } catch (error: any) {
     return { success: false, message: error?.code === 11000 ? "Ce code de promotion existe déjà." : error.message || "Création impossible." } as const;
@@ -150,7 +150,7 @@ export async function initiatePromotionRecharge(input: { promotionId: string; cr
     await Promotion.updateOne({ _id: promotion._id, tenantId }, { $push: { recharges: { orderNumber: payment.orderNumber, credits: input.credits, amount, currency: "USD", phone: input.phone.trim(), status: "PENDING", message: payment.message || "Paiement initié.", createdAt: new Date() } } });
     const tenant = await Tenant.findById(tenantId).select("designation email").lean();
     scheduleAdminNotification(`Paiement initié - ${tenant?.designation ?? tenantId}`, "Recharge de crédits SMS initiée", [["Entreprise", tenant?.designation], ["Contact", tenant?.email], ["Promotion", promotion.code], ["Credits", input.credits], ["Montant", `${amount} USD`], ["Commande FlexPay", payment.orderNumber]]);
-    revalidatePath(`/clients/${promotion.code}`);
+    revalidatePath(`/clients/promotions/${promotion.code}`);
     return { success: true, message: "Paiement initié.", data: { orderNumber: payment.orderNumber, credits: input.credits, amount } } as const;
   } catch (error: any) { return { success: false, message: error.message || "Recharge impossible." } as const; }
 }
@@ -171,7 +171,7 @@ export async function verifyPromotionRecharge(promotionId: string, orderNumber: 
 
 export async function removePromotionFromAllCustomers(promotionId: string) {
   try { const { tenantId } = await requireTenantSession();
-    await requirePaidSubscription(tenantId); if (!Types.ObjectId.isValid(promotionId)) return { success: false, message: "Promotion invalide." } as const; const promotion = await Promotion.findOne({ _id: promotionId, tenantId }).select("_id code").lean(); if (!promotion) return { success: false, message: "Promotion introuvable." } as const; const result = await Customer.updateMany({ tenantId, promotions: promotion._id }, { $pull: { promotions: promotion._id } }); revalidatePath(`/clients/${promotion.code}`); return { success: true, message: `${result.modifiedCount} association(s) retirée(s).`, data: { removed: result.modifiedCount } } as const; } catch (error: any) { return { success: false, message: error.message || "Nettoyage impossible." } as const; }
+    await requirePaidSubscription(tenantId); if (!Types.ObjectId.isValid(promotionId)) return { success: false, message: "Promotion invalide." } as const; const promotion = await Promotion.findOne({ _id: promotionId, tenantId }).select("_id code").lean(); if (!promotion) return { success: false, message: "Promotion introuvable." } as const; const result = await Customer.updateMany({ tenantId, promotions: promotion._id }, { $pull: { promotions: promotion._id } }); revalidatePath(`/clients/promotions/${promotion.code}`); return { success: true, message: `${result.modifiedCount} association(s) retirée(s).`, data: { removed: result.modifiedCount } } as const; } catch (error: any) { return { success: false, message: error.message || "Nettoyage impossible." } as const; }
 }
 
 export async function sendPromotionSmsToCustomers(input: { promotionId: string; customerIds: string[]; message: string }) {
@@ -233,7 +233,7 @@ export async function sendPromotionSmsToCustomers(input: { promotionId: string; 
       await Promotion.updateOne({ _id: promotion._id, tenantId }, { $inc: { credits: sent.length - acceptedCount, "smsStats.sent": deliveredCount, "smsStats.failed": failedCount, "smsStats.skipped": pendingCount }, $set: { "smsStats.lastSentAt": new Date() } });
     }
     const sent = results.filter((item) => item.success).length; const failed = results.filter((item) => !item.success).length;
-    revalidatePath(`/clients/${promotion.code}`);
+    revalidatePath(`/clients/promotions/${promotion.code}`);
     return { success: true, message: sent ? "Diffusion terminée." : "Aucune livraison n'a été confirmée.", data: { totalRequested: ids.length, sent, failed, skipped: alreadyAssociated, results } } as const;
   } catch (error: any) { return { success: false, message: error.message || "Envoi SMS impossible." } as const; }
 }

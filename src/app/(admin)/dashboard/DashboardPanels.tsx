@@ -7,10 +7,10 @@ import { type FormEvent, useState, useTransition } from "react";
 import Money from "@/components/common/Money";
 import MoneyFigure from "@/components/console/MoneyFigure";
 import { Avatar, Empty, Panel, ProgressLine, StatusPill, cx, list, searchInput } from "@/components/console/ui";
-import { useCurrency } from "@/context/CurrencyContext";
-import { AngleLeftIcon, AngleRightIcon, BoxIcon, FolderIcon, GroupIcon } from "@/icons";
-import type { DashboardData, ExerciseOption, StoreMetric, TopClientItem } from "@/lib/dashboard/types";
-import { isCurrency, matchesPreference } from "@/lib/utils/money";
+
+import { AngleLeftIcon, AngleRightIcon, BoxIcon, FolderIcon } from "@/icons";
+import type { DashboardData, ExerciseOption, StoreMetric } from "@/lib/dashboard/types";
+import { isCurrency } from "@/lib/utils/money";
 import { exerciseLabel } from "./labels";
 
 /* Navigation par paramètres d'adresse : le serveur recharge les agrégats (AGENTS.md § 4). */
@@ -104,38 +104,6 @@ export function StoresPanel({ stores, index }: { stores: StoreMetric[]; index: n
   );
 }
 
-/* ── Meilleurs clients ───────────────────────────────────────────────────── */
-
-export function TopClientsPanel({ clients, index, className }: { clients: TopClientItem[]; index: number; className?: string }) {
-  const { preference } = useCurrency();
-  const shown = clients.filter((c) => matchesPreference(c.currency, preference));
-  return (
-    <Panel title="Meilleurs clients" subtitle="Les 5 qui ont le plus acheté sur l'exercice actif." index={index} className={className} action={<Link href="/clients" className="rounded-full px-3 py-1.5 text-sm text-brand-600 transition hover:bg-brand-25 dark:text-brand-300 dark:hover:bg-white/[0.06]">Tous</Link>}>
-      {shown.length === 0 ? (
-        <Empty icon={<GroupIcon />} title="Pas encore de client fidèle" hint="Associez un client à vos ventes pour voir ici ceux qui achètent le plus." />
-      ) : (
-        <ol className="flex flex-col gap-2">
-          {shown.map((c, i) => (
-            <li key={`${c.clientId}-${c.currency}`} className="flex items-center gap-3 rounded-[20px] bg-gray-50 p-3 dark:bg-white/[0.03]">
-              <span className="w-4 shrink-0 text-center text-xs tabular-nums text-gray-400">{i + 1}</span>
-              <Avatar name={c.name} seed={c.clientId} size="sm" />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm text-gray-900 dark:text-white">{c.name}</p>
-                <p className={list.meta}>
-                  {c.orderCount} commande{c.orderCount > 1 ? "s" : ""}
-                </p>
-              </div>
-              <p className="num shrink-0 text-sm text-gray-900 dark:text-white">
-                {isCurrency(c.currency) ? <Money amount={c.totalRevenue} currency={c.currency} /> : c.totalRevenue}
-              </p>
-            </li>
-          ))}
-        </ol>
-      )}
-    </Panel>
-  );
-}
-
 /* ── Articles les plus vendus : cartes compactes, recherche, période, pages ── */
 
 export function TopProductsPanel({
@@ -211,7 +179,7 @@ export function TopProductsPanel({
           }
         />
       ) : (
-        <ul className={cx("grid grid-cols-1 gap-3 md:grid-cols-2", pending && "opacity-60")}>
+        <ul className={cx(list.grid, pending && "opacity-60")}>
           {ranking.items.map((p) => (
             <li key={`${p.productId}-${p.currency}`} className={list.card}>
               <div className="flex items-center gap-3">

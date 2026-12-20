@@ -14,7 +14,7 @@ import { getSubscriptionState } from "@/lib/payments/subscription-access";
 import { isCurrency } from "@/lib/utils/money";
 import { AlertIcon, BoxCubeIcon, CalenderIcon, DollarLineIcon, FolderIcon, ListIcon, PieChartIcon, PlusIcon, TaskIcon } from "@/icons";
 import { exerciseLabel } from "./labels";
-import { ExerciseSelect, StoresPanel, TopClientsPanel, TopProductsPanel } from "./DashboardPanels";
+import { ExerciseSelect, StoresPanel, TopProductsPanel } from "./DashboardPanels";
 
 export const metadata: Metadata = {
   title: "Tableau de bord | ELMES-TEKA",
@@ -259,8 +259,7 @@ export default async function DashboardPage({
           {isTenant && <StoresPanel stores={data.stores} index={7} />}
 
           <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-12">
-            <TopProductsPanel ranking={data.ranking} exercises={data.exercises} selected={data.selectedRankingExercise} scope={data.scope} index={8} className="lg:col-span-8" />
-            <TopClientsPanel clients={data.topClients} index={9} className="lg:col-span-4" />
+            <TopProductsPanel ranking={data.ranking} exercises={data.exercises} selected={data.selectedRankingExercise} scope={data.scope} index={8} className="lg:col-span-12" />
           </div>
         </>
       )}

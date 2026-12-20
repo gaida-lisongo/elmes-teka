@@ -1,3 +1,4 @@
+import { redirectIfNoSubscription } from "@/lib/payments/subscription-access";
 import { redirect } from "next/navigation";
 import { Types } from "mongoose";
 
@@ -16,6 +17,7 @@ export default async function JournalPage({
 }: {
   searchParams: Promise<{ type?: string; page?: string; exercice?: string | string[] }>;
 }) {
+  await redirectIfNoSubscription();
   let tenantId: string;
   try {
     const session = await requireTenantSession();

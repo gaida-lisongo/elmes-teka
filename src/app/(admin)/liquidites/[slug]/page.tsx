@@ -1,3 +1,4 @@
+import { redirectIfNoSubscription } from "@/lib/payments/subscription-access";
 import { redirect } from "next/navigation";
 import { Types } from "mongoose";
 
@@ -14,6 +15,7 @@ export default async function LiquiditesPage({
 }: {
   params: Promise<{ slug: string }>;
 }) {
+  await redirectIfNoSubscription();
   const shell = await getAdminShellAccount();
   if (!shell) redirect("/signin");
 

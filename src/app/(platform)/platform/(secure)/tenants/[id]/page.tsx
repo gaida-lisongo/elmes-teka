@@ -1,9 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTenantDetail } from "@/lib/platform/data";
+import { requirePlatformAdmin } from "@/lib/auth/platform-admin";
+import { getTenantDetail as getTenantOperations } from "@/lib/platform/tenant-detail";
+import TenantDetailClient from "./TenantDetailClient";
 import { getPreferredCurrency } from "@/lib/utils/currency-server";
-import { Avatar, Breadcrumb, Empty, Panel, ProgressLine, StatusPill, cx, rise, table, type Tone } from "@/components/platform/ui";
-import { AngleLeftIcon, BoxIcon, CalenderIcon, CopyIcon, DollarLineIcon, EnvelopeIcon, GroupIcon, LockIcon, ShootingStarIcon, TimeIcon, UserIcon } from "@/icons";
+import { Avatar, Breadcrumb, Empty, Panel, ProgressLine, StatusPill, cx, rise, type Tone } from "@/components/platform/ui";
+import { AngleLeftIcon, BoxIcon, CalenderIcon, CopyIcon, DollarLineIcon, EnvelopeIcon, GroupIcon, LockIcon, ShootingStarIcon, UserIcon } from "@/icons";
 
 export const dynamic = "force-dynamic";
 
@@ -16,24 +19,13 @@ const ACCOUNT: Record<string, { label: string; tone: Tone }> = {
   PENDING: { label: "En attente", tone: "warning" },
   INACTIVE: { label: "Inactif", tone: "neutral" },
 };
-const PAY: Record<string, { label: string; tone: Tone }> = {
-  PAID: { label: "Payé", tone: "success" },
-  PENDING: { label: "En attente", tone: "warning" },
-  FAILED: { label: "Échoué", tone: "error" },
-};
-const EXERCISE: Record<string, { label: string; tone: Tone }> = {
-  ACTIVE: { label: "En cours", tone: "info" },
-  PENDING: { label: "À démarrer", tone: "warning" },
-  COMPLETED: { label: "Clôturé", tone: "neutral" },
-};
-const KIND: Record<string, string> = { ABONNEMENT: "Abonnement", CHANGEMENT_PLAN: "Changement de plan", RECHARGE_SMS: "Recharge SMS" };
-
 export default async function TenantDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [detail, preference] = await Promise.all([getTenantDetail(id), getPreferredCurrency()]);
-  if (!detail) notFound();
+  await requirePlatformAdmin();
+  const [detail, ops, preference] = await Promise.all([getTenantDetail(id), getTenantOperations(id), getPreferredCurrency()]);
+  if (!detail || !ops) notFound();
 
-  const { tenant, payments, referral, exercises, stores } = detail;
+  const { tenant, referral, exercises, stores } = detail;
   const account = ACCOUNT[tenant.status] ?? { label: tenant.status, tone: "neutral" as Tone };
   const totalsShown = preference === "ALL" ? detail.paidTotals : detail.paidTotals.filter((t) => t.currency === preference);
   const totalsOther = preference === "ALL" ? [] : detail.paidTotals.filter((t) => t.currency !== preference);
@@ -182,105 +174,8 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
             </p>
           </Panel>
 
-          {/* Exercices */}
-          <Panel index={4} title="Exercices" subtitle="Abonnements annuels de gestion" className="lg:col-span-2">
-            {exercises.length === 0 ? (
-              <Empty icon={<TimeIcon />} title="Aucun exercice" hint="Cette entreprise n'a pas encore créé d'exercice de gestion." />
-            ) : (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                {exercises.map((e) => {
-                  const st = EXERCISE[e.status] ?? { label: e.status, tone: "neutral" as Tone };
-                  const pay = PAY[e.paymentStatus] ?? { label: e.paymentStatus, tone: "neutral" as Tone };
-                  return (
-                    <div key={e.id} className={cx("rounded-[20px] p-4", e.active ? "bg-brand-500 text-white" : "bg-gray-50 dark:bg-white/[0.03]")}>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className={cx("text-xs", e.active ? "text-white/80" : "text-gray-500 dark:text-gray-400")}>
-                          {fmtDate(e.debut)} → {fmtDate(e.fin)}
-                        </span>
-                        {e.active && <span className="rounded-full bg-white/20 px-2 py-0.5 text-[11px]">actif</span>}
-                      </div>
-                      <p className={cx("mt-3 text-lg font-light", e.active ? "text-white" : "text-gray-900 dark:text-white")}>
-                        Exercice {new Date(e.debut).getFullYear()}{e.plan ? ` · ${e.plan}` : ""}
-                      </p>
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        <StatusPill tone={st.tone}>{st.label}</StatusPill>
-                        <StatusPill tone={pay.tone}>{pay.label}</StatusPill>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </Panel>
         </div>
       </div>
-
-      {/* Historique des paiements */}
-      <Panel index={5} title="Historique des paiements" subtitle="Abonnements, changements de plan et recharges SMS de cette entreprise.">
-        {payments.length === 0 ? (
-          <Empty icon={<DollarLineIcon />} title="Aucun paiement" hint="Les paiements FlexPay de cette entreprise apparaîtront ici." />
-        ) : (
-          <>
-            <ul className="space-y-2 md:hidden">
-              {payments.map((p) => {
-                const st = PAY[p.status] ?? { label: p.status, tone: "neutral" as Tone };
-                return (
-                  <li key={p.id} className="rounded-2xl bg-gray-50 p-3.5 dark:bg-white/[0.03]">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="text-sm text-gray-900 dark:text-white">{p.label}</p>
-                        <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                          {fmtDate(p.date)} · {KIND[p.kind]}
-                        </p>
-                      </div>
-                      <p className="num shrink-0 text-sm text-gray-900 dark:text-white">
-                        {p.amount.toLocaleString("fr-FR")} {p.currency}
-                      </p>
-                    </div>
-                    <div className="mt-2 flex items-center justify-between gap-2">
-                      <StatusPill tone={st.tone}>{st.label}</StatusPill>
-                      {p.discount && <span className="text-xs text-gray-500">{p.discount}</span>}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-            <div className={cx(table.wrap, "hidden md:block")}>
-              <table className={table.table}>
-                <thead>
-                  <tr>
-                    {["Opération", "Type", "Date", "Montant", "Réduction", "Statut", "Commande FlexPay"].map((h) => (
-                      <th key={h} className={table.th}>
-                        {h}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {payments.map((p) => {
-                    const st = PAY[p.status] ?? { label: p.status, tone: "neutral" as Tone };
-                    return (
-                      <tr key={p.id} className={table.tr}>
-                        <td className={cx(table.td, "text-gray-900 dark:text-white")}>{p.label}</td>
-                        <td className={cx(table.td, "text-gray-500 dark:text-gray-400")}>{KIND[p.kind]}</td>
-                        <td className={cx(table.td, "whitespace-nowrap text-gray-500 dark:text-gray-400")}>{fmtDate(p.date)}</td>
-                        <td className={cx(table.td, "num whitespace-nowrap text-gray-900 dark:text-white")}>
-                          {p.amount.toLocaleString("fr-FR")} <span className="text-xs text-gray-500">{p.currency}</span>
-                        </td>
-                        <td className={cx(table.td, "text-gray-500 dark:text-gray-400")}>{p.discount ?? "—"}</td>
-                        <td className={table.td}>
-                          <StatusPill tone={st.tone}>{st.label}</StatusPill>
-                        </td>
-                        <td className={cx(table.td, "font-mono text-xs text-gray-500")}>{p.orderNumber ?? "—"}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )}
-      </Panel>
 
       {/* Filleuls */}
       <Panel index={6} title="Filleuls" subtitle="Entreprises inscrites avec le code de parrainage" action={<span className="flex h-9 w-9 items-center justify-center rounded-full bg-gray-100 text-gray-500 dark:bg-white/[0.06] [&_svg]:h-4 [&_svg]:w-4"><GroupIcon /></span>}>
@@ -303,6 +198,9 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
           </ul>
         )}
       </Panel>
+
+      {/* Gestion du compte (version de production) : boutiques, vendeurs, produits, exercices et paiements, avec leurs actions. */}
+      <TenantDetailClient tenant={ops} />
     </div>
   );
 }

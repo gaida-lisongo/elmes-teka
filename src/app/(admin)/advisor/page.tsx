@@ -1,3 +1,4 @@
+import { redirectIfNoSubscription } from "@/lib/payments/subscription-access";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
@@ -21,6 +22,7 @@ export const metadata: Metadata = {
 };
 
 export default async function AdvisorPage() {
+  await redirectIfNoSubscription();
   const session = await getTenantSession();
   if (!session) redirect("/signin");
 

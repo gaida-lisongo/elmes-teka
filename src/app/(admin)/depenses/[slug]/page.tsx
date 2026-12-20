@@ -1,3 +1,4 @@
+import { redirectIfNoSubscription } from "@/lib/payments/subscription-access";
 import { redirect } from "next/navigation";
 import { getWorkspaceHeader, listExpenses } from "@/actions/workspace.actions";
 import ExpensesClient from "./ExpensesClient";
@@ -8,6 +9,7 @@ export default async function Page({
   params: Promise<{ slug: string }>;
   searchParams: Promise<{ page?: string }>;
 }) {
+  await redirectIfNoSubscription();
   const { slug } = await params;
   const sp = await searchParams;
   const [h, d] = await Promise.all([

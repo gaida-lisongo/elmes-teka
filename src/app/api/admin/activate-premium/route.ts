@@ -1,37 +1,33 @@
 /**
- * POST /api/admin/activate-premium
+ * POST /api/admin/activate-premium  { "tenantId": "<id>" }
  *
- * Active le plan PREMIUM + 100 crédits IA sur tous les exercices ACTIVE
- * du tenant connecté. Réservé au compte administrateur.
+ * Active le plan PREMIUM + 100 crédits IA sur tous les exercices ACTIVE du tenant désigné.
+ * Réservé à l'administrateur plateforme (lien magique) ; le tenant cible est vérifié en base.
  */
 import { NextResponse } from "next/server";
+import { Types } from "mongoose";
 
-import { getSession } from "@/lib/auth/session";
+import { getPlatformAdmin } from "@/lib/auth/platform-admin";
 import connectToDb from "@/lib/utils/db";
-import { Tenant, User } from "@/lib/models/User";
+import { Tenant } from "@/lib/models/User";
 import Annee from "@/lib/models/Annee";
 
-const ADMIN_EMAIL = process.env.ADMIN_EMAIL ?? "inbtpkinshasa@gmail.com";
-
-export async function POST() {
-  const session = await getSession();
-  if (!session || session.accountType !== "TENANT") {
-    return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
-  }
-
-  await connectToDb();
-
-  const user = await User.findById(session.userId).select("email").lean();
-  if (!user || user.email.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
+export async function POST(request: Request) {
+  if (!(await getPlatformAdmin())) {
     return NextResponse.json({ error: "Accès réservé à l'administrateur" }, { status: 403 });
   }
 
-  const tenant = await Tenant.findById(session.tenantId).select("_id").lean();
+  const body = (await request.json().catch(() => ({}))) as { tenantId?: unknown };
+  if (typeof body.tenantId !== "string" || !Types.ObjectId.isValid(body.tenantId)) {
+    return NextResponse.json({ error: "tenantId requis" }, { status: 400 });
+  }
+
+  await connectToDb();
+  const tenant = await Tenant.findById(body.tenantId).select("_id").lean();
   if (!tenant) {
     return NextResponse.json({ error: "Tenant introuvable" }, { status: 404 });
   }
 
-  // Upgrade tous les exercices ACTIVE → PREMIUM + 100 crédits
   const result = await Annee.updateMany(
     { tenantId: tenant._id, status: "ACTIVE" },
     {
@@ -44,7 +40,6 @@ export async function POST() {
     },
   );
 
-  // Mettre à jour le plan préféré du tenant
   await Tenant.updateOne({ _id: tenant._id }, { $set: { preferredPlan: "PREMIUM" } });
 
   return NextResponse.json({

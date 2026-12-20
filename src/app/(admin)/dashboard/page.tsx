@@ -15,6 +15,8 @@ import { getPreferredCurrency } from "@/lib/utils/currency-server";
 import { getDashboardData } from "@/lib/dashboard/data";
 import { getReferralSummary } from "@/lib/payments/pricing";
 import { appOrigin } from "@/lib/utils/app-url";
+import PlanChoiceBanner from "@/components/ecommerce/PlanChoiceBanner";
+import { getSubscriptionState } from "@/lib/payments/subscription-access";
 
 export const metadata: Metadata = {
   title: "Tableau de bord | ELMES-TEKA",
@@ -55,6 +57,8 @@ export default async function DashboardPage({
   });
 
   const isTenant = data.scope === "TENANT";
+  // Sans exercice payé et en cours, le gestionnaire ne voit que la configuration et le choix du plan.
+  const noPlan = tenantSession ? !(await getSubscriptionState(tenantSession.tenantId)).active : false;
   const activeExercise =
     data.exercises.find((year) => year.status === "ACTIVE") ??
     data.exercises[0] ??
@@ -83,13 +87,19 @@ export default async function DashboardPage({
         </p>
       </div>
 
-      {data.alerts.length > 0 && (
+      {noPlan && (
+        <div className="col-span-12">
+          <PlanChoiceBanner />
+        </div>
+      )}
+
+      {!noPlan && data.alerts.length > 0 && (
         <div className="col-span-12">
           <DashboardAlerts alerts={data.alerts} supplyHref={supplyHref} />
         </div>
       )}
 
-      {starting ? (
+      {noPlan ? null : starting ? (
         <div className="col-span-12 rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
           {missingStore ? (
             <EmptyState
@@ -117,13 +127,13 @@ export default async function DashboardPage({
         </div>
       )}
 
-      {isTenant && data.stores.length > 0 && (
+      {isTenant && !noPlan && data.stores.length > 0 && (
         <div className="col-span-12">
           <StoreSupervision stores={data.stores} />
         </div>
       )}
 
-      {!starting && (
+      {!noPlan && !starting && (
         <>
           <div className="col-span-12">
             <MonthlyTarget

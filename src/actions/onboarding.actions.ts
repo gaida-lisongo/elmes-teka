@@ -18,3 +18,14 @@ export async function saveTenantActivity(activity: string): Promise<ActionRespon
     return { success: false, message: "Impossible d'enregistrer votre activité. Réessayez." };
   }
 }
+
+/** Marque la configuration initiale comme terminée (le tenant vient de la session). */
+export async function completeOnboarding(): Promise<ActionResponse<null>> {
+  try {
+    const { tenantId } = await requireTenantSession();
+    await Tenant.updateOne({ _id: tenantId, onboardingCompletedAt: null }, { $set: { onboardingCompletedAt: new Date() } });
+    return { success: true, message: "Configuration terminée.", data: null };
+  } catch {
+    return { success: false, message: "Impossible de terminer la configuration. Réessayez." };
+  }
+}

@@ -32,6 +32,7 @@ export default async function AnneesPage(props: {
   return (
     <AnneesClient
       initialPlan={initialPlan}
+      openCreate={isPlan(sp?.plan)}
       initialData={anneesResult.success ? anneesResult.data : null}
       initialMetrics={metricsResult.success ? metricsResult.data : null}
       currentPage={page}

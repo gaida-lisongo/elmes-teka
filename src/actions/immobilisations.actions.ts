@@ -5,6 +5,7 @@ import { randomBytes } from "node:crypto";
 import { Types } from "mongoose";
 
 import { requireTenantSession } from "@/lib/auth/require-tenant";
+import { requirePaidSubscription } from "@/lib/payments/subscription-access";
 import { getCurrencyScope } from "@/lib/utils/currency-server";
 import connectToDb from "@/lib/utils/db";
 import Immobilisation from "@/lib/models/Immobilisation";
@@ -77,6 +78,7 @@ export async function getImmobilisations(
 ): Promise<ActionResponse<ImmobilisationListItem[]>> {
   try {
     const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     await connectToDb();
 
     if (!Types.ObjectId.isValid(anneeId)) {
@@ -148,6 +150,7 @@ export async function createImmobilisation(data: {
 }): Promise<ActionResponse<{ id: string; reference: string }>> {
   try {
     const { tenantId, userId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     await connectToDb();
 
     const scope = await resolveScope(tenantId, data.shopId, data.anneeId);
@@ -220,6 +223,7 @@ export async function updateImmobilisation(
 ): Promise<ActionResponse<null>> {
   try {
     const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     await connectToDb();
 
     if (!Types.ObjectId.isValid(id)) {
@@ -286,6 +290,7 @@ export async function updateImmobilisation(
 export async function deleteImmobilisation(id: string): Promise<ActionResponse<null>> {
   try {
     const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     await connectToDb();
 
     if (!Types.ObjectId.isValid(id)) {

@@ -3,6 +3,7 @@ import { getSession } from "@/lib/auth/session";
 import connectToDb from "@/lib/utils/db";
 import { Saler, User } from "@/lib/models/User";
 import Store from "@/lib/models/Store";
+import { requirePaidSubscription } from "@/lib/payments/subscription-access";
 import Annee from "@/lib/models/Annee";
 
 export interface SalerWorkContext {
@@ -37,4 +38,11 @@ export async function requireActiveAnnee(context: SalerWorkContext, slug: string
   const annee = await Annee.findOne({ tenantId: context.tenantId, slug, status: "ACTIVE", "provider.status": "PAID", debut: { $lte: now }, fin: { $gte: now } }).lean();
   if (!annee) throw new Error("ACTIVE_ANNEE_REQUIRED");
   return { id: annee._id.toString(), slug: annee.slug, debut: annee.debut.toISOString(), fin: annee.fin.toISOString() };
+}
+
+/** Session vendeur + abonnement valide du tenant (sans plan payé, seule la configuration reste accessible). */
+export async function requireSubscribedSalerSession(): Promise<SalerWorkContext> {
+  const context = await requireSalerSession();
+  await requirePaidSubscription(context.tenantId);
+  return context;
 }

@@ -1,3 +1,4 @@
+import { redirectIfNoSubscription } from "@/lib/payments/subscription-access";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Types } from "mongoose";
@@ -24,6 +25,7 @@ export const metadata: Metadata = {
 
 
 export default async function IntelligencePage() {
+  await redirectIfNoSubscription();
   const shell = await getAdminShellAccount();
   if (!shell) redirect("/signin");
   if (shell.account.type !== "TENANT") redirect("/dashboard");

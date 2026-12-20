@@ -8,12 +8,13 @@ import { logoutPlatformAdmin } from "@/actions/platform.actions";
 import { CurrencyToggleButton } from "@/components/common/CurrencyToggleButton";
 import { ThemeToggleButton } from "@/components/common/ThemeToggleButton";
 import { cx } from "@/components/platform/ui";
-import { CalenderIcon, ChatIcon, GridIcon, GroupIcon, PlugInIcon } from "@/icons";
+import { CalenderIcon, ChatIcon, DollarLineIcon, GridIcon, GroupIcon, PlugInIcon } from "@/icons";
 
 const ITEMS = [
   { href: "/platform", label: "Supervision", icon: GridIcon },
-  { href: "/platform/tickets", label: "Tickets", icon: ChatIcon },
   { href: "/platform/tenants", label: "Comptes", icon: GroupIcon },
+  { href: "/platform/paiements", label: "Paiements", icon: DollarLineIcon },
+  { href: "/platform/tickets", label: "Tickets", icon: ChatIcon },
   { href: "/platform/partenaires", label: "Partenaires", icon: PlugInIcon },
   { href: "/platform/evenements", label: "Événements", icon: CalenderIcon },
 ];
@@ -86,7 +87,7 @@ export default function PlatformNav({ email }: { email: string }) {
                   href={item.href}
                   aria-current={active ? "page" : undefined}
                   className={cx(
-                    "flex h-10 items-center rounded-full px-5 text-[15px] transition-all duration-200",
+                    "flex h-10 items-center rounded-full px-4 text-[15px] transition-all duration-200 xl:px-5",
                     active
                       ? "bg-brand-500 text-white shadow-[0_8px_18px_-8px_rgba(18,74,153,0.7)]"
                       : "text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-white/10 dark:hover:text-white"

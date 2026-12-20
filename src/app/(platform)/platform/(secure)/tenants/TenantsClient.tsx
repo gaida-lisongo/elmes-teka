@@ -1,19 +1,22 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter, usePathname } from "next/navigation";
-import {
-  adminUpdateTenantEmail,
-  adminUpdateTenantPlan,
-  adminUpdateTenantStatus,
-} from "@/actions/platform.actions";
-import type { TenantRow } from "@/lib/platform/data";
 import Link from "next/link";
+import { useRouter, usePathname } from "next/navigation";
+import { adminUpdateTenantEmail, adminUpdateTenantPlan, adminUpdateTenantStatus } from "@/actions/platform.actions";
+import type { TenantRow } from "@/lib/platform/data";
 import { Avatar, Empty, Panel, ProgressLine, StatusPill, cx, pillButton, searchInput, type Tone } from "@/components/platform/ui";
 import Drawer from "@/components/ui/drawer/Drawer";
 import { Dropdown } from "@/components/ui/dropdown/Dropdown";
 import { GroupIcon, HorizontaLDots } from "@/icons";
 
+/*
+ * Liste des comptes : logique de la version de production (filtres statut / abonnement / plan,
+ * règles d'abonnement, nombre de boutiques, page « Gérer ») présentée en cartes compactes
+ * (motif « Task summary ») avec menu « ··· » et formulaires en Drawer latéral.
+ */
+
+const PLANS = ["STARTER", "BUSINESS", "PREMIUM"] as const;
 const PLAN_TONE: Record<string, Tone> = { STARTER: "neutral", BUSINESS: "info", PREMIUM: "brand" };
 const STATUS: Record<string, { label: string; tone: Tone }> = {
   ACTIVE: { label: "Actif", tone: "success" },
@@ -22,12 +25,21 @@ const STATUS: Record<string, { label: string; tone: Tone }> = {
   INACTIVE: { label: "Inactif", tone: "neutral" },
 };
 
-const TZ = "Africa/Kinshasa";
+const FILTERS = [
+  { key: "status", label: "Statut du compte", options: [["", "Tous"], ["ACTIVE", "Actif"], ["SUSPENDED", "Suspendu"], ["PENDING", "En attente"], ["INACTIVE", "Inactif"]] },
+  { key: "subscription", label: "Abonnement", options: [["", "Tous"], ["PAID", "Payé"], ["FREE", "Offert"], ["PENDING", "En attente de paiement"], ["NONE", "Aucun"]] },
+  { key: "plan", label: "Plan", options: [["", "Tous"], ["STARTER", "Starter"], ["BUSINESS", "Business"], ["PREMIUM", "Premium"]] },
+] as const satisfies ReadonlyArray<{ key: "status" | "subscription" | "plan"; label: string; options: ReadonlyArray<readonly [string, string]> }>;
 
-/** Avancement de l'exercice actif (temps écoulé entre début et fin) : la ligne courte de chaque carte. */
+const TZ = "Africa/Kinshasa";
+const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric", timeZone: TZ });
+
+/** Ligne courte et avancement de l'exercice actif (temps écoulé entre début et fin). */
 function exerciseProgress(t: TenantRow): { line: string; left: string; percent: number } {
   const a = t.activeAnnee;
-  if (!a) return { line: `Inscrite le ${new Date(t.createdAt).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric", timeZone: TZ })}`, left: "Aucun exercice actif", percent: 0 };
+  const sub =
+    t.subscription === "PAID" ? "payé" : t.subscription === "FREE" ? "offert" : t.subscription === "PENDING" ? "paiement en attente" : "aucun abonnement";
+  if (!a) return { line: `Inscrite le ${fmtDate(t.createdAt)}`, left: "Aucun exercice actif", percent: 0 };
   const start = new Date(a.debut).getTime();
   const end = new Date(a.fin).getTime();
   const now = Date.now();
@@ -35,7 +47,7 @@ function exerciseProgress(t: TenantRow): { line: string; left: string; percent: 
   const days = Math.max(0, Math.ceil((end - now) / 86_400_000));
   const year = new Date(a.debut).toLocaleDateString("fr-FR", { year: "numeric", timeZone: TZ });
   return {
-    line: `Exercice ${year} · ${a.paymentStatus === "PAID" ? "payé" : a.paymentStatus === "FAILED" ? "paiement échoué" : "paiement en attente"}`,
+    line: `Exercice ${year} · ${sub}`,
     left: days > 0 ? `${days} jour${days > 1 ? "s" : ""} restant${days > 1 ? "s" : ""}` : "Exercice terminé",
     percent,
   };
@@ -53,12 +65,16 @@ export default function TenantsClient({
   page,
   search: initialSearch,
   perPage,
+  filters,
+  storeCounts,
 }: {
   rows: TenantRow[];
   total: number;
   page: number;
   search: string;
   perPage: number;
+  filters: { status: string; subscription: string; plan: string };
+  storeCounts: Record<string, number>;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -68,17 +84,18 @@ export default function TenantsClient({
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
   const [isPending, startTransition] = useTransition();
-
-  // Email form state
   const [emailInput, setEmailInput] = useState("");
-  // Plan form state
-  const [planInput, setPlanInput] = useState<"STARTER" | "BUSINESS" | "PREMIUM">("STARTER");
+  const [planInput, setPlanInput] = useState<(typeof PLANS)[number]>("STARTER");
 
   const pages = Math.ceil(total / perPage);
+  const filtered = Boolean(filters.status || filters.subscription || filters.plan || initialSearch);
 
-  function navigate(p: number, q: string) {
+  function navigate(p: number, q: string, f = filters) {
     const params = new URLSearchParams();
     if (q) params.set("q", q);
+    if (f.status) params.set("status", f.status);
+    if (f.subscription) params.set("subscription", f.subscription);
+    if (f.plan) params.set("plan", f.plan);
     if (p > 1) params.set("page", String(p));
     router.push(`${pathname}?${params.toString()}`);
   }
@@ -88,6 +105,8 @@ export default function TenantsClient({
     navigate(1, search);
   }
 
+  const planBlocked = (t: TenantRow) => !t.activeAnnee || (t.subscription !== "PAID" && t.subscription !== "FREE");
+
   function openEmail(t: TenantRow) {
     setEmailInput(t.email);
     setFeedback(null);
@@ -95,7 +114,8 @@ export default function TenantsClient({
   }
 
   function openPlan(t: TenantRow) {
-    setPlanInput((t.activeAnnee?.plan ?? t.plan) as "STARTER" | "BUSINESS" | "PREMIUM");
+    const current = (PLANS as readonly string[]).includes(t.plan) ? t.plan : (PLANS as readonly string[]).includes(t.preferredPlan) ? t.preferredPlan : "STARTER";
+    setPlanInput(current as (typeof PLANS)[number]);
     setFeedback(null);
     setModal({ kind: "plan", tenant: t });
   }
@@ -106,8 +126,7 @@ export default function TenantsClient({
   }
 
   function closeModal() {
-    if (isPending) return;
-    setModal(null);
+    if (!isPending) setModal(null);
   }
 
   function applyUpdate(id: string, patch: Partial<TenantRow>) {
@@ -134,12 +153,17 @@ export default function TenantsClient({
       setFeedback({ ok: false, msg: "Aucun exercice actif trouvé pour ce tenant." });
       return;
     }
+    if (tenant.subscription !== "PAID" && tenant.subscription !== "FREE") {
+      setFeedback({ ok: false, msg: "Impossible de changer le plan : l'exercice n'est pas payé." });
+      return;
+    }
     startTransition(async () => {
       const res = await adminUpdateTenantPlan(tenant.id, tenant.activeAnnee!.id, planInput);
       setFeedback({ ok: res.success, msg: res.message });
       if (res.success) {
         applyUpdate(tenant.id, {
           plan: planInput,
+          preferredPlan: planInput,
           activeAnnee: tenant.activeAnnee ? { ...tenant.activeAnnee, plan: planInput } : null,
         });
         setTimeout(() => setModal(null), 1200);
@@ -161,6 +185,8 @@ export default function TenantsClient({
   }
 
   function rowMenu(t: TenantRow) {
+    const blocked = planBlocked(t);
+    const item = "block w-full rounded-xl px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-40 dark:text-gray-200 dark:hover:bg-white/[0.05]";
     return (
       <div className="relative inline-block">
         <button
@@ -170,19 +196,27 @@ export default function TenantsClient({
         >
           <HorizontaLDots className="h-5 w-5" />
         </button>
-        <Dropdown isOpen={openMenuId === t.id} onClose={() => setOpenMenuId(null)} className="w-52 rounded-2xl p-1.5">
-          <Link href={`/platform/tenants/${t.id}`} className="block rounded-xl px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-white/[0.05]">
-            Voir la fiche
+        <Dropdown isOpen={openMenuId === t.id} onClose={() => setOpenMenuId(null)} className="w-56 rounded-2xl p-1.5">
+          <Link href={`/platform/tenants/${t.id}`} className={item}>
+            Gérer le compte
           </Link>
-          <button onClick={() => { setOpenMenuId(null); openEmail(t); }} className="block w-full rounded-xl px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-white/[0.05]">
+          <button onClick={() => { setOpenMenuId(null); openEmail(t); }} className={item}>
             Modifier l&apos;email
           </button>
-          <button onClick={() => { setOpenMenuId(null); openPlan(t); }} disabled={!t.activeAnnee} className="block w-full rounded-xl px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-40 dark:text-gray-200 dark:hover:bg-white/[0.05]">
+          <button
+            onClick={() => { setOpenMenuId(null); openPlan(t); }}
+            disabled={blocked}
+            title={!t.activeAnnee ? "Aucun exercice actif" : blocked ? "L'exercice n'est pas payé" : undefined}
+            className={item}
+          >
             Changer le plan
           </button>
           <button
             onClick={() => { setOpenMenuId(null); openStatus(t); }}
-            className={`block w-full rounded-xl px-3 py-2 text-left text-sm ${t.status === "ACTIVE" ? "text-error-600 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-500/10" : "text-success-600 hover:bg-success-50 dark:text-success-400"}`}
+            className={cx(
+              "block w-full rounded-xl px-3 py-2 text-left text-sm",
+              t.status === "ACTIVE" ? "text-error-600 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-500/10" : "text-success-600 hover:bg-success-50 dark:text-success-400"
+            )}
           >
             {t.status === "ACTIVE" ? "Suspendre" : "Réactiver"}
           </button>
@@ -191,37 +225,71 @@ export default function TenantsClient({
     );
   }
 
+  function subscriptionPill(t: TenantRow) {
+    if (t.subscription === "PAID" || t.subscription === "FREE") {
+      return (
+        <StatusPill tone={PLAN_TONE[t.plan] ?? "neutral"} dot={false}>
+          {t.plan} · {t.subscription === "FREE" ? "offert" : "payé"}
+        </StatusPill>
+      );
+    }
+    if (t.subscription === "PENDING") return <StatusPill tone="warning">Paiement en attente</StatusPill>;
+    return <StatusPill tone="neutral" dot={false}>Aucun abonnement</StatusPill>;
+  }
+
+  const filterSelect =
+    "h-11 w-full rounded-full border-0 bg-gray-50 px-4 text-sm text-gray-700 outline-none ring-1 ring-transparent transition focus:bg-white focus:ring-brand-400 dark:bg-white/[0.05] dark:text-gray-200";
+
   return (
     <>
       <Panel
         index={5}
         title="Toutes les entreprises"
-        subtitle={`${total} résultat${total > 1 ? "s" : ""}${initialSearch ? ` pour « ${initialSearch} »` : ""}`}
+        subtitle={`${total} résultat${total > 1 ? "s" : ""}${filtered ? " correspondant aux filtres" : ""}`}
         action={
-          <form onSubmit={handleSearch} className="relative hidden w-72 sm:block">
+          filtered ? (
+            <button
+              type="button"
+              onClick={() => { setSearch(""); navigate(1, "", { status: "", subscription: "", plan: "" }); }}
+              className={cx(pillButton.ghost, "h-9 px-4")}
+            >
+              Effacer les filtres
+            </button>
+          ) : undefined
+        }
+      >
+        <form onSubmit={handleSearch} role="search" className="mb-5 grid grid-cols-1 gap-2 md:grid-cols-4">
+          <div className="relative md:col-span-1">
             <svg className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="1.8" />
               <path d="m20 20-3.5-3.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
             </svg>
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Nom, email ou référence…" aria-label="Rechercher une entreprise" className={searchInput} />
-          </form>
-        }
-      >
-        {/* Recherche mobile */}
-        <form onSubmit={handleSearch} className="relative mb-4 sm:hidden">
-          <svg className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="1.8" />
-            <path d="m20 20-3.5-3.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-          </svg>
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Nom, email ou référence…" aria-label="Rechercher une entreprise" className={searchInput} />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Nom, email ou référence…" aria-label="Rechercher un compte" className={searchInput} />
+          </div>
+          {FILTERS.map((f) => (
+            <select
+              key={f.key}
+              aria-label={f.label}
+              value={filters[f.key]}
+              onChange={(e) => navigate(1, search, { ...filters, [f.key]: e.target.value })}
+              className={filterSelect}
+            >
+              {f.options.map(([v, l]) => (
+                <option key={v} value={v}>
+                  {v ? l : `${f.label} : tous`}
+                </option>
+              ))}
+            </select>
+          ))}
         </form>
 
         {rows.length === 0 ? (
-          <Empty icon={<GroupIcon />} title="Aucun résultat" hint="Essayez un autre nom, email ou référence." />
+          <Empty icon={<GroupIcon />} title="Aucun compte ne correspond" hint="Essayez un autre nom, une autre référence ou d'autres filtres." />
         ) : (
           <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
             {rows.map((t) => {
               const ex = exerciseProgress(t);
+              const stores = storeCounts[t.id] ?? 0;
               return (
                 <li key={t.id} className="group relative rounded-[20px] bg-gray-50 p-4 transition hover:-translate-y-0.5 hover:bg-brand-25 dark:bg-white/[0.03] dark:hover:bg-white/[0.06]">
                   <div className="flex items-start justify-between gap-3">
@@ -234,7 +302,9 @@ export default function TenantsClient({
                         >
                           {t.designation}
                         </Link>
-                        <p className="truncate text-xs text-gray-500 dark:text-gray-400">{ex.line}</p>
+                        <p className="truncate text-xs text-gray-500 dark:text-gray-400">
+                          {ex.line} · {stores} boutique{stores > 1 ? "s" : ""}
+                        </p>
                       </div>
                     </div>
                     <div className="relative z-10 -mr-1 -mt-1">{rowMenu(t)}</div>
@@ -250,9 +320,7 @@ export default function TenantsClient({
 
                   <div className="mt-4 flex flex-wrap items-center gap-1.5">
                     <StatusPill tone={STATUS[t.status]?.tone ?? "neutral"}>{STATUS[t.status]?.label ?? t.status}</StatusPill>
-                    <StatusPill tone={PLAN_TONE[t.plan] ?? "neutral"} dot={false}>
-                      {t.plan}
-                    </StatusPill>
+                    {subscriptionPill(t)}
                   </div>
                 </li>
               );
@@ -278,27 +346,20 @@ export default function TenantsClient({
       </Panel>
 
       {/* Drawer — Modifier l'email */}
-      <Drawer
-        isOpen={modal?.kind === "email"}
-        onClose={closeModal}
-        title="Modifier l'email"
-        description={modal?.kind === "email" ? modal.tenant.designation : undefined}
-        loading={isPending}
-      >
+      <Drawer isOpen={modal?.kind === "email"} onClose={closeModal} title="Modifier l'email" description={modal?.kind === "email" ? modal.tenant.designation : undefined} loading={isPending}>
         {modal?.kind === "email" && (
           <>
             <input
               value={emailInput}
               onChange={(e) => setEmailInput(e.target.value)}
               type="email"
+              aria-label="Nouvel email"
               className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm outline-none focus:border-brand-400 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
             />
-            {feedback && (
-              <p className={`mt-2 text-sm ${feedback.ok ? "text-success-600" : "text-error-500"}`}>{feedback.msg}</p>
-            )}
-            <div className="mt-4 flex gap-2">
-              <button onClick={closeModal} className="flex-1 rounded-xl border border-gray-200 py-2.5 text-sm text-gray-600 dark:border-gray-700">Annuler</button>
-              <button onClick={submitEmail} disabled={isPending} className="flex-1 rounded-xl bg-brand-500 py-2.5 text-sm font-semibold text-white hover:bg-brand-600 disabled:opacity-50">
+            {feedback && <p role="alert" className={`mt-2 text-sm ${feedback.ok ? "text-success-600" : "text-error-500"}`}>{feedback.msg}</p>}
+            <div className="mt-5 flex gap-2">
+              <button onClick={closeModal} className={cx(pillButton.ghost, "flex-1 justify-center")}>Annuler</button>
+              <button onClick={submitEmail} disabled={isPending} className="inline-flex h-11 flex-1 items-center justify-center rounded-full bg-brand-500 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-50">
                 {isPending ? "…" : "Mettre à jour"}
               </button>
             </div>
@@ -307,32 +368,21 @@ export default function TenantsClient({
       </Drawer>
 
       {/* Drawer — Changer le plan */}
-      <Drawer
-        isOpen={modal?.kind === "plan"}
-        onClose={closeModal}
-        title="Changer le plan"
-        description={modal?.kind === "plan" ? modal.tenant.designation : undefined}
-        loading={isPending}
-      >
+      <Drawer isOpen={modal?.kind === "plan"} onClose={closeModal} title="Changer le plan" description={modal?.kind === "plan" ? modal.tenant.designation : undefined} loading={isPending}>
         {modal?.kind === "plan" && (
           <>
             <div className="space-y-2">
-              {(["STARTER", "BUSINESS", "PREMIUM"] as const).map((p) => (
-                <label key={p} className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition ${planInput === p ? "border-brand-400 bg-brand-50 dark:bg-brand-500/10" : "border-gray-200 dark:border-gray-700"}`}>
+              {PLANS.map((p) => (
+                <label key={p} className={`flex cursor-pointer items-center gap-3 rounded-2xl border p-3.5 transition ${planInput === p ? "border-brand-400 bg-brand-50 dark:bg-brand-500/10" : "border-gray-200 dark:border-gray-700"}`}>
                   <input type="radio" name="plan" value={p} checked={planInput === p} onChange={() => setPlanInput(p)} className="accent-brand-500" />
                   <span className="text-sm font-medium text-gray-800 dark:text-white">{p}</span>
                 </label>
               ))}
             </div>
-            {!modal.tenant.activeAnnee && (
-              <p className="mt-2 text-xs text-warning-600">Aucun exercice actif — le plan sera stocké mais sans exercice associé.</p>
-            )}
-            {feedback && (
-              <p className={`mt-2 text-sm ${feedback.ok ? "text-success-600" : "text-error-500"}`}>{feedback.msg}</p>
-            )}
-            <div className="mt-4 flex gap-2">
-              <button onClick={closeModal} className="flex-1 rounded-xl border border-gray-200 py-2.5 text-sm text-gray-600 dark:border-gray-700">Annuler</button>
-              <button onClick={submitPlan} disabled={isPending} className="flex-1 rounded-xl bg-brand-500 py-2.5 text-sm font-semibold text-white hover:bg-brand-600 disabled:opacity-50">
+            {feedback && <p role="alert" className={`mt-3 text-sm ${feedback.ok ? "text-success-600" : "text-error-500"}`}>{feedback.msg}</p>}
+            <div className="mt-5 flex gap-2">
+              <button onClick={closeModal} className={cx(pillButton.ghost, "flex-1 justify-center")}>Annuler</button>
+              <button onClick={submitPlan} disabled={isPending} className="inline-flex h-11 flex-1 items-center justify-center rounded-full bg-brand-500 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-50">
                 {isPending ? "…" : "Appliquer"}
               </button>
             </div>
@@ -350,19 +400,15 @@ export default function TenantsClient({
         {modal?.kind === "status" && (
           <>
             <p className="text-sm text-gray-500 dark:text-gray-400">
-              {modal.next === "SUSPENDED"
-                ? `${modal.tenant.designation} ne pourra plus se connecter.`
-                : `${modal.tenant.designation} pourra se connecter à nouveau.`}
+              {modal.next === "SUSPENDED" ? `${modal.tenant.designation} ne pourra plus se connecter.` : `${modal.tenant.designation} pourra se connecter à nouveau.`}
             </p>
-            {feedback && (
-              <p className={`mt-3 text-sm ${feedback.ok ? "text-success-600" : "text-error-500"}`}>{feedback.msg}</p>
-            )}
-            <div className="mt-4 flex gap-2">
-              <button onClick={closeModal} className="flex-1 rounded-xl border border-gray-200 py-2.5 text-sm text-gray-600 dark:border-gray-700">Annuler</button>
+            {feedback && <p className={`mt-3 text-sm ${feedback.ok ? "text-success-600" : "text-error-500"}`}>{feedback.msg}</p>}
+            <div className="mt-5 flex gap-2">
+              <button onClick={closeModal} className={cx(pillButton.ghost, "flex-1 justify-center")}>Annuler</button>
               <button
                 onClick={submitStatus}
                 disabled={isPending}
-                className={`flex-1 rounded-xl py-2.5 text-sm font-semibold text-white disabled:opacity-50 transition ${modal.next === "SUSPENDED" ? "bg-error-500 hover:bg-error-600" : "bg-success-500 hover:bg-success-600"}`}
+                className={`inline-flex h-11 flex-1 items-center justify-center rounded-full text-sm font-medium text-white transition disabled:opacity-50 ${modal.next === "SUSPENDED" ? "bg-error-500 hover:bg-error-600" : "bg-success-500 hover:bg-success-600"}`}
               >
                 {isPending ? "…" : modal.next === "SUSPENDED" ? "Suspendre" : "Réactiver"}
               </button>

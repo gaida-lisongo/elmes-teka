@@ -5,6 +5,7 @@ import { randomBytes } from "node:crypto";
 import { Types } from "mongoose";
 
 import { requireTenantSession } from "@/lib/auth/require-tenant";
+import { requirePaidSubscription } from "@/lib/payments/subscription-access";
 import { getCurrencyScope } from "@/lib/utils/currency-server";
 import { isCurrency } from "@/lib/utils/money";
 import connectToDb from "@/lib/utils/db";
@@ -66,6 +67,7 @@ export async function getLiquidites(
 ): Promise<ActionResponse<LiquiditeListItem[]>> {
   try {
     const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     await connectToDb();
 
     if (!Types.ObjectId.isValid(anneeId)) {
@@ -121,6 +123,7 @@ export async function createLiquidite(data: {
 }): Promise<ActionResponse<{ id: string; reference: string }>> {
   try {
     const { tenantId, userId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     await connectToDb();
 
     const scope = await resolveScope(tenantId, data.shopId, data.anneeId);
@@ -187,6 +190,7 @@ export async function updateLiquidite(
 ): Promise<ActionResponse<null>> {
   try {
     const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     await connectToDb();
 
     if (!Types.ObjectId.isValid(id)) {
@@ -225,6 +229,7 @@ export async function updateLiquidite(
 export async function deleteLiquidite(id: string): Promise<ActionResponse<null>> {
   try {
     const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     await connectToDb();
 
     if (!Types.ObjectId.isValid(id)) {

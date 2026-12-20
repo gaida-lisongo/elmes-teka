@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { cached, publicCacheKey, withBuildFallback } from "@/lib/cache/redis";
 import Annee from "@/lib/models/Annee";
+import Event from "@/lib/models/Event";
 import PlatformPromo from "@/lib/models/PlatformPromo";
 import Promotion from "@/lib/models/Promotion";
 import Store from "@/lib/models/Store";
@@ -201,7 +202,11 @@ export interface TenantRow {
   matricule: string;
   userId: string;
   status: string;
+  /** Plan de l'abonnement réel (exercice ACTIVE + PAID) ; "NONE" sinon. */
   plan: string;
+  /** Choix fait à l'inscription (n'est pas un abonnement). */
+  preferredPlan: string;
+  subscription: "PAID" | "FREE" | "PENDING" | "NONE";
   nRef: string;
   createdAt: string;
   activeAnnee: {
@@ -214,10 +219,17 @@ export interface TenantRow {
   } | null;
 }
 
+export interface TenantFilters {
+  status?: string;
+  subscription?: string;
+  plan?: string;
+}
+
 export async function getTenants(
   page = 1,
-  search = ""
-): Promise<{ rows: TenantRow[]; total: number }> {
+  search = "",
+  filters: TenantFilters = {}
+): Promise<{ rows: TenantRow[]; total: number; storeCounts?: Record<string, number> }> {
   await connectToDb();
   const PER_PAGE = 20;
   const skip = (page - 1) * PER_PAGE;
@@ -230,6 +242,31 @@ export async function getTenants(
       { email: { $regex: q, $options: "i" } },
       { nRef: { $regex: q, $options: "i" } },
     ];
+  }
+
+  if (["ACTIVE", "SUSPENDED", "PENDING", "INACTIVE"].includes(filters.status ?? "")) {
+    tenantFilter.status = filters.status;
+  }
+
+  // Filtres d'abonnement et de plan : calculés à partir de l'exercice actif (même règle que l'affichage).
+  const sub = ["PAID", "FREE", "PENDING", "NONE"].includes(filters.subscription ?? "") ? filters.subscription : "";
+  const plan = ["STARTER", "BUSINESS", "PREMIUM"].includes(filters.plan ?? "") ? filters.plan : "";
+  if (sub || plan) {
+    const paidMatch: Record<string, unknown> = { status: "ACTIVE", "provider.status": "PAID" };
+    if (plan) paidMatch.plan = plan;
+    if (sub === "PAID") paidMatch["provider.amount"] = { $gt: 0 };
+    if (sub === "FREE") paidMatch["provider.amount"] = 0;
+    if (sub === "PENDING") {
+      const pending = await Annee.find({ $nor: [{ status: "ACTIVE", "provider.status": "PAID" }] }).select("_id").lean();
+      tenantFilter.activeAnneeId = { $in: pending.map((a) => a._id) };
+    } else if (sub === "NONE") {
+      tenantFilter.$and = [{ $or: [{ activeAnneeId: null }, { activeAnneeId: { $exists: false } }] }];
+    } else {
+      const ok = await Annee.find(paidMatch).select("_id").lean();
+      tenantFilter.activeAnneeId = { $in: ok.map((a) => a._id) };
+    }
+    if (plan && sub === "NONE") tenantFilter.activeAnneeId = { $in: [] };
+    if (plan && sub === "PENDING") tenantFilter.activeAnneeId = { $in: [] };
   }
 
   const [tenants, total] = await Promise.all([
@@ -260,6 +297,12 @@ export async function getTenants(
 
   const rows: TenantRow[] = tenants.map((t) => {
     const annee = t.activeAnneeId ? anneeMap[t.activeAnneeId.toString()] : null;
+    const isPaid = !!annee && annee.status === "ACTIVE" && annee.provider?.status === "PAID";
+    const subscription: TenantRow["subscription"] = !annee
+      ? "NONE"
+      : isPaid
+        ? annee.provider?.amount === 0 ? "FREE" : "PAID"
+        : "PENDING";
     return {
       id: t._id.toString(),
       designation: t.designation,
@@ -268,7 +311,9 @@ export async function getTenants(
       matricule: userMap[t.userId.toString()] ?? "-",
       userId: t.userId.toString(),
       status: t.status,
-      plan: t.preferredPlan ?? "STARTER",
+      plan: isPaid && annee ? annee.plan : "NONE",
+      preferredPlan: t.preferredPlan ?? "STARTER",
+      subscription,
       nRef: t.nRef,
       createdAt: t.createdAt instanceof Date ? t.createdAt.toISOString() : String(t.createdAt),
       activeAnnee: annee
@@ -284,7 +329,101 @@ export async function getTenants(
     };
   });
 
-  return { rows, total };
+  const storeGroups = rows.length
+    ? await Store.aggregate([
+        { $match: { tenantId: { $in: tenants.map((t) => t._id) } } },
+        { $group: { _id: "$tenantId", count: { $sum: 1 } } },
+      ])
+    : [];
+  const storeCounts = Object.fromEntries(storeGroups.map((g: { _id: { toString(): string }; count: number }) => [g._id.toString(), g.count]));
+
+  return { rows, total, storeCounts };
+}
+
+export interface PlatformDashboard {
+  tenants: { total: number; active: number; suspended: number; last30Days: number };
+  subscriptions: { paid: number; free: number; pending: number; none: number };
+  revenue: Array<{ currency: string; amount: number; count: number }>;
+  recentTenants: Array<{ id: string; designation: string; email: string; createdAt: string }>;
+  toProcess: Array<{ id: string; tenantId: string; tenant: string; amount: number; currency: string; status: string; date: string }>;
+  toProcessCount: number;
+  activePromos: number;
+  upcomingEvents: Array<{ id: string; title: string; startsAt: string; status: string }>;
+}
+
+/** Indicateurs du tableau de bord plateforme (lecture seule). */
+export async function getPlatformDashboard(): Promise<PlatformDashboard> {
+  await connectToDb();
+  const now = new Date();
+  const since = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+  const staleBefore = new Date(now.getTime() - 60 * 60 * 1000);
+  const toProcessFilter = {
+    "provider.orderNumber": { $ne: null },
+    $or: [{ "provider.status": "FAILED" }, { "provider.status": "PENDING", updatedAt: { $lt: staleBefore } }],
+  };
+
+  const [total, active, suspended, recent, recentTenants, paidGroups, noAnnee, revenue, toProcess, toProcessCount, activePromos, events] =
+    await Promise.all([
+      Tenant.countDocuments(),
+      Tenant.countDocuments({ status: "ACTIVE" }),
+      Tenant.countDocuments({ status: "SUSPENDED" }),
+      Tenant.countDocuments({ createdAt: { $gte: since } }),
+      Tenant.find().sort({ createdAt: -1 }).limit(5).select("designation email createdAt").lean(),
+      Annee.aggregate([
+        { $lookup: { from: "tenants", localField: "_id", foreignField: "activeAnneeId", as: "t" } },
+        { $match: { "t.0": { $exists: true } } },
+        {
+          $group: {
+            _id: {
+              $cond: [
+                { $and: [{ $eq: ["$status", "ACTIVE"] }, { $eq: ["$provider.status", "PAID"] }] },
+                { $cond: [{ $eq: ["$provider.amount", 0] }, "FREE", "PAID"] },
+                "PENDING",
+              ],
+            },
+            count: { $sum: 1 },
+          },
+        },
+      ]),
+      Tenant.countDocuments({ $or: [{ activeAnneeId: null }, { activeAnneeId: { $exists: false } }] }),
+      Annee.aggregate([
+        { $match: { "provider.status": "PAID", "provider.amount": { $gt: 0 } } },
+        { $group: { _id: "$provider.currency", amount: { $sum: "$provider.amount" }, count: { $sum: 1 } } },
+      ]),
+      Annee.find(toProcessFilter).select("tenantId provider updatedAt").sort({ updatedAt: -1 }).limit(5).populate("tenantId", "designation").lean(),
+      Annee.countDocuments(toProcessFilter),
+      PlatformPromo.countDocuments({ status: "ACTIVE", startsAt: { $lte: now }, endsAt: { $gte: now } }),
+      Event.find({ startsAt: { $gte: now }, status: { $in: ["OPEN", "SCHEDULED"] } }).sort({ startsAt: 1 }).limit(3).select("title startsAt status").lean(),
+    ]);
+
+  const sub = Object.fromEntries(paidGroups.map((g: { _id: string; count: number }) => [g._id, g.count]));
+
+  return {
+    tenants: { total, active, suspended, last30Days: recent },
+    subscriptions: { paid: sub.PAID ?? 0, free: sub.FREE ?? 0, pending: sub.PENDING ?? 0, none: noAnnee },
+    revenue: revenue.map((r: { _id: string; amount: number; count: number }) => ({ currency: r._id, amount: r.amount, count: r.count })),
+    recentTenants: recentTenants.map((t) => ({
+      id: t._id.toString(),
+      designation: t.designation,
+      email: t.email,
+      createdAt: (t.createdAt as Date).toISOString(),
+    })),
+    toProcess: toProcess.map((a) => {
+      const t = a.tenantId as unknown as { _id?: { toString(): string }; designation?: string } | null;
+      return {
+        id: a._id.toString(),
+        tenantId: t?._id?.toString() ?? "",
+        tenant: t?.designation ?? "-",
+        amount: a.provider?.amount ?? 0,
+        currency: a.provider?.currency ?? "USD",
+        status: a.provider?.status ?? "PENDING",
+        date: (a.updatedAt as Date).toISOString(),
+      };
+    }),
+    toProcessCount,
+    activePromos,
+    upcomingEvents: events.map((e) => ({ id: e._id.toString(), title: e.title, startsAt: e.startsAt.toISOString(), status: e.status })),
+  };
 }
 
 /* ── Fiche détail d'une entreprise (console admin) ─────────────────────── */

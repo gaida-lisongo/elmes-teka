@@ -229,18 +229,19 @@ export async function adminUpdateTenantPlan(
       return { success: false, message: "Identifiants invalides." };
     }
     await connectToDb();
-    const annee = await Annee.findOne({ _id: anneeId, tenantId }).select("_id plan aiCredits").lean();
+    const annee = await Annee.findOne({ _id: anneeId, tenantId }).select("_id plan aiCredits status provider.status").lean();
     if (!annee) return { success: false, message: "Exercice introuvable." };
+    if (annee.status !== "ACTIVE" || annee.provider?.status !== "PAID") {
+      return { success: false, message: "Impossible de changer le plan : l'exercice n'est pas payé." };
+    }
 
     const updateFields: Record<string, unknown> = { plan };
     if (plan === "PREMIUM" && !annee.aiCredits) {
       updateFields.aiCredits = { total: 100, used: 0, lastResetAt: new Date() };
     }
 
-    await Promise.all([
-      Annee.updateOne({ _id: anneeId }, { $set: updateFields }),
-      Tenant.updateOne({ _id: tenantId }, { $set: { preferredPlan: plan } }),
-    ]);
+    await Annee.updateOne({ _id: anneeId }, { $set: updateFields });
+    await Tenant.updateOne({ _id: tenantId }, { $set: { preferredPlan: plan } });
 
     revalidatePath("/platform/tenants");
     return { success: true, message: `Plan mis à jour : ${plan}.` };

@@ -5,8 +5,8 @@ import PastelCard from "@/components/platform/PastelCard";
 import PromoQuickCard from "@/components/platform/PromoQuickCard";
 import MonthlyChart from "@/components/platform/MonthlyChart";
 import { ArrowLink, Avatar, Empty, InlineStat, PageHeader, Panel, StatusPill, cx, rise, type Tone } from "@/components/platform/ui";
-import { BoltIcon, BoxIcon, DollarLineIcon, GroupIcon, PieChartIcon, UserIcon } from "@/icons";
-import { getPlatformOverview, getPlatformPromos } from "@/lib/platform/data";
+import { AlertIcon, BoltIcon, BoxIcon, CalenderIcon, DollarLineIcon, GroupIcon, PieChartIcon, UserIcon } from "@/icons";
+import { getPlatformDashboard, getPlatformOverview, getPlatformPromos } from "@/lib/platform/data";
 import { getPreferredCurrency } from "@/lib/utils/currency-server";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +21,13 @@ function greeting(): string {
 }
 
 export default async function PlatformOverviewPage() {
-  const [data, promos, preference] = await Promise.all([getPlatformOverview(), getPlatformPromos(), getPreferredCurrency()]);
+  const [data, promos, preference, dash] = await Promise.all([getPlatformOverview(), getPlatformPromos(), getPreferredCurrency(), getPlatformDashboard()]);
+  const subscriptionTiles = [
+    { label: "Payés", value: dash.subscriptions.paid, href: "/platform/tenants?subscription=PAID", tone: "bg-success-500" },
+    { label: "Offerts", value: dash.subscriptions.free, href: "/platform/tenants?subscription=FREE", tone: "bg-brand-400" },
+    { label: "En attente de paiement", value: dash.subscriptions.pending, href: "/platform/tenants?subscription=PENDING", tone: "bg-warning-500" },
+    { label: "Sans abonnement", value: dash.subscriptions.none, href: "/platform/tenants?subscription=NONE", tone: "bg-gray-400" },
+  ];
 
   // Jamais additionner USD et CDF : la devise de travail en grand, l'autre en retrait.
   const inPref = preference === "ALL" ? data.revenue : data.revenue.filter((r) => r.currency === preference);
@@ -58,6 +64,22 @@ export default async function PlatformOverviewPage() {
           </div>
         }
       />
+
+      {dash.toProcessCount > 0 && (
+        <Link
+          href="/platform/paiements"
+          style={rise(1)}
+          className="platform-rise flex items-center gap-4 rounded-[22px] bg-warning-50 px-5 py-4 text-sm text-warning-800 ring-1 ring-warning-200 transition hover:-translate-y-0.5 dark:bg-warning-500/10 dark:text-warning-300 dark:ring-warning-500/20"
+        >
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-warning-600 dark:bg-white/10 [&_svg]:h-5 [&_svg]:w-5">
+            <AlertIcon />
+          </span>
+          <span className="flex-1">
+            <strong className="font-medium">{dash.toProcessCount}</strong> paiement{dash.toProcessCount > 1 ? "s" : ""} à vérifier (échoué ou en attente depuis plus d&apos;une heure).
+          </span>
+          <span className="shrink-0 font-medium">Voir les paiements →</span>
+        </Link>
+      )}
 
       {/* ── Rangée KPI ─────────────────────────────────────────────────── */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -96,6 +118,7 @@ export default async function PlatformOverviewPage() {
               </span>
               <p className="text-[15px] leading-5 text-white/90">Abonnements encaissés</p>
             </div>
+            <ArrowLink href="/platform/paiements" label="Voir les paiements" tone="glass" />
           </div>
           <div className="relative mt-5">
             {inPref.length === 0 ? (
@@ -140,6 +163,90 @@ export default async function PlatformOverviewPage() {
               </div>
             ))}
           </div>
+        </Panel>
+      </div>
+
+      {/* ── Abonnements (liens vers les comptes filtrés) ───────────────── */}
+      <Panel index={7} title="Abonnements des comptes" subtitle="Cliquez pour voir les comptes concernés" action={<ArrowLink href="/platform/tenants" label="Tous les comptes" />}>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {subscriptionTiles.map((s) => (
+            <Link key={s.label} href={s.href} className="group rounded-[20px] bg-gray-50 p-4 transition hover:-translate-y-0.5 hover:bg-brand-25 dark:bg-white/[0.03] dark:hover:bg-white/[0.06]">
+              <p className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+                <span className={cx("h-2 w-2 rounded-full", s.tone)} />
+                {s.label}
+              </p>
+              <p className="num mt-2 text-[28px] font-light leading-none text-gray-900 group-hover:text-brand-600 dark:text-white dark:group-hover:text-brand-300">{s.value}</p>
+            </Link>
+          ))}
+        </div>
+      </Panel>
+
+      {/* ── Paiements à traiter, inscriptions récentes, prochains événements ─ */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <Panel index={8} title="Paiements à traiter" subtitle="Échoués ou en attente depuis plus d'une heure" action={<ArrowLink href="/platform/paiements" label="Tous les paiements" />}>
+          {dash.toProcess.length === 0 ? (
+            <Empty icon={<DollarLineIcon />} title="Rien à traiter" hint="Tous les paiements sont à jour." />
+          ) : (
+            <ul className="space-y-2">
+              {dash.toProcess.map((p) => (
+                <li key={p.id}>
+                  <Link href={p.tenantId ? `/platform/tenants/${p.tenantId}` : "/platform/paiements"} className="flex items-center gap-3 rounded-2xl bg-gray-50 p-3 transition hover:bg-brand-25 dark:bg-white/[0.03] dark:hover:bg-white/[0.06]">
+                    <Avatar name={p.tenant} seed={p.tenantId} size="sm" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm text-gray-900 dark:text-white">{p.tenant}</span>
+                      <span className="block text-xs text-gray-500 dark:text-gray-400">
+                        {p.amount.toLocaleString("fr-FR")} {p.currency} · {new Date(p.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short", timeZone: TZ })}
+                      </span>
+                    </span>
+                    <StatusPill tone={p.status === "FAILED" ? "error" : "warning"}>{p.status === "FAILED" ? "Échoué" : "En attente"}</StatusPill>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+
+        <Panel index={9} title="Dernières inscriptions" action={<ArrowLink href="/platform/tenants" label="Tous les comptes" />}>
+          {dash.recentTenants.length === 0 ? (
+            <Empty icon={<UserIcon />} title="Aucune inscription" hint="Les nouvelles entreprises apparaîtront ici." />
+          ) : (
+            <ul className="space-y-2">
+              {dash.recentTenants.map((t) => (
+                <li key={t.id}>
+                  <Link href={`/platform/tenants/${t.id}`} className="flex items-center gap-3 rounded-2xl bg-gray-50 p-3 transition hover:bg-brand-25 dark:bg-white/[0.03] dark:hover:bg-white/[0.06]">
+                    <Avatar name={t.designation} seed={t.id} size="sm" />
+                    <span className="min-w-0 flex-1 truncate text-sm text-gray-900 dark:text-white">{t.designation}</span>
+                    <span className="shrink-0 text-xs text-gray-500 dark:text-gray-400">
+                      {new Date(t.createdAt).toLocaleDateString("fr-FR", { day: "numeric", month: "short", timeZone: TZ })}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+
+        <Panel index={10} title="Prochains événements" action={<ArrowLink href="/platform/evenements" label="Gérer les événements" />}>
+          {dash.upcomingEvents.length === 0 ? (
+            <Empty icon={<CalenderIcon />} title="Aucun événement à venir" />
+          ) : (
+            <ul className="space-y-2">
+              {dash.upcomingEvents.map((e) => {
+                const d = new Date(e.startsAt);
+                return (
+                  <li key={e.id}>
+                    <Link href={`/platform/evenements/${e.id}`} className="flex items-center gap-3 rounded-2xl bg-gray-50 p-3 transition hover:bg-brand-25 dark:bg-white/[0.03] dark:hover:bg-white/[0.06]">
+                      <span className="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-xl bg-white text-brand-600 dark:bg-white/10 dark:text-brand-200">
+                        <span className="num text-sm leading-none">{d.toLocaleDateString("fr-FR", { day: "2-digit", timeZone: TZ })}</span>
+                        <span className="text-[9px] uppercase">{d.toLocaleDateString("fr-FR", { month: "short", timeZone: TZ }).replace(".", "")}</span>
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-sm text-gray-900 dark:text-white">{e.title}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </Panel>
       </div>
 

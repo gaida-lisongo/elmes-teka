@@ -20,6 +20,24 @@ import type { StatusResponse } from "@/lib/utils/payment.service";
  * ou une vérification concurrente ne crédite jamais deux fois.
  */
 
+/**
+ * Compare le montant/la devise renvoyés par FlexPay (/check → transaction) à ceux attendus.
+ * Un champ absent n'est pas bloquant (FlexPay ne le renvoie pas toujours) ; un champ présent
+ * et différent l'est.
+ */
+export function paymentMismatch(
+  raw: { amount?: unknown; currency?: unknown } | null | undefined,
+  expected: { amount?: number | null; currency?: string | null } | null | undefined,
+): boolean {
+  if (!raw || !expected) return false;
+  if (raw.amount !== undefined && raw.amount !== null && raw.amount !== "" && expected.amount != null) {
+    const paid = Number(raw.amount);
+    if (!Number.isFinite(paid) || Math.abs(paid - expected.amount) > 0.009) return true;
+  }
+  if (raw.currency && expected.currency && String(raw.currency).trim().toUpperCase() !== expected.currency.toUpperCase()) return true;
+  return false;
+}
+
 export type AppliedPayment = { state: "PAID" | "PENDING" | "FAILED"; message: string; tenantId?: string };
 
 export const ANNEE_PREFIX = "ANNEE-";
@@ -105,6 +123,14 @@ export async function applyAnneePayment(
   }
 
   if (result.status === "SUCCES") {
+    // FlexPay renvoie amount/currency dans la transaction : si présents, ils doivent correspondre.
+    // Absents → pas de blocage (comportement historique).
+    if (paymentMismatch(result.raw, annee.provider)) {
+      console.error("[FLEX] Montant/devise différent pour l'exercice", anneeId, result.raw?.amount, result.raw?.currency);
+      const message = "Montant payé différent du montant attendu.";
+      await Annee.updateOne({ ...filter, status: "PENDING" }, { $set: { "provider.message": message } });
+      return { state: "PENDING", message, tenantId: owner };
+    }
     const activated = await Annee.updateOne(
       { ...filter, status: "PENDING" },
       {

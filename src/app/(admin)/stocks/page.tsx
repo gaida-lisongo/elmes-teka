@@ -1,3 +1,4 @@
+import { redirectIfNoSubscription } from "@/lib/payments/subscription-access";
 import { redirect } from "next/navigation";
 import { Types } from "mongoose";
 
@@ -23,6 +24,7 @@ interface StockRow {
 }
 
 export default async function StocksOverviewPage() {
+  await redirectIfNoSubscription();
   let tenantId: string;
   try {
     const session = await requireTenantSession();

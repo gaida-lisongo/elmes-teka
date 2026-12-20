@@ -1,3 +1,4 @@
+import { redirectIfNoSubscription } from "@/lib/payments/subscription-access";
 import { redirect } from "next/navigation";
 
 import { requireTenantSession } from "@/lib/auth/require-tenant";
@@ -12,6 +13,7 @@ export default async function CloturePage({
 }: {
   searchParams: Promise<{ exercice?: string | string[] }>;
 }) {
+  await redirectIfNoSubscription();
   let tenantId: string;
   try {
     const session = await requireTenantSession();

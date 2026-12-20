@@ -64,6 +64,8 @@ export interface ITenant {
   preferredPlan?: Plan;
   /** Type d'activité choisi à l'onboarding (facultatif, comptes existants non concernés). */
   activity?: TenantActivity;
+  /** Fin de la configuration initiale (wizard). Vide tant que le client n'a pas terminé. */
+  onboardingCompletedAt?: Date | null;
   storeCreationVersion?: number;
   userId: Types.ObjectId;
   storesId: Types.ObjectId[];
@@ -268,6 +270,7 @@ const TenantSchema = new Schema<ITenant>(
   {
     preferredPlan: { type: String, enum: ["STARTER", "BUSINESS", "PREMIUM"], default: "STARTER" },
     activity: { type: String, enum: TENANT_ACTIVITIES, default: undefined },
+    onboardingCompletedAt: { type: Date, default: null },
     storeCreationVersion: { type: Number, default: 0 },
     referralCode: { type: String, trim: true, uppercase: true, default: undefined, unique: true, sparse: true },
     referredBy: { type: Schema.Types.ObjectId, ref: "Tenant", default: null, index: true },

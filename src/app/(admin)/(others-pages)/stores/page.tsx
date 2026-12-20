@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getTenantSession } from "@/lib/auth/require-tenant";
 import { getStores, getStoreMetrics } from "@/actions/stores.actions";
+import { redirectIfNoSubscription } from "@/lib/payments/subscription-access";
 import StoresClient from "./StoresClient";
 
 export const metadata = {
@@ -13,6 +14,7 @@ export default async function StoresPage(props: {
 }) {
   const session = await getTenantSession();
   if (!session) redirect("/signin");
+  await redirectIfNoSubscription();
 
   const sp = await props.searchParams;
   const page = parseInt(sp?.page ?? "1", 10) || 1;

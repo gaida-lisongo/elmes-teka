@@ -5,6 +5,7 @@ import { Types, PipelineStage } from "mongoose";
 import { randomBytes } from "node:crypto";
 
 import { requireTenantSession } from "@/lib/auth/require-tenant";
+import { requirePaidSubscription } from "@/lib/payments/subscription-access";
 import connectToDb from "@/lib/utils/db";
 import { User, Saler } from "@/lib/models/User";
 import Store from "@/lib/models/Store";
@@ -344,6 +345,7 @@ export async function assignSalerToStore(
 ): Promise<ActionResponse<null>> {
   try {
     const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     await connectToDb();
 
     if (!Types.ObjectId.isValid(salerId) || !Types.ObjectId.isValid(storeId)) {
@@ -379,6 +381,7 @@ export async function removeSalerFromStore(
 ): Promise<ActionResponse<null>> {
   try {
     const { tenantId } = await requireTenantSession();
+    await requirePaidSubscription(tenantId);
     await connectToDb();
 
     if (!Types.ObjectId.isValid(salerId)) {

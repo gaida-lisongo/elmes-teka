@@ -539,15 +539,19 @@ export async function authenticateUser(
       storeId: account.storeId,
     });
 
-    // Pour un tenant, vérifier s'il a un exercice actif et payé
+    // Pour un tenant : onboarding tant que la configuration n'est pas terminée
+    // et qu'aucun exercice actif et payé n'existe (comptes existants = terminés).
     let redirectTo = "/dashboard";
     if (account.accountType === "TENANT" && account.tenantId) {
-      const hasActiveAnnee = await Annee.exists({
-        tenantId: account.tenantId,
-        status: "ACTIVE",
-        "provider.status": "PAID",
-      });
-      if (!hasActiveAnnee) redirectTo = "/onboarding";
+      const [tenantDone, hasActiveAnnee] = await Promise.all([
+        Tenant.exists({ _id: account.tenantId, onboardingCompletedAt: { $ne: null } }),
+        Annee.exists({
+          tenantId: account.tenantId,
+          status: "ACTIVE",
+          "provider.status": "PAID",
+        }),
+      ]);
+      if (!tenantDone && !hasActiveAnnee) redirectTo = "/onboarding";
     }
 
     return {

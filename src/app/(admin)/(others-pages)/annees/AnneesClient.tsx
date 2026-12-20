@@ -33,6 +33,8 @@ import { PlusIcon, PencilIcon, TrashBinIcon, DownloadIcon, FolderIcon } from "@/
 
 interface AnneesClientProps {
   initialPlan: Plan;
+  /** Ouvre directement la création d'exercice (arrivée depuis le choix du plan : /annees?plan=X). */
+  openCreate?: boolean;
   initialData: PaginatedAnnees | null;
   initialMetrics: AnneeMetrics | null;
   currentPage: number;
@@ -203,6 +205,7 @@ function AnneeCard({
 
 export default function AnneesClient({
   initialPlan,
+  openCreate = false,
   initialData,
   initialMetrics,
   currentPage,
@@ -215,7 +218,7 @@ export default function AnneesClient({
   const [activeAnneeId, setActiveAnneeId] = useState<string | null>(initialActiveAnneeId);
 
   /* Drawers */
-  const [createDrawerOpen, setCreateDrawerOpen] = useState(false);
+  const [createDrawerOpen, setCreateDrawerOpen] = useState(openCreate);
   const [editDrawerOpen, setEditDrawerOpen] = useState(false);
   const [paymentDrawerOpen, setPaymentDrawerOpen] = useState(false);
 

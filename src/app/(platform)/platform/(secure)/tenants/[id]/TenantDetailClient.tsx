@@ -19,11 +19,11 @@ import {
 import Input from "@/components/form/input/InputField";
 import Label from "@/components/form/Label";
 import Select from "@/components/form/Select";
-import Alert from "@/components/ui/alert/Alert";
-import Badge from "@/components/ui/badge/Badge";
 import Button from "@/components/ui/button/Button";
 import { Drawer } from "@/components/ui/drawer";
-import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
+import ActionMenu from "@/components/platform/ActionMenu";
+import { Avatar, Empty, Panel, Segmented, StatusPill, cx, list, type Tone } from "@/components/platform/ui";
+import { BoxIcon, DollarLineIcon, PlusIcon, ShootingStarIcon, UserIcon } from "@/icons";
 import type { TenantDetail, TenantDetailProduct, TenantDetailSaler, TenantDetailStore } from "@/lib/platform/tenant-detail";
 import PaymentActions, { ProviderBadge } from "../../paiements/PaymentActions";
 
@@ -36,58 +36,41 @@ const TABS = [
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 
-const STATUS_COLOR = { ACTIVE: "success", SUSPENDED: "error", PENDING: "warning", INACTIVE: "light", ARCHIVED: "light", PENDING_PAYMENT: "warning" } as const;
 const STATUS_LABEL: Record<string, string> = {
   ACTIVE: "Actif", SUSPENDED: "Suspendu", PENDING: "En attente", INACTIVE: "Inactif", ARCHIVED: "Archivé", PENDING_PAYMENT: "Paiement en attente",
   CONFIRMED: "Confirmée", PAID: "Payée", DELIVERED: "Livrée", CANCELLED: "Annulée", DRAFT: "Brouillon",
 };
-const PLAN_COLOR = { STARTER: "light", BUSINESS: "info", PREMIUM: "warning" } as const;
 
 const money = (n: number, c: string) => `${n.toLocaleString("fr-FR")} ${c}`;
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("fr-FR") : "-");
 
-function StatusBadge({ status }: { status: string }) {
-  return <Badge color={STATUS_COLOR[status as keyof typeof STATUS_COLOR] ?? "light"} size="sm">{STATUS_LABEL[status] ?? status}</Badge>;
-}
+const TONE: Record<string, Tone> = {
+  ACTIVE: "success", PAID: "success", DELIVERED: "success", CONFIRMED: "info",
+  SUSPENDED: "error", CANCELLED: "error",
+  PENDING: "warning", PENDING_PAYMENT: "warning",
+  INACTIVE: "neutral", ARCHIVED: "neutral", DRAFT: "neutral",
+};
+const tone = (status: string): Tone => TONE[status] ?? "neutral";
 
-function Stat({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
+function SubTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-white/[0.03]">
-      <p className="text-sm text-gray-500 dark:text-gray-400">{label}</p>
-      <p className="mt-1.5 text-2xl font-bold text-gray-800 dark:text-white/90">{value}</p>
-      {hint && <p className="mt-0.5 text-xs text-gray-500">{hint}</p>}
+    <div className="flex items-center justify-between gap-3">
+      <h3 className="text-[15px] font-normal text-gray-900 dark:text-white">{children}</h3>
+      {action}
     </div>
   );
 }
 
-function Panel({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 px-5 py-4 dark:border-gray-800">
-        <h2 className="text-base font-semibold text-gray-800 dark:text-white/90">{title}</h2>
-        {action}
-      </div>
-      <div className="overflow-x-auto">{children}</div>
-    </section>
+    <button type="button" onClick={onClick} className="inline-flex h-10 items-center gap-2 rounded-full bg-brand-500 pl-1.5 pr-4 text-sm font-medium text-white shadow-[0_8px_18px_-8px_rgba(18,74,153,0.7)] transition hover:bg-brand-600">
+      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/20 [&_svg]:h-4 [&_svg]:w-4">
+        <PlusIcon />
+      </span>
+      {label}
+    </button>
   );
 }
-
-function Empty({ text }: { text: string }) {
-  return <p className="px-5 py-10 text-center text-sm text-gray-500">{text}</p>;
-}
-
-function Th({ cols }: { cols: string[] }) {
-  return (
-    <TableHeader className="border-b border-gray-100 dark:border-gray-800">
-      <TableRow>
-        {cols.map((h) => <TableCell key={h} isHeader className="px-4 py-3 text-left text-xs font-medium text-gray-500">{h}</TableCell>)}
-      </TableRow>
-    </TableHeader>
-  );
-}
-
-const rowBtn = "rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs text-gray-700 hover:bg-gray-50 focus:outline-hidden focus:ring-2 focus:ring-brand-500 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/[0.03]";
-const dangerBtn = "rounded-lg border border-error-200 px-2.5 py-1.5 text-xs text-error-600 hover:bg-error-50 focus:outline-hidden focus:ring-2 focus:ring-error-500 dark:border-error-800 dark:text-error-400";
 
 type Confirm = { title: string; text: string; label: string; danger?: boolean; run: () => Promise<TenantActionResponse<unknown>> };
 
@@ -134,213 +117,264 @@ export default function TenantDetailClient({ tenant }: { tenant: TenantDetail })
 
   return (
     <>
-      {/* En-tête */}
-      <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="text-xl font-semibold text-gray-800 dark:text-white/90">{t.designation}</h1>
-            <p className="mt-0.5 text-sm text-gray-500">{t.nRef} · inscrit le {day(t.createdAt)}</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <StatusBadge status={t.status} />
-            {t.plan ? <Badge color={PLAN_COLOR[t.plan as keyof typeof PLAN_COLOR] ?? "light"} size="sm">Pack {t.plan}</Badge> : <Badge color="warning" size="sm">Aucun pack payé</Badge>}
-            {t.activeAnnee && <Badge color="light" size="sm">Exercice {t.activeAnnee.label}</Badge>}
-          </div>
-        </div>
-        <dl className="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
-          {[["E-mail", t.email], ["Téléphone", t.telephone], ["Matricule du propriétaire", t.matricule]].map(([k, v]) => (
-            <div key={k}><dt className="text-xs text-gray-500">{k}</dt><dd className="break-all text-gray-800 dark:text-white/90">{v}</dd></div>
-          ))}
-        </dl>
-      </div>
-
       {toast && (
-        <div role="status" aria-live="polite" className="flex items-start justify-between gap-3">
-          <div className="flex-1"><Alert variant={toast.ok ? "success" : "error"} title={toast.ok ? "C'est fait" : "Action impossible"} message={toast.msg} /></div>
-          <button type="button" onClick={() => setToast(null)} className="mt-1 text-xs text-gray-500 underline">Masquer</button>
+        <div role="status" aria-live="polite" className={cx("flex items-start justify-between gap-3 rounded-2xl px-4 py-3 text-sm", toast.ok ? "bg-success-50 text-success-700 dark:bg-success-500/10 dark:text-success-400" : "bg-error-50 text-error-700 dark:bg-error-500/10 dark:text-error-400")}>
+          <p>
+            <strong className="font-medium">{toast.ok ? "C'est fait · " : "Action impossible · "}</strong>
+            {toast.msg}
+          </p>
+          <button type="button" onClick={() => setToast(null)} className="shrink-0 text-xs underline">Masquer</button>
         </div>
       )}
 
-      {/* Onglets */}
-      <div role="tablist" aria-label="Sections du compte" className="flex gap-1 overflow-x-auto border-b border-gray-200 dark:border-gray-800">
-        {TABS.map((x) => (
-          <button
-            key={x.id}
-            role="tab"
-            id={`tab-${x.id}`}
-            aria-selected={tab === x.id}
-            aria-controls={`panel-${x.id}`}
-            type="button"
-            onClick={() => setTab(x.id)}
-            className={`whitespace-nowrap border-b-2 px-4 py-3 text-sm font-medium transition focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500 ${tab === x.id ? "border-brand-500 text-brand-600 dark:text-brand-400" : "border-transparent text-gray-500 hover:text-gray-800 dark:hover:text-gray-300"}`}
-          >
-            {x.label}
-          </button>
-        ))}
-      </div>
+      <Panel
+        index={7}
+        title="Gestion du compte"
+        subtitle={`${t.nRef} · ${t.plan ? `pack ${t.plan}` : "aucun pack payé"}${t.activeAnnee ? ` · exercice ${t.activeAnnee.label}` : ""}`}
+      >
+        <div role="tablist" aria-label="Sections du compte" className="mb-5">
+          <Segmented
+            value={tab}
+            onChange={(v) => setTab(v as TabId)}
+            options={TABS.map((x) => ({
+              value: x.id,
+              label: x.label,
+              count: x.id === "stores" ? t.stores.length : x.id === "salers" ? t.salers.length : x.id === "products" ? t.products.length : x.id === "payments" ? t.annees.length : undefined,
+            }))}
+          />
+        </div>
 
-      <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="space-y-6">
-        {tab === "overview" && (
-          <>
-            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-              <Stat label="Boutiques" value={t.stats.stores} />
-              <Stat label="Vendeurs" value={t.stats.salers} />
-              <Stat label="Produits" value={t.stats.products} />
-              <Stat label="Clients" value={t.stats.customers} />
-              <Stat label="Exercices" value={t.stats.annees} />
-              <Stat label="Unités en stock" value={t.stats.stockUnits.toLocaleString("fr-FR")} hint={t.activeAnnee ? `Exercice ${t.activeAnnee.label}` : "Aucun exercice actif"} />
-              <Stat label="Ventes (exercice actif)" value={t.stats.salesCount} />
-              <Stat label="Recettes" value={t.stats.revenue.length ? t.stats.revenue.map((r) => money(r.amount, r.currency)).join(" · ") : "0"} />
-            </div>
-            {!t.plan && <Alert variant="warning" title="Aucun pack payé" message="Ce compte n'a pas d'exercice actif et payé. Consultez l'onglet « Exercices et paiements » pour vérifier ou valider un paiement." />}
-            <Panel title="Dernières ventes">
-              {t.activity.length === 0 ? <Empty text="Aucune vente enregistrée sur l'exercice actif." /> : (
-                <Table>
-                  <Th cols={["Référence", "Statut", "Montant", "Date"]} />
-                  <TableBody className="divide-y divide-gray-100 dark:divide-gray-800">
-                    {t.activity.map((a) => (
-                      <TableRow key={a.id}>
-                        <TableCell className="px-4 py-3 font-mono text-xs text-gray-600 dark:text-gray-400">{a.reference}</TableCell>
-                        <TableCell className="px-4 py-3"><StatusBadge status={a.status} /></TableCell>
-                        <TableCell className="whitespace-nowrap px-4 py-3 text-sm">{money(a.total, a.currency)}</TableCell>
-                        <TableCell className="whitespace-nowrap px-4 py-3 text-xs text-gray-500">{new Date(a.date).toLocaleString("fr-FR")}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+        <div role="tabpanel" aria-label={TABS.find((x) => x.id === tab)?.label} className="space-y-5">
+          {tab === "overview" && (
+            <>
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                {[
+                  ["Boutiques", t.stats.stores],
+                  ["Vendeurs", t.stats.salers],
+                  ["Produits", t.stats.products],
+                  ["Clients", t.stats.customers],
+                  ["Exercices", t.stats.annees],
+                  ["Unités en stock", t.stats.stockUnits.toLocaleString("fr-FR")],
+                  ["Ventes (exercice actif)", t.stats.salesCount],
+                  ["Recettes", t.stats.revenue.length ? t.stats.revenue.map((r) => money(r.amount, r.currency)).join(" · ") : "0"],
+                ].map(([label, value]) => (
+                  <div key={String(label)} className="rounded-[20px] bg-gray-50 p-4 dark:bg-white/[0.03]">
+                    <p className="text-xs text-gray-500 dark:text-gray-400">{label}</p>
+                    <p className="num mt-1.5 truncate text-[22px] font-light leading-tight text-gray-900 dark:text-white">{value}</p>
+                  </div>
+                ))}
+              </div>
+              {!t.plan && (
+                <p className="rounded-2xl bg-warning-50 px-4 py-3 text-sm text-warning-800 dark:bg-warning-500/10 dark:text-warning-300">
+                  Aucun pack payé : ce compte n&apos;a pas d&apos;exercice actif et payé. Ouvrez « Exercices et paiements » pour vérifier ou valider un paiement.
+                </p>
               )}
-            </Panel>
-          </>
-        )}
+              <SubTitle>Dernières ventes</SubTitle>
+              {t.activity.length === 0 ? (
+                <Empty icon={<BoxIcon />} title="Aucune vente" hint="Aucune vente enregistrée sur l'exercice actif." />
+              ) : (
+                <ul className={list.grid}>
+                  {t.activity.map((a) => (
+                    <li key={a.id} className={list.card}>
+                      <div className="flex items-start justify-between gap-3">
+                        <p className="truncate font-mono text-xs text-gray-500 dark:text-gray-400">{a.reference}</p>
+                        <StatusPill tone={tone(a.status)}>{STATUS_LABEL[a.status] ?? a.status}</StatusPill>
+                      </div>
+                      <div className="mt-4 flex items-end justify-between gap-3">
+                        <p className={list.amount}>{money(a.total, a.currency)}</p>
+                        <span className={list.meta}>{new Date(a.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
 
-        {tab === "stores" && (
-          <Panel title={`Boutiques (${t.stores.length})`} action={<Button size="sm" onClick={() => { setFormError(null); setStoreForm({ store: null, designation: "", description: "" }); }}>Nouvelle boutique</Button>}>
-            {t.stores.length === 0 ? <Empty text="Ce compte n'a encore aucune boutique." /> : (
-              <Table>
-                <Th cols={["Boutique", "Référence", "Vendeurs", "Statut", "Actions"]} />
-                <TableBody className="divide-y divide-gray-100 dark:divide-gray-800">
+          {tab === "stores" && (
+            <>
+              <SubTitle action={<AddButton label="Nouvelle boutique" onClick={() => { setFormError(null); setStoreForm({ store: null, designation: "", description: "" }); }} />}>Boutiques</SubTitle>
+              {t.stores.length === 0 ? (
+                <Empty icon={<BoxIcon />} title="Aucune boutique" hint="Ce compte n'a encore aucune boutique." />
+              ) : (
+                <ul className={list.grid}>
                   {t.stores.map((s) => (
-                    <TableRow key={s.id}>
-                      <TableCell className="px-4 py-3"><div className="text-sm font-medium text-gray-800 dark:text-white/90">{s.designation}</div><div className="max-w-xs truncate text-xs text-gray-500">{s.description}</div></TableCell>
-                      <TableCell className="px-4 py-3 font-mono text-xs text-gray-500">{s.reference}</TableCell>
-                      <TableCell className="px-4 py-3 text-sm">{s.salers}</TableCell>
-                      <TableCell className="px-4 py-3"><StatusBadge status={s.status} /></TableCell>
-                      <TableCell className="px-4 py-3">
-                        {s.status !== "ARCHIVED" && (
-                          <div className="flex flex-wrap gap-1.5">
-                            <button type="button" className={rowBtn} onClick={() => { setFormError(null); setStoreForm({ store: s, designation: s.designation, description: s.description }); }}>Modifier</button>
-                            <button type="button" className={rowBtn} onClick={() => ask({ title: s.status === "ACTIVE" ? "Désactiver la boutique ?" : "Réactiver la boutique ?", text: `${s.designation} sera ${s.status === "ACTIVE" ? "désactivée" : "réactivée"}.`, label: "Confirmer", run: () => adminUpdateStore(t.id, s.id, { status: s.status === "ACTIVE" ? "INACTIVE" : "ACTIVE" }) })}>{s.status === "ACTIVE" ? "Désactiver" : "Réactiver"}</button>
-                            <button type="button" className={dangerBtn} onClick={() => ask({ title: "Archiver la boutique ?", text: `${s.designation} sera archivée et libérera sa place dans le pack. Ses ventes passées sont conservées.`, label: "Archiver", danger: true, run: () => adminArchiveStore(t.id, s.id) })}>Archiver</button>
+                    <li key={s.id} className={list.card}>
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <Avatar name={s.designation} seed={s.id} />
+                          <div className="min-w-0">
+                            <p className={list.title}>{s.designation}</p>
+                            <p className={list.sub}>{s.description || s.reference}</p>
                           </div>
+                        </div>
+                        {s.status !== "ARCHIVED" && (
+                          <ActionMenu
+                            label={`Actions sur ${s.designation}`}
+                            items={[
+                              { label: "Modifier", onClick: () => { setFormError(null); setStoreForm({ store: s, designation: s.designation, description: s.description }); } },
+                              { label: s.status === "ACTIVE" ? "Désactiver" : "Réactiver", onClick: () => ask({ title: s.status === "ACTIVE" ? "Désactiver la boutique ?" : "Réactiver la boutique ?", text: `${s.designation} sera ${s.status === "ACTIVE" ? "désactivée" : "réactivée"}.`, label: "Confirmer", run: () => adminUpdateStore(t.id, s.id, { status: s.status === "ACTIVE" ? "INACTIVE" : "ACTIVE" }) }) },
+                              { label: "Archiver", danger: true, onClick: () => ask({ title: "Archiver la boutique ?", text: `${s.designation} sera archivée et libérera sa place dans le pack. Ses ventes passées sont conservées.`, label: "Archiver", danger: true, run: () => adminArchiveStore(t.id, s.id) }) },
+                            ]}
+                          />
                         )}
-                      </TableCell>
-                    </TableRow>
+                      </div>
+                      <div className="mt-4 flex flex-wrap items-center gap-1.5">
+                        <StatusPill tone={tone(s.status)}>{STATUS_LABEL[s.status] ?? s.status}</StatusPill>
+                        <StatusPill tone="neutral" dot={false}>
+                          {s.salers} vendeur{s.salers > 1 ? "s" : ""}
+                        </StatusPill>
+                        <span className="ml-auto font-mono text-[11px] text-gray-400">{s.reference}</span>
+                      </div>
+                    </li>
                   ))}
-                </TableBody>
-              </Table>
-            )}
-          </Panel>
-        )}
+                </ul>
+              )}
+            </>
+          )}
 
-        {tab === "salers" && (
-          <Panel title={`Vendeurs (${t.salers.length})`} action={<Button size="sm" onClick={() => { setFormError(null); setSalerForm({ pseudo: "", telephone: "", email: "", password: "", storeId: "" }); }}>Nouveau vendeur</Button>}>
-            {t.salers.length === 0 ? <Empty text="Aucun vendeur pour ce compte." /> : (
-              <Table>
-                <Th cols={["Vendeur", "Contact", "Boutique", "Statut", "Actions"]} />
-                <TableBody className="divide-y divide-gray-100 dark:divide-gray-800">
+          {tab === "salers" && (
+            <>
+              <SubTitle action={<AddButton label="Nouveau vendeur" onClick={() => { setFormError(null); setSalerForm({ pseudo: "", telephone: "", email: "", password: "", storeId: "" }); }} />}>Vendeurs</SubTitle>
+              {t.salers.length === 0 ? (
+                <Empty icon={<UserIcon />} title="Aucun vendeur" hint="Aucun vendeur pour ce compte." />
+              ) : (
+                <ul className={list.grid}>
                   {t.salers.map((s) => (
-                    <TableRow key={s.id}>
-                      <TableCell className="px-4 py-3"><div className="text-sm font-medium text-gray-800 dark:text-white/90">{s.pseudo}</div><div className="font-mono text-xs text-gray-500">{s.matricule}</div></TableCell>
-                      <TableCell className="px-4 py-3 text-xs text-gray-600 dark:text-gray-400"><div>{s.telephone}</div><div className="break-all">{s.email}</div></TableCell>
-                      <TableCell className="px-4 py-3 text-sm">{s.storeName ?? <span className="text-gray-400">Non affecté</span>}</TableCell>
-                      <TableCell className="px-4 py-3"><StatusBadge status={s.status} /></TableCell>
-                      <TableCell className="px-4 py-3">
-                        <div className="flex flex-wrap gap-1.5">
-                          <button type="button" className={rowBtn} onClick={() => { setFormError(null); setAssign({ saler: s, storeId: s.storeId ?? "" }); }}>Affecter</button>
-                          {s.storeId && <button type="button" className={rowBtn} onClick={() => ask({ title: "Retirer de la boutique ?", text: `${s.pseudo} n'aura plus accès à ${s.storeName}.`, label: "Retirer", run: () => adminAssignSaler(t.id, s.id, null) })}>Retirer</button>}
-                          <button type="button" className={rowBtn} onClick={() => ask({ title: s.status === "ACTIVE" ? "Suspendre ce vendeur ?" : "Réactiver ce vendeur ?", text: s.status === "ACTIVE" ? `${s.pseudo} ne pourra plus se connecter.` : `${s.pseudo} pourra de nouveau se connecter.`, label: s.status === "ACTIVE" ? "Suspendre" : "Réactiver", run: () => adminSetSalerStatus(t.id, s.id, s.status === "ACTIVE" ? "SUSPENDED" : "ACTIVE") })}>{s.status === "ACTIVE" ? "Suspendre" : "Réactiver"}</button>
-                          <button type="button" className={rowBtn} onClick={() => ask({ title: "Réinitialiser le mot de passe ?", text: `Un mot de passe temporaire sera créé pour ${s.pseudo}. Il ne s'affichera qu'une seule fois.`, label: "Réinitialiser", run: async () => { const r = await adminResetSalerPassword(t.id, s.id); if (r.success && r.data) setTempPassword({ pseudo: s.pseudo, password: r.data.password }); return r; } })}>Mot de passe</button>
-                          <button type="button" className={dangerBtn} onClick={() => ask({ title: "Supprimer ce vendeur ?", text: `${s.pseudo} perdra son accès. Ses ventes passées sont conservées.`, label: "Supprimer", danger: true, run: () => adminDeleteSaler(t.id, s.id) })}>Supprimer</button>
+                    <li key={s.id} className={list.card}>
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <Avatar name={s.pseudo} seed={s.id} />
+                          <div className="min-w-0">
+                            <p className={list.title}>{s.pseudo}</p>
+                            <p className={list.sub}>{s.storeName ?? "Non affecté"}</p>
+                          </div>
                         </div>
-                      </TableCell>
-                    </TableRow>
+                        <ActionMenu
+                          label={`Actions sur ${s.pseudo}`}
+                          items={[
+                            { label: "Affecter à une boutique", onClick: () => { setFormError(null); setAssign({ saler: s, storeId: s.storeId ?? "" }); } },
+                            { label: "Retirer de la boutique", hidden: !s.storeId, onClick: () => ask({ title: "Retirer de la boutique ?", text: `${s.pseudo} n'aura plus accès à ${s.storeName}.`, label: "Retirer", run: () => adminAssignSaler(t.id, s.id, null) }) },
+                            { label: s.status === "ACTIVE" ? "Suspendre" : "Réactiver", onClick: () => ask({ title: s.status === "ACTIVE" ? "Suspendre ce vendeur ?" : "Réactiver ce vendeur ?", text: s.status === "ACTIVE" ? `${s.pseudo} ne pourra plus se connecter.` : `${s.pseudo} pourra de nouveau se connecter.`, label: s.status === "ACTIVE" ? "Suspendre" : "Réactiver", run: () => adminSetSalerStatus(t.id, s.id, s.status === "ACTIVE" ? "SUSPENDED" : "ACTIVE") }) },
+                            { label: "Réinitialiser le mot de passe", onClick: () => ask({ title: "Réinitialiser le mot de passe ?", text: `Un mot de passe temporaire sera créé pour ${s.pseudo}. Il ne s'affichera qu'une seule fois.`, label: "Réinitialiser", run: async () => { const r = await adminResetSalerPassword(t.id, s.id); if (r.success && r.data) setTempPassword({ pseudo: s.pseudo, password: r.data.password }); return r; } }) },
+                            { label: "Supprimer", danger: true, onClick: () => ask({ title: "Supprimer ce vendeur ?", text: `${s.pseudo} perdra son accès. Ses ventes passées sont conservées.`, label: "Supprimer", danger: true, run: () => adminDeleteSaler(t.id, s.id) }) },
+                          ]}
+                        />
+                      </div>
+                      <div className="mt-4 flex flex-wrap items-center gap-1.5">
+                        <StatusPill tone={tone(s.status)}>{STATUS_LABEL[s.status] ?? s.status}</StatusPill>
+                        <span className="ml-auto font-mono text-[11px] text-gray-400">{s.matricule}</span>
+                      </div>
+                    </li>
                   ))}
-                </TableBody>
-              </Table>
-            )}
-          </Panel>
-        )}
+                </ul>
+              )}
+            </>
+          )}
 
-        {tab === "products" && (
-          <Panel title={`Produits (${t.products.length})`}>
-            {t.products.length === 0 ? <Empty text="Ce compte n'a encore aucun produit." /> : (
-              <Table>
-                <Th cols={["Produit", "Catégorie", "Prix", "Statut", "Actions"]} />
-                <TableBody className="divide-y divide-gray-100 dark:divide-gray-800">
+          {tab === "products" && (
+            <>
+              <SubTitle>Produits</SubTitle>
+              {t.products.length === 0 ? (
+                <Empty icon={<BoxIcon />} title="Aucun produit" hint="Ce compte n'a encore aucun produit." />
+              ) : (
+                <ul className={list.grid}>
                   {t.products.map((p) => (
-                    <TableRow key={p.id}>
-                      <TableCell className="px-4 py-3"><div className="text-sm font-medium text-gray-800 dark:text-white/90">{p.designation}</div><div className="font-mono text-xs text-gray-500">{p.code}</div></TableCell>
-                      <TableCell className="px-4 py-3 text-sm">{p.categorie}</TableCell>
-                      <TableCell className="whitespace-nowrap px-4 py-3 text-sm">{p.prices.map((x) => money(x.amount, x.currency)).join(" · ")}</TableCell>
-                      <TableCell className="px-4 py-3"><StatusBadge status={p.status} /></TableCell>
-                      <TableCell className="px-4 py-3">
-                        <div className="flex flex-wrap gap-1.5">
-                          <button type="button" className={rowBtn} onClick={() => { setFormError(null); setProductForm({ product: p, designation: p.designation, categorie: p.categorie, status: p.status }); }}>Modifier</button>
-                          {p.status !== "ARCHIVED" && <button type="button" className={dangerBtn} onClick={() => ask({ title: "Archiver le produit ?", text: `${p.designation} n'apparaîtra plus à la vente.`, label: "Archiver", danger: true, run: () => adminUpdateProduct(t.id, p.id, { status: "ARCHIVED" }) })}>Archiver</button>}
+                    <li key={p.id} className={list.card}>
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className={list.title}>{p.designation}</p>
+                          <p className={list.sub}>{p.categorie}</p>
                         </div>
-                      </TableCell>
-                    </TableRow>
+                        <ActionMenu
+                          label={`Actions sur ${p.designation}`}
+                          items={[
+                            { label: "Modifier", onClick: () => { setFormError(null); setProductForm({ product: p, designation: p.designation, categorie: p.categorie, status: p.status }); } },
+                            { label: "Archiver", danger: true, hidden: p.status === "ARCHIVED", onClick: () => ask({ title: "Archiver le produit ?", text: `${p.designation} n'apparaîtra plus à la vente.`, label: "Archiver", danger: true, run: () => adminUpdateProduct(t.id, p.id, { status: "ARCHIVED" }) }) },
+                          ]}
+                        />
+                      </div>
+                      <div className="mt-4 flex items-end justify-between gap-3">
+                        <p className="num truncate text-lg font-light text-gray-900 dark:text-white">{p.prices.map((x) => money(x.amount, x.currency)).join(" · ") || "—"}</p>
+                        <StatusPill tone={tone(p.status)}>{STATUS_LABEL[p.status] ?? p.status}</StatusPill>
+                      </div>
+                    </li>
                   ))}
-                </TableBody>
-              </Table>
-            )}
-          </Panel>
-        )}
+                </ul>
+              )}
+            </>
+          )}
 
-        {tab === "payments" && (
-          <>
-            <Panel title={`Exercices (${t.annees.length})`} action={<Button size="sm" onClick={() => { setFormError(null); setGrant({ year: String(new Date().getFullYear()), plan: "STARTER", note: "" }); }}>Offrir un exercice</Button>}>
-              {t.annees.length === 0 ? <Empty text="Aucun exercice. Ce compte n'a jamais lancé d'abonnement." /> : (
-                <Table>
-                  <Th cols={["Exercice", "Pack", "Montant", "Paiement", "Commande FlexPay", "Payé le", "Actions"]} />
-                  <TableBody className="divide-y divide-gray-100 dark:divide-gray-800">
-                    {t.annees.map((a) => (
-                      <TableRow key={a.id} className="align-top">
-                        <TableCell className="px-4 py-3 text-sm">{a.label}{a.isActiveAnnee && <div><Badge color="success" size="sm">Exercice actif</Badge></div>}<div className="text-xs text-gray-400">{STATUS_LABEL[a.status] ?? a.status}</div></TableCell>
-                        <TableCell className="px-4 py-3"><Badge color={PLAN_COLOR[a.plan as keyof typeof PLAN_COLOR] ?? "light"} size="sm">{a.plan}</Badge></TableCell>
-                        <TableCell className="whitespace-nowrap px-4 py-3 text-sm">{a.amount === 0 && a.providerStatus === "PAID" ? "Offert" : money(a.amount, a.currency)}{a.discount && <div className="text-xs text-gray-400">Réduction {a.discount}</div>}</TableCell>
-                        <TableCell className="px-4 py-3"><ProviderBadge status={a.providerStatus} manual={!!a.manual} />{a.manual && <div className="mt-1 max-w-[240px] text-xs text-gray-500">Par {a.manual.by} le {day(a.manual.at)} : {a.manual.note}</div>}{!a.manual && a.message && <div className="mt-1 max-w-[220px] text-xs text-gray-400">{a.message}</div>}</TableCell>
-                        <TableCell className="px-4 py-3 font-mono text-xs text-gray-500">{a.orderNumber ?? "-"}</TableCell>
-                        <TableCell className="whitespace-nowrap px-4 py-3 text-xs text-gray-500">{day(a.paidAt)}</TableCell>
-                        <TableCell className="px-4 py-3"><PaymentActions tenantId={t.id} annee={a} tenantName={t.designation} /></TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+          {tab === "payments" && (
+            <>
+              <SubTitle action={<AddButton label="Offrir un exercice" onClick={() => { setFormError(null); setGrant({ year: String(new Date().getFullYear()), plan: "STARTER", note: "" }); }} />}>Exercices</SubTitle>
+              {t.annees.length === 0 ? (
+                <Empty icon={<DollarLineIcon />} title="Aucun exercice" hint="Ce compte n'a jamais lancé d'abonnement." />
+              ) : (
+                <ul className={list.grid}>
+                  {t.annees.map((a) => (
+                    <li key={a.id} className={cx(list.card, a.isActiveAnnee && "ring-2 ring-brand-400/60")}>
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className={list.title}>Exercice {a.label}</p>
+                          <p className={list.sub}>
+                            {STATUS_LABEL[a.status] ?? a.status}
+                            {a.isActiveAnnee ? " · exercice actif" : ""}
+                          </p>
+                        </div>
+                        <PaymentActions tenantId={t.id} annee={a} tenantName={t.designation} />
+                      </div>
+                      <div className="mt-4 flex items-end justify-between gap-3">
+                        <div>
+                          <p className={list.amount}>
+                            {a.amount === 0 && a.providerStatus === "PAID" ? "Offert" : money(a.amount, a.currency)}
+                          </p>
+                          {a.discount && <p className={cx(list.meta, "mt-1.5")}>Réduction {a.discount}</p>}
+                        </div>
+                        <div className="flex flex-col items-end gap-1.5">
+                          <ProviderBadge status={a.providerStatus} manual={!!a.manual} />
+                          <span className={list.meta}>
+                            {[a.plan, a.paidAt ? `payé le ${day(a.paidAt)}` : ""].filter(Boolean).join(" · ")}
+                          </span>
+                        </div>
+                      </div>
+                      {a.manual && <p className={cx(list.meta, "mt-3")}>Validé par {a.manual.by} le {day(a.manual.at)} : {a.manual.note}</p>}
+                      {!a.manual && a.message && a.providerStatus !== "PAID" && <p className={cx(list.meta, "mt-3 line-clamp-2")}>{a.message}</p>}
+                    </li>
+                  ))}
+                </ul>
               )}
-            </Panel>
-            <Panel title="Historique des changements de pack">
-              {t.annees.every((a) => a.upgrades.length === 0) ? <Empty text="Aucun changement de pack enregistré." /> : (
-                <Table>
-                  <Th cols={["Exercice", "Changement", "Montant", "Statut", "Commande", "Date"]} />
-                  <TableBody className="divide-y divide-gray-100 dark:divide-gray-800">
-                    {t.annees.flatMap((a) => a.upgrades.map((u) => (
-                      <TableRow key={`${a.id}-${u.reference}`}>
-                        <TableCell className="px-4 py-3 text-sm">{a.label}</TableCell>
-                        <TableCell className="px-4 py-3 text-sm">{u.from ?? "?"} vers {u.target}</TableCell>
-                        <TableCell className="px-4 py-3 text-sm">{money(u.amount, "USD")}</TableCell>
-                        <TableCell className="px-4 py-3"><ProviderBadge status={u.status} /></TableCell>
-                        <TableCell className="px-4 py-3 font-mono text-xs text-gray-500">{u.orderNumber ?? "-"}</TableCell>
-                        <TableCell className="px-4 py-3 text-xs text-gray-500">{day(u.createdAt)}</TableCell>
-                      </TableRow>
-                    )))}
-                  </TableBody>
-                </Table>
+
+              <SubTitle>Changements de pack</SubTitle>
+              {t.annees.every((a) => a.upgrades.length === 0) ? (
+                <Empty icon={<ShootingStarIcon />} title="Aucun changement de pack" />
+              ) : (
+                <ul className={list.grid}>
+                  {t.annees.flatMap((a) =>
+                    a.upgrades.map((u) => (
+                      <li key={`${a.id}-${u.reference}`} className={list.card}>
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className={list.title}>
+                              {u.from ?? "?"} → {u.target}
+                            </p>
+                            <p className={list.sub}>Exercice {a.label}</p>
+                          </div>
+                          <ProviderBadge status={u.status} />
+                        </div>
+                        <div className="mt-4 flex items-end justify-between gap-3">
+                          <p className={list.amount}>{money(u.amount, "USD")}</p>
+                          <span className={list.meta}>{day(u.createdAt)}</span>
+                        </div>
+                      </li>
+                    ))
+                  )}
+                </ul>
               )}
-            </Panel>
-          </>
-        )}
-      </div>
+            </>
+          )}
+        </div>
+      </Panel>
 
       {/* Confirmation générique */}
       <Drawer isOpen={!!confirm} onClose={closeForms} loading={pending} title={confirm?.title ?? ""}>

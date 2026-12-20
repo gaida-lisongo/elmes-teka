@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import type { PartnerRow } from "@/actions/partners.actions";
 import StatCard from "@/components/platform/StatCard";
-import { Avatar, Empty, PageHeader, Panel, StatusPill, cx, pillButton, table, type Tone } from "@/components/platform/ui";
+import { Avatar, Empty, PageHeader, Panel, StatusPill, cx, list, pillButton, type Tone } from "@/components/platform/ui";
 import { CheckCircleIcon, GroupIcon, PlugInIcon, PlusIcon } from "@/icons";
 import { PARTNER_STATUS_LABELS, PARTNER_TYPE_LABELS } from "@/lib/partners/constants";
 import PartnerDetailDrawer from "./PartnerDetailDrawer";
@@ -69,56 +69,31 @@ export default function PartnersClient({ partners }: { partners: PartnerRow[] })
             }
           />
         ) : (
-          <>
-            <ul className="space-y-2 md:hidden">
-              {partners.map((p) => (
-                <li key={p.id}>
-                  <button type="button" onClick={() => setSelected(p)} className="flex w-full items-center gap-3 rounded-2xl bg-gray-50 p-3 text-left dark:bg-white/[0.03]">
+          <ul className={list.grid}>
+            {partners.map((p) => (
+              <li key={p.id} className={list.card}>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
                     <Avatar name={p.institutionName} seed={p.id} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm text-gray-900 dark:text-white">{p.institutionName}</span>
-                      <span className="block text-xs text-gray-500 dark:text-gray-400">{PARTNER_TYPE_LABELS[p.type]}</span>
-                    </span>
-                    <StatusPill tone={STATUS_TONE[p.status]}>{PARTNER_STATUS_LABELS[p.status]}</StatusPill>
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <div className={cx(table.wrap, "hidden md:block")}>
-              <table className={table.table}>
-                <thead>
-                  <tr>
-                    {["Institution", "Type", "Contact", "Statut", "Inscrit le"].map((h) => (
-                      <th key={h} className={table.th}>
-                        {h}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {partners.map((p) => (
-                    <tr key={p.id} className={cx(table.tr, "cursor-pointer")} onClick={() => setSelected(p)}>
-                      <td className={table.td}>
-                        <div className="flex items-center gap-3">
-                          <Avatar name={p.institutionName} seed={p.id} />
-                          <span className="text-sm text-gray-900 dark:text-white">{p.institutionName}</span>
-                        </div>
-                      </td>
-                      <td className={cx(table.td, "text-gray-500 dark:text-gray-400")}>{PARTNER_TYPE_LABELS[p.type]}</td>
-                      <td className={table.td}>
-                        <p className="text-sm text-gray-700 dark:text-gray-300">{p.contactName || "—"}</p>
-                        <p className="text-xs text-gray-500 dark:text-gray-400">{p.contactEmail || p.contactPhone || ""}</p>
-                      </td>
-                      <td className={table.td}>
-                        <StatusPill tone={STATUS_TONE[p.status]}>{PARTNER_STATUS_LABELS[p.status]}</StatusPill>
-                      </td>
-                      <td className={cx(table.td, "whitespace-nowrap text-gray-500 dark:text-gray-400")}>{showDate(p.createdAt)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
+                    <div className="min-w-0">
+                      <button type="button" onClick={() => setSelected(p)} className={cx("block text-left", list.title, list.stretched)}>
+                        {p.institutionName}
+                      </button>
+                      <p className={list.sub}>{PARTNER_TYPE_LABELS[p.type]}</p>
+                    </div>
+                  </div>
+                  <StatusPill tone={STATUS_TONE[p.status]}>{PARTNER_STATUS_LABELS[p.status]}</StatusPill>
+                </div>
+                <div className="mt-4 flex items-end justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm text-gray-700 dark:text-gray-300">{p.contactName || "Contact non renseigné"}</p>
+                    <p className={list.sub}>{p.contactEmail || p.contactPhone || ""}</p>
+                  </div>
+                  <span className={list.meta}>Inscrit le {showDate(p.createdAt)}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
         )}
       </Panel>
 

@@ -33,7 +33,7 @@ Les animations d'entrée n'avancent pas dans un onglet masqué. Si une capture m
 
 | Motif | Références | Implémentation |
 |---|---|---|
-| **Carte flottante** : tout le contenu dans un seul bloc arrondi, teinté et translucide, posé sur un fond à halos | toutes | `.platform-console` (globals.css) + coque `rounded-[36px] bg-[#F3F6FB]/85 backdrop-blur-xl ring-1 ring-white/80` |
+| **Coque bord à bord** (choix de l'utilisateur : il refuse la marge autour de la carte flottante des références) : fond teinté plein écran, panneaux blancs dessus | — | `(secure)/layout.tsx` : `min-h-screen bg-[#F3F6FB]/80`, aucune marge extérieure, pas de `max-w` |
 | **Navigation en pilules centrée** dans un plateau blanc, pilule active pleine | modern, cognify, spaceIQ, abidBoard | `PlatformNav.tsx` : grille `1fr auto 1fr` (logo / nav / contrôles). Jamais de position absolute : elle chevauche le logo |
 | **Hamburger** sous 1024 px, panneau déroulant avec navigation, devise, thème et **Déconnexion** | — | Jamais de pastilles qui défilent horizontalement sur mobile |
 | **Police géométrique fine** : titres en graisse 300 et 36 px, grands chiffres 300 et 34 px, titres de carte en graisse 400 | toutes | Outfit via `next/font` dans `(platform)/layout.tsx`. DejaVu Sans en gras est ce qui donnait le look « 2010 » |
@@ -72,8 +72,16 @@ Pour l'espace Tenant, **déplace ou réexporte** ce kit (par exemple `src/compon
 1. **Un en-tête par page** : `PageHeader` avec fil d'Ariane, titre et une seule action primaire en pilule (`pillButton.primary`).
 2. **La rangée de chiffres vient d'abord**, en 4 colonnes à partir de `lg` (`grid-cols-1 sm:grid-cols-2 lg:grid-cols-4`). Une carte héros en dégradé au plus par page.
 3. **Grilles bento en 12 colonnes** à partir de `lg` : `lg:col-span-8` pour le graphique, `lg:col-span-4` pour la jauge ou la liste.
-4. **Listes = cartes compactes** (`grid md:grid-cols-2 xl:grid-cols-3`). Le détail complet (email, téléphone, matricule…) va dans une **fiche** ouverte au clic. Une liste ne déballe jamais toutes les colonnes.
-5. **Tableau** seulement pour un historique dense (paiements d'une fiche), et en cartes sous `md`.
+4. **Aucun tableau. Toute liste = cartes compactes**, sur le modèle des « Derniers paiements » du tableau de bord :
+   - `list.grid` + `list.card` (`ui.tsx`) ;
+   - avatar + titre + une ligne courte ;
+   - montant ou chiffre en `list.amount` ;
+   - pastille d'état + date en `list.meta` ;
+   - actions dans le menu « ··· » (`ActionMenu`), jamais une rangée de boutons ;
+   - la carte entière ouvre le détail (`list.stretched` sur le lien, `relative z-10` sur le menu).
+
+   Les `<Table>` de TailAdmin et l'ancien helper `table.*` ne s'utilisent plus. Même un historique dense passe en cartes. Avant de conclure, vérifie : `grep -rln "<Table\|<table" src/app/(platform)` doit être vide.
+5. **Le détail est au clic** : le détail complet (email, téléphone, matricule…) va dans une **fiche** ouverte au clic. Une liste ne déballe jamais toutes les colonnes.
 6. **Chaque `Panel` a un état vide utile** (`Empty` avec icône, phrase et action), jamais une ligne grise « Aucun… ».
 7. **Animation d'entrée** `platform-rise` décalée (`index` / `rise(i)`), 550 ms, désactivée avec `prefers-reduced-motion`. Survol des cartes : `hover:-translate-y-0.5` et léger changement de fond.
 8. **Zones cliquables d'au moins 44 px** (boutons ronds `h-10`/`h-11`). Toute carte cliquable est un vrai `<Link>` ou `<button>`, avec `aria-label` sur les boutons-icônes.

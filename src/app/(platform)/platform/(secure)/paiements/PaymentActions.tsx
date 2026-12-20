@@ -9,23 +9,26 @@ import {
   adminVerifyFlexpayPayment,
 } from "@/actions/platform-tenant.actions";
 import Alert from "@/components/ui/alert/Alert";
-import Badge from "@/components/ui/badge/Badge";
 import Button from "@/components/ui/button/Button";
 import { Drawer } from "@/components/ui/drawer";
 import Label from "@/components/form/Label";
 import TextArea from "@/components/form/input/TextArea";
 import type { AnneePaymentInfo } from "@/lib/platform/tenant-detail";
+import ActionMenu from "@/components/platform/ActionMenu";
+import { StatusPill, type Tone } from "@/components/platform/ui";
 
-export const PROVIDER_COLOR = { PAID: "success", PENDING: "warning", FAILED: "error" } as const;
+export const PROVIDER_TONE: Record<string, Tone> = { PAID: "success", PENDING: "warning", FAILED: "error" };
 export const PROVIDER_LABEL: Record<string, string> = { PAID: "Payé", PENDING: "En attente", FAILED: "Échoué" };
 
 export function ProviderBadge({ status, manual }: { status: string; manual?: boolean }) {
   return (
-    <span className="inline-flex items-center gap-1.5">
-      <Badge color={PROVIDER_COLOR[status as keyof typeof PROVIDER_COLOR] ?? "light"} size="sm">
-        {PROVIDER_LABEL[status] ?? status}
-      </Badge>
-      {manual && <Badge color="info" size="sm">Manuel</Badge>}
+    <span className="inline-flex flex-wrap items-center gap-1.5">
+      <StatusPill tone={PROVIDER_TONE[status] ?? "neutral"}>{PROVIDER_LABEL[status] ?? status}</StatusPill>
+      {manual && (
+        <StatusPill tone="info" dot={false}>
+          Manuel
+        </StatusPill>
+      )}
     </span>
   );
 }
@@ -42,7 +45,7 @@ export default function PaymentActions({ tenantId, annee, tenantName }: { tenant
   const [pending, start] = useTransition();
 
   const actionable = annee.status === "PENDING" && annee.providerStatus !== "PAID";
-  if (!actionable) return <span className="text-xs text-gray-400">Aucune action</span>;
+  if (!actionable) return null;
 
   function close() {
     setDialog(null);
@@ -66,34 +69,21 @@ export default function PaymentActions({ tenantId, annee, tenantName }: { tenant
 
   return (
     <>
-      <div className="flex flex-wrap gap-1.5">
-        {annee.orderNumber && (
-          <button
-            type="button"
-            onClick={() => { setFeedback(null); run(() => adminVerifyFlexpayPayment(tenantId, annee.id), false); }}
-            disabled={pending}
-            className="rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs text-gray-700 hover:bg-gray-50 focus:outline-hidden focus:ring-2 focus:ring-brand-500 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/[0.03]"
-          >
-            {pending ? "Vérification…" : "Vérifier FlexPay"}
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={() => { setFeedback(null); setDialog("manual"); }}
-          className="rounded-lg bg-brand-500 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-brand-600 focus:outline-hidden focus:ring-2 focus:ring-brand-500 focus:ring-offset-1"
-        >
-          Valider à la main
-        </button>
-        {annee.providerStatus === "PENDING" ? (
-          <button type="button" onClick={() => { setFeedback(null); setDialog("cancel"); }} className="rounded-lg border border-error-200 px-2.5 py-1.5 text-xs text-error-600 hover:bg-error-50 focus:outline-hidden focus:ring-2 focus:ring-error-500 dark:border-error-800 dark:text-error-400">
-            Annuler
-          </button>
-        ) : (
-          <button type="button" onClick={() => { setFeedback(null); setDialog("reopen"); }} className="rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs text-gray-700 hover:bg-gray-50 focus:outline-hidden focus:ring-2 focus:ring-brand-500 dark:border-gray-700 dark:text-gray-300">
-            Ré-ouvrir
-          </button>
-        )}
-      </div>
+      <ActionMenu
+        label={`Actions sur le paiement ${annee.label}`}
+        items={[
+          {
+            label: pending ? "Vérification…" : "Vérifier auprès de FlexPay",
+            hidden: !annee.orderNumber,
+            disabled: pending,
+            onClick: () => { setFeedback(null); run(() => adminVerifyFlexpayPayment(tenantId, annee.id), false); },
+          },
+          { label: "Valider à la main", onClick: () => { setFeedback(null); setDialog("manual"); } },
+          annee.providerStatus === "PENDING"
+            ? { label: "Annuler le paiement", danger: true, onClick: () => { setFeedback(null); setDialog("cancel"); } }
+            : { label: "Ré-ouvrir le paiement", onClick: () => { setFeedback(null); setDialog("reopen"); } },
+        ]}
+      />
       {feedback && dialog === null && (
         <p role="status" className={`mt-1.5 text-xs ${feedback.ok ? "text-success-600" : "text-error-600"}`}>{feedback.msg}</p>
       )}

@@ -1,10 +1,10 @@
 import Link from "next/link";
-import StatCard from "@/components/platform/StatCard";
-import RadialStat from "@/components/platform/RadialStat";
-import PastelCard from "@/components/platform/PastelCard";
+import StatCard from "@/components/console/StatCard";
+import RadialStat from "@/components/console/RadialStat";
+import PastelCard from "@/components/console/PastelCard";
 import PromoQuickCard from "@/components/platform/PromoQuickCard";
 import MonthlyChart from "@/components/platform/MonthlyChart";
-import { ArrowLink, Avatar, Empty, InlineStat, PageHeader, Panel, StatusPill, cx, rise, type Tone } from "@/components/platform/ui";
+import { ArrowLink, Avatar, Empty, InlineStat, PageHeader, Panel, StatusPill, cx, rise, type Tone } from "@/components/console/ui";
 import { AlertIcon, BoltIcon, BoxIcon, CalenderIcon, DollarLineIcon, GroupIcon, PieChartIcon, UserIcon } from "@/icons";
 import { getPlatformDashboard, getPlatformOverview, getPlatformPromos } from "@/lib/platform/data";
 import { getPreferredCurrency } from "@/lib/utils/currency-server";

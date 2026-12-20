@@ -1,6 +1,6 @@
 ---
 name: elmes-ui
-description: "Style visuel et règles UI/UX d'ELMES-TEKA (console admin /platform, puis espace Tenant et Vendeur). À charger AVANT de créer, refondre ou corriger une page, une carte, un tableau, une liste, un graphique, un menu ou une icône dans ELMES-TEKA, ou quand l'utilisateur dit que le rendu fait « ancien », « années 2010 », « AI slop », pas assez moderne, ou que des icônes sont décalées. Contient le kit de composants (src/components/platform/ui.tsx), les motifs tirés de ressources/style-graphique, les pièges déjà rencontrés et la procédure de vérification à l'écran obligatoire."
+description: "Style visuel et règles UI/UX d'ELMES-TEKA (console admin /platform, puis espace Tenant et Vendeur). À charger AVANT de créer, refondre ou corriger une page, une carte, un tableau, une liste, un graphique, un menu ou une icône dans ELMES-TEKA, ou quand l'utilisateur dit que le rendu fait « ancien », « années 2010 », « AI slop », pas assez moderne, ou que des icônes sont décalées. Contient le kit de composants (src/components/console/ui.tsx), les motifs tirés de ressources/style-graphique, les pièges déjà rencontrés et la procédure de vérification à l'écran obligatoire."
 ---
 
 # ELMES-TEKA — UI/UX moderne (kit « console »)
@@ -51,7 +51,7 @@ Les animations d'entrée n'avancent pas dans un onglet masqué. Si une capture m
 
 Les références sombres (dexFusion, watercat) ne servent **pas** de palette. Elles inspirent le mode sombre : fonds `#0A1526` / `#040D1A`, cartes `bg-white/[0.04]`, texte blanc à 90 %.
 
-## 3. Le kit : `src/components/platform/ui.tsx`
+## 3. Le kit : `src/components/console/ui.tsx`
 
 Réutilise-le avant de créer quoi que ce soit (AGENTS.md § 2). Il fonctionne côté serveur comme côté client.
 
@@ -65,7 +65,7 @@ Réutilise-le avant de créer quoi que ce soit (AGENTS.md § 2). Il fonctionne c
 - Classes : `table.{wrap,table,th,td,tr}`, `pillButton.{primary,primaryIcon,ghost}`, `searchInput`, `cx()`, `rise(i)`.
 - Tons de `StatusPill` : `success | warning | error | info | brand | neutral`.
 
-Pour l'espace Tenant, **déplace ou réexporte** ce kit (par exemple `src/components/ui-modern/`) au lieu de le copier. Il ne doit y avoir qu'une seule source.
+Le kit partagé vit dans `src/components/console/` (`ui.tsx`, `StatCard`, `ActionMenu`, `RadialStat`, `RingStat`, `AvatarStack`, `PastelCard`) et sert à la console admin comme à l'espace Tenant. Ne le copie jamais : importe `@/components/console/...`. Seuls les composants propres à l'admin (`PlatformNav`, `MonthlyChart`, `CommuneChart`…) restent dans `src/components/platform/`.
 
 ## 4. Règles de composition
 
@@ -150,4 +150,4 @@ La devise choisie s'affiche en grand. Les autres apparaissent en retrait (« aus
 - Détail en tableau de bord (carte héros avec la date et le compte à rebours, entonnoir, graphique ApexCharts par commune cliquable pour filtrer, jauge de présence) : `evenements/[id]/EventDetailClient.tsx` + `src/components/platform/CommuneChart.tsx`.
 - Drawer partagé : `src/components/ui/drawer/Drawer.tsx` (animations `drawer-panel-in` / `drawer-backdrop-in` en fin de `globals.css`).
 - Boîte de réception : `tickets/TicketsClient.tsx`. Cartes d'événements avec pastille de date : `evenements/EventsClient.tsx`.
-- Graphiques : `src/components/platform/MonthlyChart.tsx`, `RadialStat.tsx`.
+- Graphiques : `src/components/platform/MonthlyChart.tsx`, `src/components/console/RadialStat.tsx`.

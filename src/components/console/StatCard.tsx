@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ArrowLink, cx, rise } from "@/components/platform/ui";
+import { ArrowLink, cx, rise } from "@/components/console/ui";
 
 export interface StatCardProps {
   icon: ReactNode;

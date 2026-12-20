@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import type { ApexOptions } from "apexcharts";
 import { useTheme } from "@/context/ThemeContext";
 import { useCurrency } from "@/context/CurrencyContext";
-import { Segmented } from "@/components/platform/ui";
+import { Segmented } from "@/components/console/ui";
 import type { PlatformOverview } from "@/lib/platform/data";
 
 const ReactApexChart = dynamic(() => import("react-apexcharts"), { ssr: false });

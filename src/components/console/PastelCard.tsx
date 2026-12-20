@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import AvatarStack from "@/components/platform/AvatarStack";
-import { rise } from "@/components/platform/ui";
+import AvatarStack from "@/components/console/AvatarStack";
+import { rise } from "@/components/console/ui";
 
 export interface PastelCardProps {
   tint: "warning" | "info" | "success" | "brand";

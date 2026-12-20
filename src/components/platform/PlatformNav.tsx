@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 import { logoutPlatformAdmin } from "@/actions/platform.actions";
 import { CurrencyToggleButton } from "@/components/common/CurrencyToggleButton";
 import { ThemeToggleButton } from "@/components/common/ThemeToggleButton";
-import { cx } from "@/components/platform/ui";
+import { cx } from "@/components/console/ui";
 import { CalenderIcon, ChatIcon, DollarLineIcon, GridIcon, GroupIcon, PlugInIcon } from "@/icons";
 
 const ITEMS = [

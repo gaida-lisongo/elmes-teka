@@ -26,9 +26,9 @@ import type { AdminEventRow, AdminRequestRow } from "@/lib/events/data";
 import { EVENT_STATUSES, PLACES, REQUEST_STATUSES, type EventStatus, type Place, type RequestStatus } from "@/lib/events/enums";
 import ConfirmDeleteModal from "../ConfirmDeleteModal";
 import EventFormDrawer from "../EventFormDrawer";
-import { Breadcrumb, Empty, Panel, StatusPill, cx, pillButton, rise, searchInput, type Tone } from "@/components/platform/ui";
+import { Breadcrumb, Empty, Panel, StatusPill, cx, pillButton, rise, searchInput, type Tone } from "@/components/console/ui";
 import CommuneChart from "@/components/platform/CommuneChart";
-import RadialStat from "@/components/platform/RadialStat";
+import RadialStat from "@/components/console/RadialStat";
 import { deleteEventText } from "../EventsClient";
 
 const selectClass =

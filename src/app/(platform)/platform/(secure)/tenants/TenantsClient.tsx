@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import { adminUpdateTenantEmail, adminUpdateTenantPlan, adminUpdateTenantStatus } from "@/actions/platform.actions";
 import type { TenantRow } from "@/lib/platform/data";
-import { Avatar, Empty, Panel, ProgressLine, StatusPill, cx, pillButton, searchInput, type Tone } from "@/components/platform/ui";
+import { Avatar, Empty, Panel, ProgressLine, StatusPill, cx, pillButton, searchInput, type Tone } from "@/components/console/ui";
 import Drawer from "@/components/ui/drawer/Drawer";
 import { Dropdown } from "@/components/ui/dropdown/Dropdown";
 import { GroupIcon, HorizontaLDots } from "@/icons";

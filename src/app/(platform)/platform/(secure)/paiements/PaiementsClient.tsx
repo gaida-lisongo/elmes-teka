@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import type { PlatformAnneeRow } from "@/lib/platform/tenant-detail";
-import { Avatar, Empty, Panel, Segmented, cx, list, pillButton, searchInput } from "@/components/platform/ui";
+import { Avatar, Empty, Panel, Segmented, cx, list, pillButton, searchInput } from "@/components/console/ui";
 import { DollarLineIcon } from "@/icons";
 import PaymentActions, { ProviderBadge } from "./PaymentActions";
 

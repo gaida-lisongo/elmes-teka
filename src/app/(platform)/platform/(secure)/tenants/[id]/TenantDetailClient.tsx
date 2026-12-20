@@ -22,7 +22,7 @@ import Select from "@/components/form/Select";
 import Alert from "@/components/ui/alert/Alert";
 import Badge from "@/components/ui/badge/Badge";
 import Button from "@/components/ui/button/Button";
-import { Modal } from "@/components/ui/modal";
+import { Drawer } from "@/components/ui/drawer";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import type { TenantDetail, TenantDetailProduct, TenantDetailSaler, TenantDetailStore } from "@/lib/platform/tenant-detail";
 import PaymentActions, { ProviderBadge } from "../../paiements/PaymentActions";
@@ -343,27 +343,24 @@ export default function TenantDetailClient({ tenant }: { tenant: TenantDetail })
       </div>
 
       {/* Confirmation générique */}
-      <Modal isOpen={!!confirm} onClose={closeForms} loading={pending} className="max-w-md p-6 sm:p-7">
-        <h3 className="pr-10 text-lg font-semibold text-gray-800 dark:text-white/90">{confirm?.title}</h3>
+      <Drawer isOpen={!!confirm} onClose={closeForms} loading={pending} title={confirm?.title ?? ""}>
         <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">{confirm?.text}</p>
         {formError && <p role="alert" className="mt-3 text-sm text-error-600">{formError.msg}</p>}
         <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button variant="outline" size="sm" onClick={closeForms} disabled={pending}>Annuler</Button>
           <Button size="sm" loading={pending} className={confirm?.danger ? "bg-error-500 hover:bg-error-600" : ""} onClick={() => confirm && act(confirm.run, () => setConfirm(null))}>{confirm?.label}</Button>
         </div>
-      </Modal>
+      </Drawer>
 
       {/* Mot de passe temporaire (affiché une seule fois) */}
-      <Modal isOpen={!!tempPassword} onClose={() => setTempPassword(null)} className="max-w-md p-6 sm:p-7">
-        <h3 className="pr-10 text-lg font-semibold text-gray-800 dark:text-white/90">Nouveau mot de passe</h3>
+      <Drawer isOpen={!!tempPassword} onClose={() => setTempPassword(null)} title="Nouveau mot de passe">
         <p className="mt-2 text-sm text-gray-500">Transmettez-le à {tempPassword?.pseudo}. Il ne sera plus affiché après la fermeture de cette fenêtre.</p>
         <p className="mt-4 select-all rounded-lg bg-gray-100 px-4 py-3 text-center font-mono text-base text-gray-800 dark:bg-gray-800 dark:text-white">{tempPassword?.password}</p>
         <div className="mt-6 flex justify-end"><Button size="sm" onClick={() => setTempPassword(null)}>J&apos;ai noté le mot de passe</Button></div>
-      </Modal>
+      </Drawer>
 
       {/* Boutique */}
-      <Modal isOpen={!!storeForm} onClose={closeForms} loading={pending} className="max-w-md p-6 sm:p-7">
-        <h3 className="pr-10 text-lg font-semibold text-gray-800 dark:text-white/90">{storeForm?.store ? "Modifier la boutique" : "Nouvelle boutique"}</h3>
+      <Drawer isOpen={!!storeForm} onClose={closeForms} loading={pending} title={storeForm?.store ? "Modifier la boutique" : "Nouvelle boutique"}>
         {storeForm && (
           <form className="mt-4 space-y-4" onSubmit={(e) => { e.preventDefault(); const f = storeForm; act(() => f.store ? adminUpdateStore(t.id, f.store.id, { designation: f.designation, description: f.description }) : adminCreateStore(t.id, { designation: f.designation, description: f.description }), closeForms); }}>
             <div><Label htmlFor="store-name">Désignation</Label><Input id="store-name" value={storeForm.designation} onChange={(e) => setStoreForm({ ...storeForm, designation: e.target.value })} error={!!fieldErr("designation")} hint={fieldErr("designation")} /></div>
@@ -372,11 +369,10 @@ export default function TenantDetailClient({ tenant }: { tenant: TenantDetail })
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><Button variant="outline" size="sm" onClick={closeForms} disabled={pending}>Annuler</Button><Button size="sm" type="submit" loading={pending}>Enregistrer</Button></div>
           </form>
         )}
-      </Modal>
+      </Drawer>
 
       {/* Vendeur */}
-      <Modal isOpen={!!salerForm} onClose={closeForms} loading={pending} className="max-w-md p-6 sm:p-7">
-        <h3 className="pr-10 text-lg font-semibold text-gray-800 dark:text-white/90">Nouveau vendeur</h3>
+      <Drawer isOpen={!!salerForm} onClose={closeForms} loading={pending} title="Nouveau vendeur">
         {salerForm && (
           <form className="mt-4 space-y-4" onSubmit={(e) => { e.preventDefault(); const f = salerForm; act(() => adminCreateSaler(t.id, { ...f, storeId: f.storeId || null }), closeForms); }}>
             <div><Label htmlFor="sal-pseudo">Nom</Label><Input id="sal-pseudo" value={salerForm.pseudo} onChange={(e) => setSalerForm({ ...salerForm, pseudo: e.target.value })} error={!!fieldErr("pseudo")} hint={fieldErr("pseudo")} /></div>
@@ -388,11 +384,10 @@ export default function TenantDetailClient({ tenant }: { tenant: TenantDetail })
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><Button variant="outline" size="sm" onClick={closeForms} disabled={pending}>Annuler</Button><Button size="sm" type="submit" loading={pending}>Créer le vendeur</Button></div>
           </form>
         )}
-      </Modal>
+      </Drawer>
 
       {/* Affectation */}
-      <Modal isOpen={!!assign} onClose={closeForms} loading={pending} className="max-w-md p-6 sm:p-7">
-        <h3 className="pr-10 text-lg font-semibold text-gray-800 dark:text-white/90">Affecter {assign?.saler.pseudo}</h3>
+      <Drawer isOpen={!!assign} onClose={closeForms} loading={pending} title={`Affecter ${assign?.saler.pseudo ?? ""}`}>
         {assign && (
           <div className="mt-4 space-y-4">
             {storeOptions.length === 0 ? <p className="text-sm text-gray-500">Créez d&apos;abord une boutique pour ce compte.</p> : (
@@ -402,11 +397,10 @@ export default function TenantDetailClient({ tenant }: { tenant: TenantDetail })
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><Button variant="outline" size="sm" onClick={closeForms} disabled={pending}>Annuler</Button><Button size="sm" loading={pending} disabled={!assign.storeId} onClick={() => act(() => adminAssignSaler(t.id, assign.saler.id, assign.storeId), closeForms)}>Affecter</Button></div>
           </div>
         )}
-      </Modal>
+      </Drawer>
 
       {/* Produit */}
-      <Modal isOpen={!!productForm} onClose={closeForms} loading={pending} className="max-w-md p-6 sm:p-7">
-        <h3 className="pr-10 text-lg font-semibold text-gray-800 dark:text-white/90">Modifier le produit</h3>
+      <Drawer isOpen={!!productForm} onClose={closeForms} loading={pending} title="Modifier le produit">
         {productForm && (
           <form className="mt-4 space-y-4" onSubmit={(e) => { e.preventDefault(); const f = productForm; act(() => adminUpdateProduct(t.id, f.product.id, { designation: f.designation, categorie: f.categorie, status: f.status as "ACTIVE" }), closeForms); }}>
             <div><Label htmlFor="prod-name">Désignation</Label><Input id="prod-name" value={productForm.designation} onChange={(e) => setProductForm({ ...productForm, designation: e.target.value })} error={!!fieldErr("designation")} hint={fieldErr("designation")} /></div>
@@ -416,11 +410,10 @@ export default function TenantDetailClient({ tenant }: { tenant: TenantDetail })
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><Button variant="outline" size="sm" onClick={closeForms} disabled={pending}>Annuler</Button><Button size="sm" type="submit" loading={pending}>Enregistrer</Button></div>
           </form>
         )}
-      </Modal>
+      </Drawer>
 
       {/* Exercice offert */}
-      <Modal isOpen={!!grant} onClose={closeForms} loading={pending} className="max-w-md p-6 sm:p-7">
-        <h3 className="pr-10 text-lg font-semibold text-gray-800 dark:text-white/90">Offrir un exercice</h3>
+      <Drawer isOpen={!!grant} onClose={closeForms} loading={pending} title="Offrir un exercice">
         <p className="mt-1 text-sm text-gray-500">L&apos;exercice est activé tout de suite, sans paiement. Il devient l&apos;exercice actif si le compte n&apos;en a pas.</p>
         {grant && (
           <form className="mt-4 space-y-4" onSubmit={(e) => { e.preventDefault(); const f = grant; act(() => adminGrantAnnee(t.id, { year: Number(f.year), plan: f.plan, note: f.note }), closeForms); }}>
@@ -431,7 +424,7 @@ export default function TenantDetailClient({ tenant }: { tenant: TenantDetail })
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><Button variant="outline" size="sm" onClick={closeForms} disabled={pending}>Annuler</Button><Button size="sm" type="submit" loading={pending}>Offrir l&apos;exercice</Button></div>
           </form>
         )}
-      </Modal>
+      </Drawer>
     </>
   );
 }

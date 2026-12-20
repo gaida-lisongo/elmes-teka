@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getTenantSession } from "@/lib/auth/require-tenant";
 import { getStores, getStoreMetrics } from "@/actions/stores.actions";
 import { redirectIfNoSubscription } from "@/lib/payments/subscription-access";
+import { getStoresOverview } from "@/lib/tenant/organisation";
 import StoresClient from "./StoresClient";
 
 export const metadata = {
@@ -22,15 +23,18 @@ export default async function StoresPage(props: {
   const search = sp?.search ?? "";
   const status = sp?.status ?? "";
 
-  const [metricsResult, storesResult] = await Promise.all([
+  const [metricsResult, storesResult, overview] = await Promise.all([
     getStoreMetrics(),
     getStores(page, limit, search, status),
+    // tenantId issu de la session, jamais du client.
+    getStoresOverview(session.tenantId),
   ]);
 
   return (
     <StoresClient
       initialData={storesResult.success ? storesResult.data : null}
       initialMetrics={metricsResult.success ? metricsResult.data : null}
+      overview={overview}
       currentPage={page}
       currentLimit={limit}
       currentSearch={search}

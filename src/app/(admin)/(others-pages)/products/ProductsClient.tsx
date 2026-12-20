@@ -1,56 +1,46 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { type FormEvent, useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import type { PaginatedProducts, ProductMetrics } from "@/actions/products.actions";
-import { createProduct, updateProduct, archiveProduct, deleteProduct } from "@/actions/products.actions";
+import type { PaginatedProducts, ProductListItem, ProductMetrics } from "@/actions/products.actions";
+import { createProduct, updateProduct, archiveProduct, deleteProduct, getProducts, getProductMetrics } from "@/actions/products.actions";
 import { exportProductSales } from "@/actions/exports.actions";
-import CardActionMenu from "@/components/common/CardActionMenu";
-import EmptyState from "@/components/common/EmptyState";
-import ListToolbar from "@/components/common/ListToolbar";
+import ConfirmDeleteModal from "@/app/(platform)/platform/(secure)/evenements/ConfirmDeleteModal";
 import Money from "@/components/common/Money";
-import ResourcePageShell from "@/components/common/ResourcePageShell";
-import Pagination from "@/components/tables/Pagination";
-import { Drawer } from "@/components/ui/drawer";
-import { Modal } from "@/components/ui/modal";
-import Badge from "@/components/ui/badge/Badge";
+import ActionMenu from "@/components/console/ActionMenu";
+import BarSeriesChart from "@/components/console/BarSeriesChart";
+import MoneyFigure from "@/components/console/MoneyFigure";
+import RadialStat from "@/components/console/RadialStat";
+import StatCard from "@/components/console/StatCard";
+import { Avatar, Empty, PageHeader, Panel, Segmented, StatusPill, cx, list, pillButton, searchInput, type Tone } from "@/components/console/ui";
 import Input from "@/components/form/input/InputField";
 import Label from "@/components/form/Label";
-import Select from "@/components/form/Select";
+import { Drawer } from "@/components/ui/drawer";
 import { useCurrency } from "@/context/CurrencyContext";
-import { formCurrency, isCurrency, type Currency } from "@/lib/utils/money";
-import { PencilIcon, BoxIcon } from "@/icons";
+import { AngleLeftIcon, AngleRightIcon, BoxIcon, CheckCircleIcon, DownloadIcon, FolderIcon, PencilIcon, PieChartIcon, PlusIcon, ShootingStarIcon } from "@/icons";
+import { formCurrency, isCurrency, matchesPreference, type Currency } from "@/lib/utils/money";
+import { PriceFields, StepHeader, btn, textareaClass, validatePrices, type ProductFormData } from "./ProductForms";
+
+export interface CatalogOverview {
+  byStatus: { ACTIVE: number; INACTIVE: number; ARCHIVED: number };
+  categories: Array<{ label: string; count: number }>;
+}
 
 interface ProductsClientProps {
   initialData: PaginatedProducts | null;
   initialMetrics: ProductMetrics | null;
+  overview: CatalogOverview | null;
   currentPage: number;
   currentLimit: number;
   currentSearch: string;
   currentStatus: string;
 }
 
-const STATUS_LABELS: Record<string, { label: string; color: "success" | "light" | "warning" }> = {
-  ACTIVE: { label: "Actif", color: "success" },
-  INACTIVE: { label: "Inactif", color: "light" },
-  ARCHIVED: { label: "Archivé", color: "warning" },
-};
-
-const STATUS_OPTIONS = [
-  { value: "", label: "Tous les statuts" },
-  { value: "ACTIVE", label: "Actifs" },
-  { value: "INACTIVE", label: "Inactifs" },
-  { value: "ARCHIVED", label: "Archivés" },
-];
-
-type ProductFormData = {
-  designation: string;
-  categorie: string;
-  code: string;
-  price: Array<{ amount: number; currency: string }>;
-  photos: Array<{ title: string; url: string }>;
-  description: Array<{ title: string; content: string }>;
+const STATUS: Record<string, { label: string; tone: Tone }> = {
+  ACTIVE: { label: "Actif", tone: "success" },
+  INACTIVE: { label: "Inactif", tone: "neutral" },
+  ARCHIVED: { label: "Archivé", tone: "warning" },
 };
 
 const emptyForm = (currency: Currency): ProductFormData => ({
@@ -62,213 +52,101 @@ const emptyForm = (currency: Currency): ProductFormData => ({
   description: [],
 });
 
-/** Vérifie les prix côté client avec les mêmes règles que l'action serveur. */
-function validatePrices(prices: Array<{ amount: number; currency: string }>): string {
-  if (prices.length === 0) return "Ajoutez au moins un prix.";
-  if (prices.some((p) => !Number.isFinite(p.amount) || p.amount <= 0)) {
-    return "Le prix doit être supérieur à 0.";
+const plural = (n: number, one: string, many: string) => (n > 1 ? many : one);
+
+/* ── Prix d'un article selon la devise choisie (jamais de conversion) ─────── */
+function PriceFigure({ prices }: { prices: ProductListItem["price"] }) {
+  const { preference } = useCurrency();
+  const shown = prices.filter((p) => isCurrency(p.currency) && matchesPreference(p.currency, preference));
+  if (shown.length === 0) {
+    return <span className="text-sm text-gray-500 dark:text-gray-400">{preference === "ALL" ? "Sans prix" : `Pas de prix en ${preference}`}</span>;
   }
-  return "";
+  return <MoneyFigure lines={shown} secondaryClassName="text-sm" />;
 }
 
+function ProductThumb({ product }: { product: ProductListItem }) {
+  const photo = product.photos?.[0]?.url;
+  if (photo) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={photo} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover" />;
+  }
+  return <Avatar name={product.designation} seed={product.id} />;
+}
+
+/* ── Carte compacte d'un article ──────────────────────────────────────────── */
 function ProductCard({
   product,
+  onOpen,
   onEdit,
   onArchive,
   onDelete,
   onExport,
 }: {
-  product: any;
+  product: ProductListItem;
+  onOpen: () => void;
   onEdit: () => void;
   onArchive: () => void;
   onDelete: () => void;
   onExport: () => void;
 }) {
-  const { preference: preferred } = useCurrency();
-  const status = STATUS_LABELS[product.status] ?? { label: product.status, color: "light" as const };
-  const mainPhoto = product.photos?.[0]?.url;
-  const prices: Array<{ amount: number; currency: string }> = product.price ?? [];
-  const shownPrices = preferred === "ALL" ? prices : prices.filter((p) => p.currency === preferred);
-
+  const status = STATUS[product.status] ?? { label: product.status, tone: "neutral" as Tone };
   return (
-    <div className="flex flex-col rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
-      <div className="flex items-start gap-4">
-        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-gray-100 dark:bg-gray-800">
-          {mainPhoto ? (
-            <img src={mainPhoto} alt="" className="h-14 w-14 rounded-lg object-cover" />
-          ) : (
-            <BoxIcon aria-hidden="true" />
-          )}
-        </div>
+    // focus-within / hover : le menu « ··· » ouvert passe au-dessus des cartes suivantes (chaque carte translatée crée un contexte d'empilement).
+    <li className={cx(list.card, "hover:z-20 focus-within:z-20")}>
+      <div className="flex items-start gap-3">
+        <ProductThumb product={product} />
         <div className="min-w-0 flex-1">
-          <h3 className="break-words text-value font-semibold text-brand-800 dark:text-white/90">
+          <button type="button" onClick={onOpen} className={cx(list.title, list.stretched, "block w-full text-left")}>
             {product.designation}
-          </h3>
-          <p className="mt-0.5 text-body text-gray-500 dark:text-gray-400">
-            {product.code} · {product.categorie}
-          </p>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <Badge color={status.color}>{status.label}</Badge>
-            {shownPrices.map(
-              (price) =>
-                isCurrency(price.currency) && (
-                  <Money
-                    key={price.currency}
-                    amount={price.amount}
-                    currency={price.currency}
-                    className="text-value font-semibold text-gray-800 dark:text-white/90"
-                  />
-                ),
-            )}
-            {shownPrices.length === 0 && preferred !== "ALL" && (
-              <span className="text-body text-gray-500 dark:text-gray-400">Pas de prix en {preferred}</span>
-            )}
-          </div>
-          <p className="mt-2 text-body text-gray-500 dark:text-gray-400">
-            Vendus : <span className="tabular-nums">{product.totalVendu}</span> · Stocks :{" "}
-            <span className="tabular-nums">{product.nbStocks}</span>
-          </p>
+          </button>
+          <p className={list.sub}>{[product.code, product.categorie].filter(Boolean).join(" · ")}</p>
+        </div>
+        <div className="relative z-10 -mr-1 -mt-1">
+          <ActionMenu
+            label={`Actions pour l'article ${product.designation}`}
+            items={[
+              { label: "Voir la fiche", onClick: onOpen },
+              { label: "Modifier", onClick: onEdit },
+              { label: "Exporter les ventes (Excel)", onClick: onExport },
+              { label: "Archiver", onClick: onArchive, hidden: product.status === "ARCHIVED" },
+              { label: "Supprimer", onClick: onDelete, danger: true },
+            ]}
+          />
         </div>
       </div>
-      {product.description?.length > 0 && (
-        <details className="mt-4 rounded-lg border border-gray-100 dark:border-gray-800">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center px-3 text-body font-medium text-gray-700 dark:text-gray-300">
-            Description
-          </summary>
-          <div className="space-y-3 border-t border-gray-100 px-3 py-3 dark:border-gray-800">
-            {product.description.map((item: { title: string; content: string }, index: number) => (
-              <div key={`${item.title}-${index}`}>
-                {item.title && <p className="text-body font-medium text-gray-600 dark:text-gray-400">{item.title}</p>}
-                <p className="whitespace-pre-wrap break-words text-body text-gray-500">{item.content}</p>
-              </div>
-            ))}
-          </div>
-        </details>
-      )}
-      <div className="mt-4 flex items-center gap-2 border-t border-gray-100 pt-4 dark:border-gray-800">
-        <button
-          type="button"
-          onClick={onEdit}
-          className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-brand-500 px-4 py-2 text-body font-medium text-white hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
-        >
-          <PencilIcon className="h-4 w-4" aria-hidden="true" /> Modifier
-        </button>
-        <CardActionMenu
-          label={`Plus d'actions pour l'article ${product.designation}`}
-          items={[
-            { label: "Exporter les ventes", onClick: onExport },
-            { label: "Archiver", onClick: onArchive, disabled: product.status === "ARCHIVED" },
-            { label: "Supprimer", onClick: onDelete, danger: true },
-          ]}
-        />
+      <div className="mt-4 flex items-end justify-between gap-3">
+        <div className={list.amount}>
+          <PriceFigure prices={product.price} />
+        </div>
+        <StatusPill tone={status.tone}>{status.label}</StatusPill>
       </div>
-    </div>
-  );
-}
-
-function StepHeader({ step, total, title, hint }: { step: number; total: number; title: string; hint: string }) {
-  return (
-    <div>
-      <p className="text-body text-gray-500 dark:text-gray-400">
-        Étape {step} sur {total}
+      <p className={cx(list.meta, "mt-2")}>
+        <span className="tabular-nums">{product.totalVendu.toLocaleString("fr-FR")}</span> {plural(product.totalVendu, "vendu", "vendus")} ·{" "}
+        <span className="tabular-nums">{product.nbStocks}</span> {plural(product.nbStocks, "stock", "stocks")}
       </p>
-      <div className="mt-1.5 flex gap-1.5" aria-hidden="true">
-        {Array.from({ length: total }, (_, i) => (
-          <span key={i} className={`h-1.5 flex-1 rounded-full ${i < step ? "bg-brand-500" : "bg-gray-200 dark:bg-gray-700"}`} />
-        ))}
-      </div>
-      <h4 className="mt-3 text-value font-semibold text-brand-800 dark:text-white/90">{title}</h4>
-      <p className="mt-0.5 text-body text-gray-500 dark:text-gray-400">{hint}</p>
-    </div>
+    </li>
   );
 }
 
-const primaryBtn =
-  "inline-flex min-h-11 items-center justify-center rounded-lg bg-brand-500 px-5 py-2 text-body font-medium text-white hover:bg-brand-600 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500";
-const secondaryBtn =
-  "inline-flex min-h-11 items-center justify-center rounded-lg border border-gray-300 px-5 py-2 text-body font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/[0.05]";
-const textareaClass =
-  "w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-body text-gray-800 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90";
-
-/** Lignes de prix : montant et devise, avec libellés associés. */
-function PriceFields({
-  prices,
-  onChange,
-  error,
-  idPrefix,
-}: {
-  prices: Array<{ amount: number; currency: string }>;
-  onChange: (prices: Array<{ amount: number; currency: string }>) => void;
-  error?: string;
-  idPrefix: string;
-}) {
-  return (
-    <div className="space-y-3">
-      {prices.map((p, i) => (
-        <div key={i} className="flex flex-wrap gap-3">
-          <div className="flex-1">
-            <Label htmlFor={`${idPrefix}-montant-${i}`}>Prix *</Label>
-            <Input
-              id={`${idPrefix}-montant-${i}`}
-              type="number"
-              min="0"
-              step={0.01}
-              value={p.amount || ""}
-              placeholder="0"
-              required
-              error={!!error}
-              onChange={(e) => {
-                const next = [...prices];
-                next[i] = { ...next[i], amount: Number(e.target.value) };
-                onChange(next);
-              }}
-            />
-          </div>
-          <div className="w-28">
-            <Label htmlFor={`${idPrefix}-devise-${i}`}>Devise</Label>
-            <Select
-              id={`${idPrefix}-devise-${i}`}
-              options={[
-                { value: "USD", label: "USD" },
-                { value: "CDF", label: "CDF" },
-              ]}
-              defaultValue={p.currency}
-              onChange={(value) => {
-                const next = [...prices];
-                next[i] = { ...next[i], currency: value };
-                onChange(next);
-              }}
-            />
-          </div>
-        </div>
-      ))}
-      {error && (
-        <p role="alert" className="text-body text-error-600 dark:text-error-500">
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
-
-export default function ProductsClient({
-  initialData,
-  initialMetrics,
-  currentPage,
-  currentLimit,
-  currentSearch,
-  currentStatus,
-}: ProductsClientProps) {
+export default function ProductsClient({ initialData, initialMetrics, overview, currentPage, currentLimit, currentSearch, currentStatus }: ProductsClientProps) {
   const router = useRouter();
   const { preference: preferred } = useCurrency();
   const [data, setData] = useState(initialData);
   const [metrics, setMetrics] = useState(initialMetrics);
+  // Après router.refresh() (changement de page, de filtre ou de devise), on reprend les données du serveur.
+  const [seen, setSeen] = useState(initialData);
+  if (seen !== initialData) {
+    setSeen(initialData);
+    setData(initialData);
+    setMetrics(initialMetrics);
+  }
 
   /* Drawers */
   const [createDrawerOpen, setCreateDrawerOpen] = useState(false);
   const [editDrawerOpen, setEditDrawerOpen] = useState(false);
+  const [detail, setDetail] = useState<ProductListItem | null>(null);
 
-  /* Create form */
+  /* Formulaires */
   const [createStep, setCreateStep] = useState(1);
   const [formData, setFormData] = useState<ProductFormData>(emptyForm(formCurrency(preferred)));
   const [editId, setEditId] = useState<string | null>(null);
@@ -276,13 +154,11 @@ export default function ProductsClient({
   const [actionLoading, setActionLoading] = useState(false);
   const [actionMessage, setActionMessage] = useState("");
 
-  /* Delete */
-  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  /* Suppression */
   const [productToDelete, setProductToDelete] = useState<{ id: string; designation: string } | null>(null);
 
-  /* Search */
+  /* Recherche */
   const [searchQuery, setSearchQuery] = useState(currentSearch);
-  const [statusFilter, setStatusFilter] = useState(currentStatus);
 
   const navigateWithParams = useCallback(
     (params: Record<string, string>) => {
@@ -291,7 +167,7 @@ export default function ProductsClient({
       sp.set("limit", params.limit || String(currentLimit));
       if (params.search) sp.set("search", params.search);
       if (params.status) sp.set("status", params.status);
-      router.push(`/products?${sp.toString()}`);
+      router.push(`/products?${sp.toString()}`, { scroll: false });
     },
     [router, currentLimit]
   );
@@ -302,6 +178,21 @@ export default function ProductsClient({
     setFormErrors({});
     setActionMessage("");
     setCreateDrawerOpen(true);
+  };
+
+  const openEdit = (p: ProductListItem) => {
+    setDetail(null);
+    setEditId(p.id);
+    setFormData({ designation: p.designation, categorie: p.categorie, code: p.code, price: p.price, photos: p.photos, description: p.description });
+    setFormErrors({});
+    setActionMessage("");
+    setEditDrawerOpen(true);
+  };
+
+  const askDelete = (p: ProductListItem) => {
+    setDetail(null);
+    setActionMessage("");
+    setProductToDelete({ id: p.id, designation: p.designation });
   };
 
   /* ─── Validation par étape ─── */
@@ -319,7 +210,15 @@ export default function ProductsClient({
     return !message;
   };
 
-  /* ─── Create ─── */
+  /* ─── Rafraîchissement sans rechargement complet ─── */
+  const refreshData = async () => {
+    const [newMetrics, newData] = await Promise.all([getProductMetrics(), getProducts(currentPage, currentLimit, currentSearch, currentStatus)]);
+    if (newMetrics.success) setMetrics(newMetrics.data);
+    if (newData.success) setData(newData.data);
+    router.refresh();
+  };
+
+  /* ─── Création ─── */
   const handleCreate = async () => {
     if (!validateInfo() || !validatePrice()) return;
     setActionLoading(true);
@@ -342,7 +241,7 @@ export default function ProductsClient({
     }
   };
 
-  /* ─── Edit ─── */
+  /* ─── Modification ─── */
   const handleEdit = async () => {
     if (!editId) return;
     const errors: Record<string, string> = {};
@@ -366,8 +265,9 @@ export default function ProductsClient({
     }
   };
 
-  /* ─── Archive ─── */
+  /* ─── Archivage ─── */
   const handleArchive = async (id: string) => {
+    setDetail(null);
     setActionLoading(true);
     setActionMessage("");
     const res = await archiveProduct(id);
@@ -376,7 +276,7 @@ export default function ProductsClient({
     else setActionMessage(res.message);
   };
 
-  /* ─── Delete ─── */
+  /* ─── Suppression ─── */
   const handleDeleteConfirm = async () => {
     if (!productToDelete) return;
     setActionLoading(true);
@@ -384,7 +284,6 @@ export default function ProductsClient({
     const res = await deleteProduct(productToDelete.id);
     setActionLoading(false);
     if (res.success) {
-      setDeleteModalOpen(false);
       setProductToDelete(null);
       await refreshData();
     } else {
@@ -392,27 +291,14 @@ export default function ProductsClient({
     }
   };
 
-  /* ─── SPA refresh ─── */
-  const refreshData = async () => {
-    const { getProducts, getProductMetrics } = await import("@/actions/products.actions");
-    const [newMetrics, newData] = await Promise.all([
-      getProductMetrics(),
-      getProducts(currentPage, currentLimit, currentSearch, currentStatus),
-    ]);
-    if (newMetrics.success) setMetrics(newMetrics.data);
-    if (newData.success) setData(newData.data);
-    router.refresh();
-  };
-
-  /* ─── Export ─── */
+  /* ─── Export Excel des ventes d'un article ─── */
   const handleExport = async (productId: string) => {
     setActionLoading(true);
+    setActionMessage("");
     const res = await exportProductSales(productId);
     setActionLoading(false);
     if (res.success && res.data) {
-      const blob = new Blob([new Uint8Array(res.data.buffer)], {
-        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      });
+      const blob = new Blob([new Uint8Array(res.data.buffer)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -424,158 +310,258 @@ export default function ProductsClient({
     }
   };
 
-  /* ─── Search ─── */
-  const handleSearch = () => {
-    navigateWithParams({ search: searchQuery, status: statusFilter, page: "1" });
+  const submitSearch = (e: FormEvent) => {
+    e.preventDefault();
+    navigateWithParams({ search: searchQuery.trim(), status: currentStatus, page: "1" });
   };
 
   const items = data?.items ?? [];
-  const isEmpty = items.length === 0;
   const hasFilter = currentSearch !== "" || currentStatus !== "";
+  const byStatus = overview?.byStatus ?? { ACTIVE: metrics?.actifs ?? 0, INACTIVE: metrics?.inactifs ?? 0, ARCHIVED: 0 };
+  const total = metrics?.total ?? byStatus.ACTIVE + byStatus.INACTIVE + byStatus.ARCHIVED;
+  const activePct = total > 0 ? Math.round((byStatus.ACTIVE / total) * 100) : 0;
+  const categories = overview?.categories ?? [];
+  const top = metrics?.plusVendu ?? null;
 
   return (
-    <>
-      <ResourcePageShell
+    <div className="flex flex-col gap-5 sm:gap-6">
+      <PageHeader
+        crumbs={[{ label: "Tableau de bord", href: "/dashboard" }, { label: "Catalogue" }, { label: "Articles" }]}
         title="Articles"
-        description="Les produits et services que vous vendez."
-        metrics={
-          metrics ? (
-            <p className="text-body text-gray-600 dark:text-gray-400">
-              <span className="tabular-nums font-semibold text-brand-800 dark:text-white/90">{metrics.total}</span>{" "}
-              article{metrics.total > 1 ? "s" : ""} ·{" "}
-              <span className="tabular-nums">{metrics.actifs}</span> actif{metrics.actifs > 1 ? "s" : ""} ·{" "}
-              <span className="tabular-nums">{metrics.inactifs}</span> inactif{metrics.inactifs > 1 ? "s" : ""}
-              {metrics.plusVendu?.designation ? <> · le plus vendu : {metrics.plusVendu.designation}</> : null}
-            </p>
-          ) : null
-        }
-        toolbar={
-          <ListToolbar
-            idPrefix="articles"
-            searchLabel="Rechercher un article"
-            searchPlaceholder="Rechercher un article"
-            searchValue={searchQuery}
-            onSearchChange={setSearchQuery}
-            onSearch={handleSearch}
-            statusLabel="Filtrer par statut"
-            statusValue={statusFilter}
-            statusOptions={STATUS_OPTIONS}
-            onStatusChange={(value) => {
-              setStatusFilter(value);
-              navigateWithParams({ search: searchQuery, status: value, page: "1" });
-            }}
-            actionLabel="Nouvel article"
-            onAction={openCreate}
-          />
-        }
-        content={
-          isEmpty ? null : (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {items.map((p) => (
-                <ProductCard
-                  key={p.id}
-                  product={p}
-                  onEdit={() => {
-                    setEditId(p.id);
-                    setFormData({
-                      designation: p.designation,
-                      categorie: p.categorie,
-                      code: p.code,
-                      price: p.price,
-                      photos: p.photos,
-                      description: p.description,
-                    });
-                    setFormErrors({});
-                    setActionMessage("");
-                    setEditDrawerOpen(true);
-                  }}
-                  onArchive={() => handleArchive(p.id)}
-                  onDelete={() => {
-                    setProductToDelete({ id: p.id, designation: p.designation });
-                    setActionMessage("");
-                    setDeleteModalOpen(true);
-                  }}
-                  onExport={() => handleExport(p.id)}
-                />
-              ))}
-            </div>
-          )
-        }
-        emptyState={
-          isEmpty ? (
-            hasFilter ? (
-              <EmptyState
-                title="Aucun article trouvé"
-                description="Aucun article ne correspond à votre recherche. Essayez un autre mot ou affichez tous les articles."
-                action={{
-                  label: "Afficher tous les articles",
-                  onClick: () => {
-                    setSearchQuery("");
-                    setStatusFilter("");
-                    navigateWithParams({ page: "1" });
-                  },
-                }}
-              />
-            ) : (
-              <EmptyState
-                title="Aucun article"
-                description="Ajoutez votre premier article pour pouvoir le vendre."
-                action={{ label: "Ajouter un article", onClick: openCreate }}
-              />
-            )
-          ) : undefined
-        }
-        pagination={
-          data && data.totalPages > 1 ? (
-            <Pagination
-              currentPage={data.page}
-              totalPages={data.totalPages}
-              onPageChange={(p) => navigateWithParams({ search: currentSearch, status: currentStatus, page: String(p) })}
-            />
-          ) : null
+        subtitle="Les produits et services que vous vendez, avec leurs prix et leurs ventes."
+        actions={
+          <button type="button" onClick={openCreate} className={pillButton.primary}>
+            <span className={pillButton.primaryIcon}>
+              <PlusIcon aria-hidden="true" />
+            </span>
+            Nouvel article
+          </button>
         }
       />
 
-      {actionMessage && !createDrawerOpen && !editDrawerOpen && !deleteModalOpen && (
-        <p role="alert" className="mt-4 text-body text-error-600 dark:text-error-500">
+      {actionMessage && !createDrawerOpen && !editDrawerOpen && !productToDelete && (
+        <p role="alert" className="rounded-2xl bg-error-50 px-4 py-3 text-sm text-error-700 dark:bg-error-500/10 dark:text-error-400">
           {actionMessage}
         </p>
       )}
 
-      {/* Create Drawer */}
-      <Drawer loading={actionLoading}
-        isOpen={createDrawerOpen}
-        onClose={() => setCreateDrawerOpen(false)}
-        title="Ajouter un article"
-        description="Trois étapes : informations, prix, présentation."
-      >
+      {/* Chiffres du catalogue */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard index={1} icon={<BoxIcon />} label="Articles" value={total.toLocaleString("fr-FR")} hint="Dans le catalogue" />
+        <StatCard index={2} icon={<CheckCircleIcon />} iconColor="success" label="Actifs" value={byStatus.ACTIVE.toLocaleString("fr-FR")} hint="Proposés à la vente" />
+        <StatCard
+          index={3}
+          icon={<FolderIcon />}
+          iconColor="warning"
+          label="Inactifs ou archivés"
+          value={(byStatus.INACTIVE + byStatus.ARCHIVED).toLocaleString("fr-FR")}
+          hint={`${byStatus.INACTIVE} ${plural(byStatus.INACTIVE, "inactif", "inactifs")} · ${byStatus.ARCHIVED} ${plural(byStatus.ARCHIVED, "archivé", "archivés")}`}
+        />
+        <StatCard
+          index={4}
+          icon={<ShootingStarIcon />}
+          label="Le plus vendu"
+          value={top ? top.total.toLocaleString("fr-FR") : "–"}
+          hint={top ? `${plural(top.total, "unité", "unités")} · ${top.designation}` : "Aucune vente pour le moment"}
+        />
+      </div>
+
+      {/* Bento : répartition par catégorie + part d'articles actifs */}
+      <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-12">
+        <Panel index={5} className="lg:col-span-8">
+          {categories.length > 0 ? (
+            <BarSeriesChart
+              categories={categories.map((c) => c.label)}
+              series={[{ id: "articles", label: "Articles", data: categories.map((c) => c.count) }]}
+              highlight={0}
+              height={260}
+              title={
+                <>
+                  <h2 className="text-[17px] font-normal text-gray-900 dark:text-white">Articles par catégorie</h2>
+                  <p className="mt-0.5 text-sm text-gray-500 dark:text-gray-400">Articles actifs et inactifs · la catégorie la plus fournie en bleu</p>
+                </>
+              }
+            />
+          ) : (
+            <>
+              <h2 className="mb-4 text-[17px] font-normal text-gray-900 dark:text-white">Articles par catégorie</h2>
+              <Empty icon={<PieChartIcon />} title="Aucune catégorie" hint="La répartition apparaît dès que vous ajoutez vos premiers articles." action={<button type="button" onClick={openCreate} className={cx(pillButton.primary, "pl-5")}>Ajouter un article</button>} />
+            </>
+          )}
+        </Panel>
+
+        <Panel index={6} title="Articles proposés à la vente" subtitle="Part des articles actifs dans le catalogue" className="lg:col-span-4">
+          {total === 0 ? (
+            <Empty icon={<BoxIcon />} title="Catalogue vide" hint="Ajoutez un article pour suivre sa disponibilité." />
+          ) : (
+            <>
+              <div className="flex justify-center">
+                <RadialStat percent={activePct} label="actifs" gauge size={210} />
+              </div>
+              <dl className="mt-3 grid grid-cols-3 gap-2">
+                {(["ACTIVE", "INACTIVE", "ARCHIVED"] as const).map((s) => (
+                  <div key={s} className="rounded-2xl bg-gray-50 p-3 text-center dark:bg-white/[0.03]">
+                    <dt className="text-[11px] text-gray-500 dark:text-gray-400">{STATUS[s].label}s</dt>
+                    <dd className="num mt-1 text-xl font-light text-gray-900 dark:text-white">{byStatus[s]}</dd>
+                  </div>
+                ))}
+              </dl>
+            </>
+          )}
+        </Panel>
+      </div>
+
+      {/* Catalogue : recherche, filtre par statut, cartes compactes */}
+      <Panel index={7} title="Catalogue" subtitle={data ? `${data.items.length} article${data.items.length > 1 ? "s" : ""} sur cette page` : undefined}>
+        <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <form onSubmit={submitSearch} className="relative w-full lg:max-w-sm" role="search">
+            <label htmlFor="articles-recherche" className="sr-only">
+              Rechercher un article
+            </label>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">
+              <circle cx="11" cy="11" r="6.5" stroke="currentColor" strokeWidth="1.6" />
+              <path d="m16 16 4 4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+            </svg>
+            <input id="articles-recherche" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Nom, code ou catégorie" className={searchInput} />
+          </form>
+          <Segmented
+            value={currentStatus || "ALL"}
+            onChange={(v) => navigateWithParams({ search: currentSearch, status: v === "ALL" ? "" : v, page: "1" })}
+            options={[
+              { value: "ALL", label: "Tous", count: total },
+              { value: "ACTIVE", label: "Actifs", count: byStatus.ACTIVE },
+              { value: "INACTIVE", label: "Inactifs", count: byStatus.INACTIVE },
+              { value: "ARCHIVED", label: "Archivés", count: byStatus.ARCHIVED },
+            ]}
+          />
+        </div>
+
+        {items.length === 0 ? (
+          hasFilter ? (
+            <Empty
+              icon={<BoxIcon />}
+              title="Aucun article trouvé"
+              hint="Aucun article ne correspond à votre recherche ou à ce statut."
+              action={
+                <button type="button" onClick={() => { setSearchQuery(""); navigateWithParams({ page: "1" }); }} className={pillButton.ghost}>
+                  Afficher tous les articles
+                </button>
+              }
+            />
+          ) : (
+            <Empty icon={<BoxIcon />} title="Aucun article" hint="Ajoutez votre premier article pour pouvoir le vendre." action={<button type="button" onClick={openCreate} className={cx(pillButton.primary, "pl-5")}>Ajouter un article</button>} />
+          )
+        ) : (
+          <ul className={list.grid}>
+            {items.map((p) => (
+              <ProductCard
+                key={p.id}
+                product={p}
+                onOpen={() => setDetail(p)}
+                onEdit={() => openEdit(p)}
+                onArchive={() => handleArchive(p.id)}
+                onDelete={() => askDelete(p)}
+                onExport={() => handleExport(p.id)}
+              />
+            ))}
+          </ul>
+        )}
+
+        {data && data.totalPages > 1 && (
+          <div className="mt-4 flex items-center justify-between gap-3">
+            <span className="text-xs text-gray-500 dark:text-gray-400">
+              Page {data.page} sur {data.totalPages}
+            </span>
+            <div className="flex items-center gap-1.5">
+              <button type="button" disabled={data.page <= 1} onClick={() => navigateWithParams({ search: currentSearch, status: currentStatus, page: String(data.page - 1) })} aria-label="Page précédente" className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-100 text-gray-600 transition hover:bg-brand-500 hover:text-white disabled:pointer-events-none disabled:opacity-40 dark:bg-white/[0.06] dark:text-gray-300">
+                <AngleLeftIcon aria-hidden="true" className="h-4 w-4" />
+              </button>
+              <button type="button" disabled={data.page >= data.totalPages} onClick={() => navigateWithParams({ search: currentSearch, status: currentStatus, page: String(data.page + 1) })} aria-label="Page suivante" className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-100 text-gray-600 transition hover:bg-brand-500 hover:text-white disabled:pointer-events-none disabled:opacity-40 dark:bg-white/[0.06] dark:text-gray-300">
+                <AngleRightIcon aria-hidden="true" className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        )}
+      </Panel>
+
+      {/* Fiche d'un article (au clic sur la carte) */}
+      <Drawer isOpen={!!detail} onClose={() => setDetail(null)} loading={actionLoading} title={detail?.designation ?? "Article"} description={detail ? [detail.code, detail.categorie].filter(Boolean).join(" · ") : undefined}>
+        {detail && (
+          <div className="space-y-5">
+            <div className="flex items-center gap-4 rounded-[20px] bg-gray-50 p-4 dark:bg-white/[0.03]">
+              {detail.photos?.[0]?.url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={detail.photos[0].url} alt="" className="h-16 w-16 shrink-0 rounded-2xl object-cover" />
+              ) : (
+                <Avatar name={detail.designation} seed={detail.id} size="lg" />
+              )}
+              <div className="min-w-0">
+                <StatusPill tone={(STATUS[detail.status] ?? STATUS.INACTIVE).tone}>{(STATUS[detail.status] ?? { label: detail.status }).label}</StatusPill>
+                <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">Ajouté le {new Date(detail.createdAt).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}</p>
+              </div>
+            </div>
+
+            <dl className="grid grid-cols-2 gap-3">
+              <div className="col-span-2 rounded-[20px] bg-gray-50 p-4 dark:bg-white/[0.03]">
+                <dt className="text-xs text-gray-500 dark:text-gray-400">Prix de vente</dt>
+                <dd className="num mt-1.5 flex flex-col gap-1 text-[22px] font-light text-gray-900 dark:text-white">
+                  {detail.price.filter((p) => isCurrency(p.currency)).length === 0 ? (
+                    <span className="text-sm">Aucun prix</span>
+                  ) : (
+                    detail.price.map((p) => (isCurrency(p.currency) ? <Money key={p.currency} amount={p.amount} currency={p.currency} /> : null))
+                  )}
+                </dd>
+              </div>
+              <div className="rounded-[20px] bg-gray-50 p-4 dark:bg-white/[0.03]">
+                <dt className="text-xs text-gray-500 dark:text-gray-400">Unités vendues</dt>
+                <dd className="num mt-1.5 text-[22px] font-light text-gray-900 dark:text-white">{detail.totalVendu.toLocaleString("fr-FR")}</dd>
+              </div>
+              <div className="rounded-[20px] bg-gray-50 p-4 dark:bg-white/[0.03]">
+                <dt className="text-xs text-gray-500 dark:text-gray-400">Présent dans</dt>
+                <dd className="num mt-1.5 text-[22px] font-light text-gray-900 dark:text-white">
+                  {detail.nbStocks} <span className="text-sm text-gray-500 dark:text-gray-400">{plural(detail.nbStocks, "stock", "stocks")}</span>
+                </dd>
+              </div>
+            </dl>
+
+            {detail.description?.length > 0 && (
+              <div className="space-y-3">
+                {detail.description.map((d, i) => (
+                  <div key={`${d.title}-${i}`}>
+                    {d.title && <p className="text-sm text-gray-900 dark:text-white">{d.title}</p>}
+                    <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-gray-600 dark:text-gray-300">{d.content}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="flex flex-wrap gap-2 pt-1">
+              <button type="button" onClick={() => openEdit(detail)} className={cx(btn.primary, "gap-2")}>
+                <PencilIcon className="h-4 w-4" aria-hidden="true" /> Modifier
+              </button>
+              <button type="button" onClick={() => handleExport(detail.id)} disabled={actionLoading} className={cx(btn.ghost, "gap-2")}>
+                <DownloadIcon className="h-4 w-4" aria-hidden="true" /> Exporter les ventes
+              </button>
+            </div>
+          </div>
+        )}
+      </Drawer>
+
+      {/* Création : trois étapes */}
+      <Drawer loading={actionLoading} isOpen={createDrawerOpen} onClose={() => setCreateDrawerOpen(false)} title="Ajouter un article" description="Trois étapes : informations, prix, présentation.">
         {createStep === 1 && (
           <div className="space-y-4">
             <StepHeader step={1} total={3} title="Informations" hint="Le nom et la catégorie que vous verrez dans la liste." />
             <div>
               <Label htmlFor="article-designation">Nom de l&apos;article *</Label>
-              <Input
-                id="article-designation"
-                value={formData.designation}
-                required
-                onChange={(e) => setFormData({ ...formData, designation: e.target.value })}
-                error={!!formErrors.designation}
-                hint={formErrors.designation}
-              />
+              <Input id="article-designation" value={formData.designation} required onChange={(e) => setFormData({ ...formData, designation: e.target.value })} error={!!formErrors.designation} hint={formErrors.designation} />
             </div>
             <div>
               <Label htmlFor="article-categorie">Catégorie *</Label>
-              <Input
-                id="article-categorie"
-                value={formData.categorie}
-                required
-                onChange={(e) => setFormData({ ...formData, categorie: e.target.value })}
-                error={!!formErrors.categorie}
-                hint={formErrors.categorie}
-              />
+              <Input id="article-categorie" value={formData.categorie} required onChange={(e) => setFormData({ ...formData, categorie: e.target.value })} error={!!formErrors.categorie} hint={formErrors.categorie} />
             </div>
             <div className="flex flex-wrap gap-3 pt-2">
-              <button type="button" onClick={() => validateInfo() && setCreateStep(2)} className={primaryBtn}>
+              <button type="button" onClick={() => validateInfo() && setCreateStep(2)} className={btn.primary}>
                 Suivant : prix
               </button>
             </div>
@@ -584,17 +570,12 @@ export default function ProductsClient({
         {createStep === 2 && (
           <div className="space-y-4">
             <StepHeader step={2} total={3} title="Prix" hint="Le prix de vente doit être supérieur à 0." />
-            <PriceFields
-              idPrefix="article-creation"
-              prices={formData.price}
-              onChange={(price) => setFormData({ ...formData, price })}
-              error={formErrors.price}
-            />
+            <PriceFields idPrefix="article-creation" prices={formData.price} onChange={(price) => setFormData({ ...formData, price })} error={formErrors.price} />
             <div className="flex flex-wrap gap-3 pt-2">
-              <button type="button" onClick={() => setCreateStep(1)} className={secondaryBtn}>
+              <button type="button" onClick={() => setCreateStep(1)} className={btn.ghost}>
                 Retour
               </button>
-              <button type="button" onClick={() => validatePrice() && setCreateStep(3)} className={primaryBtn}>
+              <button type="button" onClick={() => validatePrice() && setCreateStep(3)} className={btn.primary}>
                 Suivant : présentation
               </button>
             </div>
@@ -608,22 +589,21 @@ export default function ProductsClient({
               <textarea
                 id="article-description"
                 value={formData.description?.[0]?.content ?? ""}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    description: [{ title: "Description", content: e.target.value }],
-                  })
-                }
+                onChange={(e) => setFormData({ ...formData, description: [{ title: "Description", content: e.target.value }] })}
                 rows={4}
                 className={textareaClass}
               />
             </div>
-            {actionMessage && <p role="alert" className="text-body text-error-600 dark:text-error-500">{actionMessage}</p>}
+            {actionMessage && (
+              <p role="alert" className="text-sm text-error-600 dark:text-error-500">
+                {actionMessage}
+              </p>
+            )}
             <div className="flex flex-wrap gap-3 pt-2">
-              <button type="button" onClick={() => setCreateStep(2)} className={secondaryBtn}>
+              <button type="button" onClick={() => setCreateStep(2)} className={btn.ghost}>
                 Retour
               </button>
-              <button type="button" onClick={handleCreate} disabled={actionLoading} className={primaryBtn}>
+              <button type="button" onClick={handleCreate} disabled={actionLoading} className={btn.primary}>
                 {actionLoading ? "Création…" : "Créer l'article"}
               </button>
             </div>
@@ -631,89 +611,51 @@ export default function ProductsClient({
         )}
       </Drawer>
 
-      {/* Edit Drawer */}
+      {/* Modification */}
       {editDrawerOpen && (
-        <Drawer loading={actionLoading}
-          isOpen={editDrawerOpen}
-          onClose={() => setEditDrawerOpen(false)}
-          title="Modifier l'article"
-          description={formData.designation}
-        >
+        <Drawer loading={actionLoading} isOpen={editDrawerOpen} onClose={() => setEditDrawerOpen(false)} title="Modifier l'article" description={formData.designation}>
           <div className="space-y-4">
             <div>
               <Label htmlFor="article-edit-designation">Nom de l&apos;article *</Label>
-              <Input
-                id="article-edit-designation"
-                value={formData.designation}
-                required
-                onChange={(e) => setFormData({ ...formData, designation: e.target.value })}
-                error={!!formErrors.designation}
-                hint={formErrors.designation}
-              />
+              <Input id="article-edit-designation" value={formData.designation} required onChange={(e) => setFormData({ ...formData, designation: e.target.value })} error={!!formErrors.designation} hint={formErrors.designation} />
             </div>
             <div>
               <Label htmlFor="article-edit-categorie">Catégorie *</Label>
-              <Input
-                id="article-edit-categorie"
-                value={formData.categorie}
-                required
-                onChange={(e) => setFormData({ ...formData, categorie: e.target.value })}
-                error={!!formErrors.categorie}
-                hint={formErrors.categorie}
-              />
+              <Input id="article-edit-categorie" value={formData.categorie} required onChange={(e) => setFormData({ ...formData, categorie: e.target.value })} error={!!formErrors.categorie} hint={formErrors.categorie} />
             </div>
             <div>
               <Label htmlFor="article-edit-description">Description</Label>
               <textarea
                 id="article-edit-description"
                 value={formData.description?.[0]?.content ?? ""}
-                onChange={(e) => setFormData({
-                  ...formData,
-                  description: [{ title: "Description", content: e.target.value }],
-                })}
+                onChange={(e) => setFormData({ ...formData, description: [{ title: "Description", content: e.target.value }] })}
                 rows={5}
                 className={textareaClass}
               />
             </div>
-            <PriceFields
-              idPrefix="article-edit"
-              prices={formData.price}
-              onChange={(price) => setFormData({ ...formData, price })}
-              error={formErrors.price}
-            />
-            {actionMessage && <p role="alert" className="text-body text-error-600 dark:text-error-500">{actionMessage}</p>}
-            <button type="button" onClick={handleEdit} disabled={actionLoading} className={primaryBtn}>
+            <PriceFields idPrefix="article-edit" prices={formData.price} onChange={(price) => setFormData({ ...formData, price })} error={formErrors.price} />
+            {actionMessage && (
+              <p role="alert" className="text-sm text-error-600 dark:text-error-500">
+                {actionMessage}
+              </p>
+            )}
+            <button type="button" onClick={handleEdit} disabled={actionLoading} className={btn.primary}>
               {actionLoading ? "Enregistrement…" : "Enregistrer"}
             </button>
           </div>
         </Drawer>
       )}
 
-      {/* Delete Modal */}
-      <Modal loading={actionLoading} isOpen={deleteModalOpen} onClose={() => setDeleteModalOpen(false)}>
-        <div className="p-6 text-center">
-          <h3 className="mb-2 break-words text-value font-semibold text-brand-800 dark:text-white/90">
-            Supprimer l&apos;article {productToDelete?.designation}
-          </h3>
-          <p className="mb-6 text-body text-gray-500 dark:text-gray-400">
-            Cette action est définitive. Pour garder l&apos;historique des ventes, archivez plutôt l&apos;article.
-          </p>
-          {actionMessage && <p role="alert" className="mb-4 text-body text-error-600 dark:text-error-500">{actionMessage}</p>}
-          <div className="flex flex-col justify-center gap-3 sm:flex-row">
-            <button type="button" onClick={() => setDeleteModalOpen(false)} className={secondaryBtn}>
-              Annuler
-            </button>
-            <button
-              type="button"
-              onClick={handleDeleteConfirm}
-              disabled={actionLoading}
-              className="inline-flex min-h-11 items-center justify-center rounded-lg bg-error-500 px-5 py-2 text-body font-medium text-white hover:bg-error-600 disabled:opacity-50"
-            >
-              {actionLoading ? "Suppression…" : "Supprimer l'article"}
-            </button>
-          </div>
-        </div>
-      </Modal>
-    </>
+      {/* Suppression : confirmation dans le Drawer (plus de modal centré) */}
+      <ConfirmDeleteModal
+        isOpen={!!productToDelete}
+        title={`Supprimer l'article ${productToDelete?.designation ?? ""}`}
+        description="Cette action est définitive. Pour garder l'historique des ventes, archivez plutôt l'article."
+        error={productToDelete ? actionMessage : undefined}
+        loading={actionLoading}
+        onCancel={() => setProductToDelete(null)}
+        onConfirm={handleDeleteConfirm}
+      />
+    </div>
   );
 }

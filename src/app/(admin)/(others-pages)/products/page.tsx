@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getTenantSession } from "@/lib/auth/require-tenant";
 import { getProducts, getProductMetrics } from "@/actions/products.actions";
+import { getCatalogOverview } from "@/lib/stocks/data";
 import ProductsClient from "./ProductsClient";
 
 export const metadata = {
@@ -20,15 +21,18 @@ export default async function ProductsPage(props: {
   const search = sp?.search ?? "";
   const status = sp?.status ?? "";
 
-  const [metricsResult, productsResult] = await Promise.all([
+  const [metricsResult, productsResult, overview] = await Promise.all([
     getProductMetrics(),
     getProducts(page, limit, search, status),
+    // Répartition par statut et par catégorie : le tenantId vient de la session.
+    getCatalogOverview(session.tenantId).catch(() => null),
   ]);
 
   return (
     <ProductsClient
       initialData={productsResult.success ? productsResult.data : null}
       initialMetrics={metricsResult.success ? metricsResult.data : null}
+      overview={overview}
       currentPage={page}
       currentLimit={limit}
       currentSearch={search}

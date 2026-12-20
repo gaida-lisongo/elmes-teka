@@ -35,6 +35,7 @@ Les animations d'entrée n'avancent pas dans un onglet masqué. Si une capture m
 |---|---|---|
 | **Coque bord à bord** (choix de l'utilisateur : il refuse la marge autour de la carte flottante des références) : fond teinté plein écran, panneaux blancs dessus | — | `(secure)/layout.tsx` : `min-h-screen bg-[#F3F6FB]/80`, aucune marge extérieure, pas de `max-w` |
 | **Navigation en pilules centrée** dans un plateau blanc, pilule active pleine | modern, cognify, spaceIQ, abidBoard | `PlatformNav.tsx` : grille `1fr auto 1fr` (logo / nav / contrôles). Jamais de position absolute : elle chevauche le logo |
+| **Rail latéral clair** pour l'espace Tenant / Vendeur (≈ 15 rubriques en 7 groupes : trop pour des pilules) : colonne blanche collée au bord gauche, titres de groupe discrets, rubrique active en pilule pleine `brand-500`, icône dans une pastille ronde, repliable en icônes seules | spaceIQ, hrGrow | `src/layout/AppSidebar.tsx` (`SidebarNav` sert aussi au panneau mobile), barre haute `AppHeader.tsx` posée sur le fond teinté |
 | **Hamburger** sous 1024 px, panneau déroulant avec navigation, devise, thème et **Déconnexion** | — | Jamais de pastilles qui défilent horizontalement sur mobile |
 | **Police géométrique fine** : titres en graisse 300 et 36 px, grands chiffres 300 et 34 px, titres de carte en graisse 400 | toutes | Outfit via `next/font` dans `(platform)/layout.tsx`. DejaVu Sans en gras est ce qui donnait le look « 2010 » |
 | **Panneaux blancs sans bordure**, rayon 26 px, ombre très douce | toutes | `<Panel>` |

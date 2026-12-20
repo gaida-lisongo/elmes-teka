@@ -1,11 +1,14 @@
 "use client";
 
 import { ExerciceProvider, type ExerciceOption } from "@/context/ExerciceContext";
-import { useSidebar } from "@/context/SidebarContext";
 import AppHeader from "@/layout/AppHeader";
 import AppSidebar, { type MenuAppSection } from "@/layout/AppSidebar";
-import Backdrop from "@/layout/Backdrop";
 
+/*
+ * Coque de l'espace Tenant / Vendeur, bord à bord (même langage que la console admin) :
+ * fond teinté plein écran, rail latéral clair collé à gauche, aucune marge extérieure
+ * ni largeur maximale ; les panneaux blancs des pages se détachent sur le fond.
+ */
 export default function AdminLayoutClient({
   children,
   menuApp,
@@ -17,28 +20,15 @@ export default function AdminLayoutClient({
   exercices?: ExerciceOption[];
   activeSlug?: string | null;
 }) {
-  const { isExpanded, isHovered, isMobileOpen } = useSidebar();
-
-  const mainContentMargin = isMobileOpen
-    ? "ml-0"
-    : isExpanded || isHovered
-    ? "lg:ml-[290px]"
-    : "lg:ml-[90px]";
-
   return (
     <ExerciceProvider exercices={exercices} activeSlug={activeSlug}>
-    <div className="min-h-screen xl:flex">
-      <AppSidebar menuApp={menuApp} />
-      <Backdrop />
-      <div
-        className={`min-w-0 flex-1 transition-all duration-300 ease-in-out ${mainContentMargin}`}
-      >
-        <AppHeader />
-        <div className="p-4 mx-auto max-w-(--breakpoint-2xl) md:p-6">
-          {children}
+      <div className="flex min-h-screen bg-[#F3F6FB]/80 dark:bg-[#0A1526]/85">
+        <AppSidebar menuApp={menuApp} />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <AppHeader menuApp={menuApp} />
+          <main className="flex-1 px-3 pb-6 pt-2 sm:px-6 sm:pb-8 lg:px-8">{children}</main>
         </div>
       </div>
-    </div>
     </ExerciceProvider>
   );
 }

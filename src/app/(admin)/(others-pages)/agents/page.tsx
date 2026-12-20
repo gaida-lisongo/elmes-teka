@@ -3,6 +3,7 @@ import { getTenantSession } from "@/lib/auth/require-tenant";
 import { getSalers, getSalerMetrics } from "@/actions/agents.actions";
 import { getTenantStoresForSelect } from "@/actions/agents.actions";
 import { getSubscriptionState } from "@/lib/payments/subscription-access";
+import { getSalersOverview } from "@/lib/tenant/organisation";
 import AgentsClient from "./AgentsClient";
 
 export const metadata = {
@@ -22,17 +23,20 @@ export default async function AgentsPage(props: {
   const search = sp?.search ?? "";
   const status = sp?.status ?? "";
 
-  const [subscription, metricsResult, salersResult, storesResult] = await Promise.all([
+  const [subscription, metricsResult, salersResult, storesResult, overview] = await Promise.all([
     getSubscriptionState(session.tenantId),
     getSalerMetrics(),
     getSalers(page, limit, search, status),
     getTenantStoresForSelect(),
+    // tenantId issu de la session, jamais du client.
+    getSalersOverview(session.tenantId),
   ]);
 
   return (
     <AgentsClient
       initialData={salersResult.success ? salersResult.data : null}
       initialMetrics={metricsResult.success ? metricsResult.data : null}
+      overview={overview}
       stores={storesResult.success ? storesResult.data : []}
       canAssign={subscription.active}
       currentPage={page}

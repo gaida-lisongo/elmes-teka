@@ -121,7 +121,15 @@ La devise choisie s'affiche en grand. Les autres apparaissent en retrait (« aus
   - Pour réinitialiser un formulaire, remonte le composant avec une `key`.
   - Pour fermer un menu au changement de page, mémorise la page d'ouverture (`openOn === pathname`).
 - Ne mute pas une valeur renvoyée par une API du navigateur (`tab.location.href = …`) : utilise `tab.location.assign(url)`.
-- Fichiers en CRLF : pour une modification scriptée, normalise en `\n` puis restaure le CRLF.
+- Fichiers en CRLF : pour une modification scriptée, normalise en `\n` puis restaure le CRLF. Un script Python en mode texte sous Windows réécrit tout en CRLF sans prévenir : `open(..., newline='')`.
+- Une fonction exportée d'un fichier `"use client"` ne peut pas être **appelée** depuis un composant serveur (elle devient une référence client). Mets les utilitaires purs (libellés, formats) dans un module neutre (ex. `dashboard/labels.ts`).
+- `@/lib/payments/pricing` charge des modèles Mongoose : un composant client n'en prend que les **types** ; les constantes passent en props depuis le serveur. Le paquet `server-only` n'est pas installé.
+- Le `Button` de TailAdmin impose `rounded-lg` avant ton `className` : `rounded-full` ne s'applique pas de façon fiable. Utilise `pillButton.*` du kit.
+- Listes en cartes : `hover:-translate-y-0.5` crée un contexte d'empilement et le menu « ··· » ouvert passait sous la carte suivante. Corrigé dans `list.card` (`hover:z-20 focus-within:z-20`) : garde ces classes si tu écris une carte à la main.
+- Montants : la fine espace insécable (U+202F) d'`Intl` disparaît avec l'interlettrage serré de `.num` en Outfit. `Money` la remplace par une espace insécable normale : affiche toujours un montant via `Money` / `MoneyFigure`, jamais `formatAmount` brut dans un grand chiffre.
+- `MoneyFigure` : avec « Toutes », des lignes à 0 donnent « 0 USD / 0 CDF » ; filtre les devises sans mouvement si ce n'est pas l'intention. Dans une carte héros en dégradé bleu, n'utilise pas `signed` (vert et rouge illisibles sur le bleu).
+- Vérification : la classe `dark` ajoutée par JavaScript avant l'hydratation est retirée par le ThemeProvider (ajoute-la page chargée), et ApexCharts garde alors ses couleurs claires (seul le vrai bouton de thème met `useTheme` à jour). L'émulation du viewport peut sauter : refais `resize_window` juste avant chaque contrôle de `scrollWidth`. En 1440, 1425 = barre de défilement verticale, pas un débordement.
+- Pages réservées au vendeur (`/commandes`, `/depenses`, vue vendeur de `/stocks/[slug]`) : une session tenant y est redirigée. Elles ne sont vérifiées qu'avec une vraie session vendeur, jamais avec une route d'aperçu laissée dans le code.
 - Vérifications avant de conclure :
   - `node node_modules/typescript/bin/tsc --noEmit -p .` (`npx tsc` est cassé dans cet environnement) ;
   - `node node_modules/eslint/bin/eslint.js <dossiers>` ;

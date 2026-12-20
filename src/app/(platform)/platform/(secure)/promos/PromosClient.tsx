@@ -5,11 +5,11 @@ import { useState } from "react";
 import { createPlatformPromo, updatePlatformPromo, updatePlatformPromoFlags } from "@/actions/platform.actions";
 import Input from "@/components/form/input/InputField";
 import Label from "@/components/form/Label";
-import Badge from "@/components/ui/badge/Badge";
 import Button from "@/components/ui/button/Button";
 import { Drawer } from "@/components/ui/drawer";
-import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
-import { PlusIcon } from "@/icons";
+import ActionMenu from "@/components/platform/ActionMenu";
+import { Empty, PageHeader, Panel, ProgressLine, StatusPill, cx, list, pillButton, type Tone } from "@/components/platform/ui";
+import { BoltIcon, PlusIcon } from "@/icons";
 import type { PlatformPromoRow } from "@/lib/platform/data";
 
 const stateBadge: Record<PlatformPromoRow["state"], { label: string; color: "success" | "warning" | "error" | "light" | "info" }> = {
@@ -115,80 +115,79 @@ export default function PromosClient({ promos }: { promos: PlatformPromoRow[] })
     setBusyId(null);
   };
 
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-gray-800 dark:text-white/90">Codes promo</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            Reductions sur l&apos;abonnement annuel, par exemple pour une conference. Un code public s&apos;affiche sur le site.
-          </p>
-        </div>
-        <Button
-          startIcon={<PlusIcon />}
-          onClick={() => {
-            setForm(emptyForm());
-            setErrors({});
-            setMessage("");
-            setStep(0);
-            setEditingId(null);
-            setOpen(true);
-          }}
-        >
-          Nouveau code
-        </Button>
-      </div>
+  const openCreate = () => {
+    setForm(emptyForm());
+    setErrors({});
+    setMessage("");
+    setStep(0);
+    setEditingId(null);
+    setOpen(true);
+  };
+  const stateTone: Record<PlatformPromoRow["state"], Tone> = { EN_COURS: "success", A_VENIR: "info", EXPIRE: "neutral", EPUISE: "warning", DESACTIVE: "error" };
 
-      <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
-        <div className="overflow-x-auto">
-          <Table>
-            <TableHeader className="border-b border-gray-100 dark:border-gray-800">
-              <TableRow>
-                {["Code", "Reduction", "Periode", "Utilisations", "Inscrits", "Etat", "Actions"].map((h) => (
-                  <TableCell key={h} isHeader className="px-5 py-3 text-left text-xs font-medium text-gray-500">{h}</TableCell>
-                ))}
-              </TableRow>
-            </TableHeader>
-            <TableBody className="divide-y divide-gray-100 dark:divide-gray-800">
-              {promos.length === 0 && (
-                <TableRow>
-                  <TableCell className="px-5 py-6 text-sm text-gray-500">Aucun code promo. Creez-en un pour votre prochain evenement.</TableCell>
-                </TableRow>
-              )}
-              {promos.map((p) => (
-                <TableRow key={p.id} className={busyId === p.id ? "opacity-50" : ""}>
-                  <TableCell className="px-5 py-3">
-                    <p className="font-mono text-sm font-semibold text-gray-800 dark:text-white/90">{p.code}</p>
-                    <p className="text-xs text-gray-500">{p.label}{p.isPublic ? " · public" : ""}</p>
-                  </TableCell>
-                  <TableCell className="px-5 py-3 text-sm text-gray-800 dark:text-white/90">-{p.reduction} %</TableCell>
-                  <TableCell className="whitespace-nowrap px-5 py-3 text-sm text-gray-500">
-                    {showDay(p.startsAt)} → {showDay(p.endsAt)} inclus
-                  </TableCell>
-                  <TableCell className="px-5 py-3 text-sm text-gray-600 dark:text-gray-300">{p.uses} / {p.maxUses ?? "∞"}</TableCell>
-                  <TableCell className="px-5 py-3 text-sm text-gray-600 dark:text-gray-300">{p.signups}</TableCell>
-                  <TableCell className="px-5 py-3">
-                    <Badge size="sm" color={stateBadge[p.state].color}>{stateBadge[p.state].label}</Badge>
-                  </TableCell>
-                  <TableCell className="px-5 py-3">
-                    <div className="flex flex-wrap gap-2 text-xs">
-                      <button disabled={busyId === p.id} onClick={() => startEdit(p)} className="rounded-lg px-2.5 py-1 text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800">
-                        Modifier
-                      </button>
-                      <button disabled={busyId === p.id} onClick={() => toggle(p, { status: p.status === "ACTIVE" ? "INACTIVE" : "ACTIVE" })} className="rounded-lg px-2.5 py-1 text-brand-500 hover:bg-brand-500/10">
-                        {p.status === "ACTIVE" ? "Desactiver" : "Reactiver"}
-                      </button>
-                      <button disabled={busyId === p.id} onClick={() => toggle(p, { isPublic: !p.isPublic })} className="rounded-lg px-2.5 py-1 text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800">
-                        {p.isPublic ? "Retirer du site" : "Afficher sur le site"}
-                      </button>
+  return (
+    <div className="space-y-5 sm:space-y-6">
+      <PageHeader
+        crumbs={[{ label: "Supervision", href: "/platform" }, { label: "Codes promo" }]}
+        title="Codes promo"
+        subtitle="Réductions sur l'abonnement annuel, par exemple pour une conférence. Un code public s'affiche sur le site."
+        actions={
+          <button type="button" onClick={openCreate} className={pillButton.primary}>
+            <span className={pillButton.primaryIcon}>
+              <PlusIcon />
+            </span>
+            Nouveau code
+          </button>
+        }
+      />
+
+      <Panel index={2} title="Tous les codes" subtitle={`${promos.length} code${promos.length > 1 ? "s" : ""}`}>
+        {promos.length === 0 ? (
+          <Empty icon={<BoltIcon />} title="Aucun code promo" hint="Créez-en un pour votre prochain événement." />
+        ) : (
+          <ul className={list.grid}>
+            {promos.map((p) => {
+              const usage = p.maxUses ? Math.min(100, Math.round((p.uses / p.maxUses) * 100)) : p.uses > 0 ? 100 : 0;
+              return (
+                <li key={p.id} className={cx(list.card, busyId === p.id && "opacity-50")}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="shrink-0 rounded-xl border border-dashed border-brand-300 bg-white px-2.5 py-1 font-mono text-[13px] text-brand-600 dark:border-brand-400/40 dark:bg-white/5 dark:text-brand-300">{p.code}</span>
+                      <span className="num text-lg font-light text-gray-900 dark:text-white">-{p.reduction}%</span>
                     </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      </section>
+                    <ActionMenu
+                      label={`Actions sur ${p.code}`}
+                      items={[
+                        { label: "Modifier", disabled: busyId === p.id, onClick: () => startEdit(p) },
+                        { label: p.status === "ACTIVE" ? "Désactiver" : "Réactiver", disabled: busyId === p.id, danger: p.status === "ACTIVE", onClick: () => toggle(p, { status: p.status === "ACTIVE" ? "INACTIVE" : "ACTIVE" }) },
+                        { label: p.isPublic ? "Retirer du site" : "Afficher sur le site", disabled: busyId === p.id, onClick: () => toggle(p, { isPublic: !p.isPublic }) },
+                      ]}
+                    />
+                  </div>
+                  <p className={cx(list.sub, "mt-3")}>
+                    {p.label}
+                    {p.isPublic ? " · public" : ""}
+                  </p>
+                  <div className="mt-3">
+                    <div className="mb-1.5 flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+                      <span>
+                        {p.uses}/{p.maxUses ?? "illimité"} utilisations · {p.signups} inscrit{p.signups > 1 ? "s" : ""}
+                      </span>
+                    </div>
+                    <ProgressLine percent={usage} />
+                  </div>
+                  <div className="mt-4 flex items-center justify-between gap-2">
+                    <StatusPill tone={stateTone[p.state]}>{stateBadge[p.state].label}</StatusPill>
+                    <span className={list.meta}>
+                      {showDay(p.startsAt)} → {showDay(p.endsAt)}
+                    </span>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Panel>
 
       <Drawer loading={saving} isOpen={open} onClose={() => setOpen(false)} title={editingId ? `Modifier le code ${form.code}` : "Nouveau code promo"} description={STEPS[step].hint}>
         <div className="mb-5">

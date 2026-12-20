@@ -323,3 +323,18 @@ export function Empty({ icon, title, hint, action }: { icon: ReactNode; title: s
     </div>
   );
 }
+
+/* ── Listes en cartes compactes (remplacent les tableaux) ────────────────
+   Toute liste de la console : grille de cartes, une ligne courte par carte,
+   le détail complet au clic, les actions dans le menu « ··· » (ActionMenu). */
+
+export const list = {
+  grid: "grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3",
+  card: "group relative flex flex-col rounded-[20px] bg-gray-50 p-4 transition hover:-translate-y-0.5 hover:bg-brand-25 dark:bg-white/[0.03] dark:hover:bg-white/[0.06]",
+  /** Lien qui rend toute la carte cliquable (le menu « ··· » doit avoir `relative z-10`). */
+  stretched: "after:absolute after:inset-0 after:rounded-[20px] after:content-['']",
+  title: "truncate text-[15px] text-gray-900 group-hover:text-brand-600 dark:text-white dark:group-hover:text-brand-300",
+  sub: "truncate text-xs text-gray-500 dark:text-gray-400",
+  amount: "num text-[22px] font-light leading-none text-gray-900 dark:text-white",
+  meta: "text-[11px] text-gray-500 dark:text-gray-400",
+};

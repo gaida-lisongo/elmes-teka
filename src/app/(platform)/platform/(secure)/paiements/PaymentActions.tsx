@@ -11,7 +11,7 @@ import {
 import Alert from "@/components/ui/alert/Alert";
 import Badge from "@/components/ui/badge/Badge";
 import Button from "@/components/ui/button/Button";
-import { Modal } from "@/components/ui/modal";
+import { Drawer } from "@/components/ui/drawer";
 import Label from "@/components/form/Label";
 import TextArea from "@/components/form/input/TextArea";
 import type { AnneePaymentInfo } from "@/lib/platform/tenant-detail";
@@ -98,8 +98,7 @@ export default function PaymentActions({ tenantId, annee, tenantName }: { tenant
         <p role="status" className={`mt-1.5 text-xs ${feedback.ok ? "text-success-600" : "text-error-600"}`}>{feedback.msg}</p>
       )}
 
-      <Modal isOpen={dialog === "manual"} onClose={close} loading={pending} className="max-w-lg p-6 sm:p-7">
-        <h3 className="pr-10 text-lg font-semibold text-gray-800 dark:text-white/90">Valider ce paiement à la main</h3>
+      <Drawer isOpen={dialog === "manual"} onClose={close} loading={pending} title="Valider ce paiement à la main">
         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
           {tenantName ? `${tenantName} · ` : ""}Exercice {annee.label} · {annee.amount.toLocaleString("fr-FR")} {annee.currency} · pack {annee.plan}
         </p>
@@ -121,12 +120,9 @@ export default function PaymentActions({ tenantId, annee, tenantName }: { tenant
             Valider le paiement
           </Button>
         </div>
-      </Modal>
+      </Drawer>
 
-      <Modal isOpen={dialog === "cancel" || dialog === "reopen"} onClose={close} loading={pending} className="max-w-md p-6 sm:p-7">
-        <h3 className="pr-10 text-lg font-semibold text-gray-800 dark:text-white/90">
-          {dialog === "cancel" ? "Annuler ce paiement ?" : "Ré-ouvrir ce paiement ?"}
-        </h3>
+      <Drawer isOpen={dialog === "cancel" || dialog === "reopen"} onClose={close} loading={pending} title={dialog === "cancel" ? "Annuler ce paiement ?" : "Ré-ouvrir ce paiement ?"}>
         <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
           {dialog === "cancel"
             ? `Le paiement de l'exercice ${annee.label} passe en « Échoué ». Le client pourra relancer un paiement.`
@@ -139,7 +135,7 @@ export default function PaymentActions({ tenantId, annee, tenantName }: { tenant
             Confirmer
           </Button>
         </div>
-      </Modal>
+      </Drawer>
     </>
   );
 }

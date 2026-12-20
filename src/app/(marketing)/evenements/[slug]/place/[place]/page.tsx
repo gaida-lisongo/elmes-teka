@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import PlaceChoiceForm from "@/components/events/PlaceChoiceForm";
-import { PLACE_LABELS, elmesWhatsapp, formatEventDate, formatEventTime } from "@/lib/events/constants";
+import { PLACE_LABELS, elmesWhatsapp, eventLocationLabel, formatEventDate, formatEventTime } from "@/lib/events/constants";
 import { getPublicEvent } from "@/lib/events/data";
 import { PLACES, type Place } from "@/lib/events/enums";
 
@@ -31,7 +31,7 @@ export default async function PlacePage({
           <p className="text-sm font-semibold uppercase tracking-[0.25em]" style={{ color: "#4ADE80" }}>Place {PLACE_LABELS[place]} · gratuite</p>
           <h1 className="mt-2 text-2xl font-bold leading-tight text-white">{event.title}</h1>
           <p className="mt-1 text-sm first-letter:uppercase" style={{ color: "rgba(255,255,255,0.7)" }}>
-            {formatEventDate(event.startsAt)} à {formatEventTime(event.startsAt)}, {event.commune}
+            {formatEventDate(event.startsAt)} à {formatEventTime(event.startsAt)}, {eventLocationLabel(event)}
           </p>
         </div>
         <div className="px-7 py-6">

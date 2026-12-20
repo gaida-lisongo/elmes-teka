@@ -43,3 +43,6 @@ __pycache__/
 
 # documentation FlexPay confidentielle (Infoset) — ne pas publier, dépôt public
 docs/flexpay/*.pdf
+
+# Identifiants réels (Mongo, Pusher, SMTP…) : jamais versionnés
+.env

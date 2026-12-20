@@ -10,8 +10,9 @@ import ExcelJS from "exceljs";
 import { getPlatformAdmin } from "@/lib/auth/platform-admin";
 import { getSessionSecret } from "@/lib/auth/session";
 import { invalidateCachePrefix } from "@/lib/cache/redis";
-import { KINSHASA_COMMUNES, PLACE_LABELS, REQUEST_STATUS_LABELS, TZ, SELLER_RANGES, STORE_RANGES, formatEventDate, formatEventTime, whatsappLink } from "@/lib/events/constants";
-import { PLACES, type Place } from "@/lib/events/enums";
+import { PLACE_LABELS, REQUEST_STATUS_LABELS, TZ, SELLER_RANGES, STORE_RANGES, eventLocationLabel, formatEventDate, formatEventTime, whatsappLink } from "@/lib/events/constants";
+import { EVENT_FORMATS, PLACES, type EventFormat, type Place } from "@/lib/events/enums";
+import { DEFAULT_PROVINCE, RDC_PROVINCE_NAMES, isLocalityOf } from "@/lib/geo/rdc";
 import { PUBLIC_EVENTS_CACHE_PREFIX } from "@/lib/events/data";
 import { generateInviteCode, invitationPath, normalizeInviteCode } from "@/lib/events/invitation";
 import { sendMetaEvent } from "@/lib/meta/capi";
@@ -62,9 +63,14 @@ export interface EventInput {
   date: string;
   time: string;
   durationMinutes: number | string;
+  /** Absent (anciens appels) = présentiel. */
+  format?: string;
+  /** Absent (anciens appels) = Kinshasa. */
+  province?: string;
   commune: string;
   venueName: string;
   venueAddress: string;
+  meetingUrl?: string;
   seats: number | string;
   promoCode: string;
   coverUrl: string;
@@ -78,7 +84,10 @@ async function parseEventInput(input: EventInput) {
   const startsAt = new Date(`${(input.date ?? "").trim()}T${(input.time ?? "").trim()}:00${KINSHASA_OFFSET}`);
   const durationMinutes = Number(input.durationMinutes);
   const seats = Number(input.seats);
-  const commune = (input.commune ?? "").trim();
+  const format: EventFormat = EVENT_FORMATS.includes(input.format as EventFormat) ? (input.format as EventFormat) : "PRESENTIEL";
+  const province = (input.province ?? "").trim() || DEFAULT_PROVINCE;
+  const commune = format === "WEBINAIRE" ? "" : (input.commune ?? "").trim();
+  const meetingUrl = format === "WEBINAIRE" ? (input.meetingUrl ?? "").trim() : "";
   const promoCode = input.promoCode?.trim() ? normalizeCode(input.promoCode) : null;
   const coverUrl = (input.coverUrl ?? "").trim() || null;
 
@@ -90,7 +99,9 @@ async function parseEventInput(input: EventInput) {
   }
   if (!Number.isInteger(durationMinutes) || durationMinutes < 15 || durationMinutes > 600) errors.durationMinutes = "Entre 15 et 600 minutes.";
   if (!Number.isInteger(seats) || seats < 1 || seats > 1000) errors.seats = "Entre 1 et 1000 places.";
-  if (!(KINSHASA_COMMUNES as readonly string[]).includes(commune)) errors.commune = "Choisissez une commune de Kinshasa.";
+  if (!RDC_PROVINCE_NAMES.includes(province)) errors.province = "Choisissez une province.";
+  else if (format === "PRESENTIEL" && !isLocalityOf(province, commune)) errors.commune = "Choisissez la commune, la ville ou le territoire.";
+  if (format === "WEBINAIRE" && meetingUrl && !isWebUrl(meetingUrl)) errors.meetingUrl = "Lien https:// attendu (Zoom, Meet, Teams…).";
   if (coverUrl && !isCloudinaryUrl(coverUrl)) errors.coverUrl = "Image a televerser depuis ce formulaire.";
   if (promoCode && !(await PlatformPromo.exists({ code: promoCode }))) errors.promoCode = "Ce code promo n'existe pas. Creez-le d'abord dans Codes promo.";
 
@@ -114,9 +125,12 @@ async function parseEventInput(input: EventInput) {
       criteria: lines(input.criteria, 10),
       startsAt,
       durationMinutes,
+      format,
+      province,
       commune,
-      venueName: (input.venueName ?? "").trim().slice(0, 120),
-      venueAddress: (input.venueAddress ?? "").trim().slice(0, 300),
+      venueName: format === "WEBINAIRE" ? "" : (input.venueName ?? "").trim().slice(0, 120),
+      venueAddress: format === "WEBINAIRE" ? "" : (input.venueAddress ?? "").trim().slice(0, 300),
+      meetingUrl: meetingUrl.slice(0, 500),
       seats,
       promoCode,
       coverUrl,
@@ -272,7 +286,8 @@ export async function exportEventRequests(id: string): Promise<ActionResult<{ bu
   const columns = [
     { header: "Nom", key: "name", width: 28 },
     { header: "Telephone", key: "phone", width: 18 },
-    { header: "Commune", key: "commune", width: 16 },
+    { header: "Province", key: "province", width: 16 },
+    { header: "Commune / territoire", key: "commune", width: 22 },
     { header: "Activite", key: "metier", width: 30 },
     { header: "Boutiques", key: "stores", width: 20 },
     { header: "Vendeurs", key: "sellers", width: 18 },
@@ -283,6 +298,7 @@ export async function exportEventRequests(id: string): Promise<ActionResult<{ bu
   const rows = requests.map((r) => ({
     name: r.fullName,
     phone: `+${r.phone}`,
+    province: r.province || DEFAULT_PROVINCE,
     commune: r.commune,
     metier: r.metier,
     stores: r.stores ?? "",
@@ -344,15 +360,17 @@ async function prepareInvitation(id: string, place?: Place): Promise<ActionResul
   const invitationUrl = `${await appOrigin()}${invitationPath(code)}`;
   const firstName = request.fullName.split(/\s+/)[0];
   const when = `${formatEventDate(event.startsAt.toISOString())} a ${formatEventTime(event.startsAt.toISOString())}`;
-  const message = place
+  const online = event.format === "WEBINAIRE";
+  const inviteWhat = online ? "lien de connexion au webinaire" : "adresse et QR code d'entree";
+  const message = place && !online
     ? `Bonjour ${firstName}, merci pour votre choix : votre place ${PLACE_LABELS[place]} au TEKA-Talk « ${event.title} » est confirmee.\n` +
-      `${when}, commune de ${event.commune}.\n` +
-      `Votre invitation personnelle (adresse et QR code d'entree) : ${invitationUrl}\n` +
-      `Presentez ce QR code a l'entree. A samedi !\nELMES-TEKA`
-    : `Bonjour ${firstName}, votre place au TEKA-Talk « ${event.title} » est reservee.\n` +
-      `${when}, commune de ${event.commune}.\n` +
-      `Votre invitation personnelle (adresse et QR code d'entree) : ${invitationUrl}\n` +
-      `Repondez OUI pour confirmer votre presence. Places limitees.\nELMES-TEKA`;
+      `${when}, ${eventLocationLabel(event)}.\n` +
+      `Votre invitation personnelle (${inviteWhat}) : ${invitationUrl}\n` +
+      `Presentez ce QR code a l'entree. A bientot !\nELMES-TEKA`
+    : `Bonjour ${firstName}, votre place au ${online ? "webinaire" : "TEKA-Talk"} « ${event.title} » est reservee.\n` +
+      `${when}, ${eventLocationLabel(event)}.\n` +
+      `Votre invitation personnelle (${inviteWhat}) : ${invitationUrl}\n` +
+      (online ? `Connectez-vous quelques minutes avant le debut.\nELMES-TEKA` : `Repondez OUI pour confirmer votre presence. Places limitees.\nELMES-TEKA`);
 
   revalidatePath("/platform/evenements");
   return {
@@ -527,6 +545,8 @@ export interface InvitationRequestInput {
   eventSlug: string;
   fullName: string;
   phone: string;
+  /** Absent (ancien formulaire) = Kinshasa. */
+  province?: string;
   commune: string;
   metier: string;
   sellers: string;
@@ -545,12 +565,14 @@ export async function requestInvitation(
   const errors: Record<string, string> = {};
   const fullName = (input.fullName ?? "").trim().replace(/\s+/g, " ");
   const phone = toRequestPhone(input.phone);
+  const province = (input.province ?? "").trim() || DEFAULT_PROVINCE;
   const commune = (input.commune ?? "").trim();
   const metier = (input.metier ?? "").trim();
 
   if (fullName.length < 3 || fullName.length > 80) errors.fullName = "Indiquez votre nom (3 caracteres minimum).";
   if (!phone) errors.phone = "Numero WhatsApp congolais attendu, ex. 0812345678.";
-  if (!(KINSHASA_COMMUNES as readonly string[]).includes(commune)) errors.commune = "Choisissez votre commune.";
+  if (!RDC_PROVINCE_NAMES.includes(province)) errors.commune = "Choisissez votre province.";
+  else if (!isLocalityOf(province, commune)) errors.commune = "Choisissez votre commune, ville ou territoire.";
   if (metier.length < 2 || metier.length > 80) errors.metier = "Indiquez votre activite.";
   if (!(SELLER_RANGES as readonly string[]).includes(input.sellers)) errors.sellers = "Choisissez une reponse.";
   if (!(STORE_RANGES as readonly string[]).includes(input.stores)) errors.stores = "Choisissez une reponse.";
@@ -591,6 +613,7 @@ export async function requestInvitation(
       eventId: event._id,
       fullName,
       phone,
+      province,
       commune,
       metier,
       sellers: input.sellers,

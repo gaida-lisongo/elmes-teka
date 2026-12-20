@@ -2,9 +2,9 @@ import { model, models, Schema, type Model, type Types } from "mongoose";
 
 /* Événement public (TEKA-Talk) : publié sur le site comme un article. */
 
-import { EVENT_PACKS, EVENT_STATUSES, type EventPack, type EventStatus } from "@/lib/events/enums";
+import { EVENT_FORMATS, EVENT_PACKS, EVENT_STATUSES, type EventFormat, type EventPack, type EventStatus } from "@/lib/events/enums";
 
-export { EVENT_PACKS, EVENT_STATUSES, type EventPack, type EventStatus };
+export { EVENT_FORMATS, EVENT_PACKS, EVENT_STATUSES, type EventFormat, type EventPack, type EventStatus };
 
 export interface IEventProgrammeItem {
   time: string;
@@ -41,10 +41,17 @@ export interface IEvent {
   criteria: string[];
   startsAt: Date;
   durationMinutes: number;
+  /** Présentiel ou webinaire (absent sur les anciens documents = présentiel). */
+  format: EventFormat;
+  /** Province de l'événement (absent sur les anciens documents = Kinshasa). */
+  province: string;
+  /** Commune, ville ou « Territoire de … » de la province ; vide pour un webinaire. */
   commune: string;
   venueName: string;
   /** Adresse exacte : envoyée uniquement aux invités, jamais sur la page publique. */
   venueAddress: string;
+  /** Lien de connexion du webinaire : envoyé uniquement aux invités, jamais sur la page publique. */
+  meetingUrl: string;
   seats: number;
   promoCode: string | null;
   coverUrl: string | null;
@@ -71,9 +78,12 @@ const EventSchema = new Schema<IEvent>(
     criteria: { type: [String], default: [] },
     startsAt: { type: Date, required: true },
     durationMinutes: { type: Number, min: 15, max: 600, default: 90 },
-    commune: { type: String, required: true, trim: true },
+    format: { type: String, enum: EVENT_FORMATS, default: "PRESENTIEL" },
+    province: { type: String, trim: true, default: "Kinshasa" },
+    commune: { type: String, trim: true, default: "" },
     venueName: { type: String, trim: true, default: "" },
     venueAddress: { type: String, trim: true, default: "" },
+    meetingUrl: { type: String, trim: true, default: "" },
     seats: { type: Number, min: 1, max: 1000, default: 30 },
     promoCode: { type: String, trim: true, uppercase: true, default: null },
     coverUrl: { type: String, default: null },

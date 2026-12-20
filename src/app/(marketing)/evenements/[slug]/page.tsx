@@ -6,7 +6,7 @@ import { notFound } from "next/navigation";
 import InvitationRequestForm from "@/components/events/InvitationRequestForm";
 import InvitationStickyCta from "@/components/events/InvitationStickyCta";
 import ScrollRevealInit from "@/components/marketing/ScrollRevealInit";
-import { EVENT_STATUS_LABELS, PACK_LABELS, elmesWhatsapp, formatEventDate, formatEventTime } from "@/lib/events/constants";
+import { EVENT_STATUS_LABELS, PACK_LABELS, elmesWhatsapp, eventLocationLabel, formatEventDate, formatEventTime } from "@/lib/events/constants";
 import { getPublicEvent, getPublicEvents } from "@/lib/events/data";
 import { ArrowRightIcon, CheckCircleIcon } from "@/icons";
 
@@ -92,7 +92,9 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
             {[
               ["Date", formatEventDate(event.startsAt)],
               ["Heure", `${formatEventTime(event.startsAt)} · ${duration}`],
-              ["Lieu", `${event.commune}, adresse envoyée aux invités`],
+              event.format === "WEBINAIRE"
+                ? ["Lieu", "En ligne, lien envoyé aux invités"]
+                : ["Lieu", `${eventLocationLabel(event)}, adresse envoyée aux invités`],
               ["Places", `${event.seats}, sur invitation`],
             ].map(([label, value], index) => (
               <div key={label} className="et-enter rounded-xl px-3 py-2.5 sm:px-4 sm:py-3" style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", ...enterAt(0.46 + index * 0.08) }}>
@@ -227,7 +229,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
               <>
                 <h2 className="text-lg font-semibold" style={ink}>Demander mon invitation</h2>
                 <p className="mb-5 mt-1 text-sm" style={{ color: "#64748B" }}>Gratuit · {event.seats} places · réponse sur WhatsApp</p>
-                <InvitationRequestForm slug={event.slug} title={event.title} whatsapp={elmesWhatsapp()} />
+                <InvitationRequestForm slug={event.slug} title={event.title} whatsapp={elmesWhatsapp()} province={event.province} format={event.format} />
               </>
             ) : (
               <>

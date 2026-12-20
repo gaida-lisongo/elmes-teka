@@ -1,40 +1,27 @@
-import Link from "next/link";
-import { logoutPlatformAdmin } from "@/actions/platform.actions";
 import { requirePlatformAdmin } from "@/lib/auth/platform-admin";
+import { getPreferredCurrency } from "@/lib/utils/currency-server";
+import { CurrencyProvider } from "@/context/CurrencyContext";
+import PlatformNav from "@/components/platform/PlatformNav";
 
+/*
+ * Coque de la console : une seule « carte flottante » arrondie, teintée et translucide,
+ * posée sur le fond à halos (.platform-console). Les panneaux blancs des pages se
+ * détachent sur cette teinte, comme sur les références style-graphique.
+ */
 export default async function PlatformSecureLayout({ children }: { children: React.ReactNode }) {
   const admin = await requirePlatformAdmin();
+  const preferredCurrency = await getPreferredCurrency();
 
   return (
-    <>
-      <header className="sticky top-0 z-50 border-b border-gray-200 bg-white/90 backdrop-blur dark:border-gray-800 dark:bg-gray-900/90">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-6">
-            <span className="text-base font-semibold text-gray-800 dark:text-white/90">ELMES-TEKA · Plateforme</span>
-            <nav className="flex gap-1 text-sm">
-              <Link href="/platform" className="rounded-lg px-3 py-1.5 text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800">
-                Supervision
-              </Link>
-              <Link href="/platform/promos" className="rounded-lg px-3 py-1.5 text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800">
-                Codes promo
-              </Link>
-              <Link href="/platform/evenements" className="rounded-lg px-3 py-1.5 text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800">
-                Evenements
-              </Link>
-              <Link href="/platform/tenants" className="rounded-lg px-3 py-1.5 text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800">
-                Comptes
-              </Link>
-            </nav>
-          </div>
-          <form action={logoutPlatformAdmin} className="flex items-center gap-3 text-sm text-gray-500">
-            <span className="hidden sm:inline">{admin.email}</span>
-            <button type="submit" className="rounded-lg px-3 py-1.5 text-gray-600 ring-1 ring-gray-200 hover:bg-gray-50 dark:text-gray-300 dark:ring-gray-700">
-              Deconnexion
-            </button>
-          </form>
+    <CurrencyProvider initialPreference={preferredCurrency}>
+      <div className="min-h-screen p-2 sm:p-5 lg:p-8">
+        <div className="mx-auto flex min-h-[calc(100vh-1rem)] max-w-[1440px] flex-col rounded-[28px] bg-[#F3F6FB]/85 shadow-[0_40px_100px_-40px_rgba(16,43,80,0.45)] ring-1 ring-white/80 backdrop-blur-xl dark:bg-[#0A1526]/85 dark:ring-white/[0.06] sm:min-h-[calc(100vh-2.5rem)] sm:rounded-[36px] lg:min-h-[calc(100vh-4rem)]">
+          <header className="relative z-40 px-3 pt-3 sm:px-6 sm:pt-5 lg:px-8 lg:pt-6">
+            <PlatformNav email={admin.email} />
+          </header>
+          <main className="flex-1 px-3 pb-6 pt-6 sm:px-6 sm:pb-8 sm:pt-8 lg:px-8">{children}</main>
         </div>
-      </header>
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">{children}</main>
-    </>
+      </div>
+    </CurrencyProvider>
   );
 }

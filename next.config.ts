@@ -1,5 +1,19 @@
 import type { NextConfig } from "next";
 
+/*
+ * SVGR : garder le viewBox des icônes de /icons. Par défaut SVGO le retire, et une icône
+ * redimensionnée par une classe (h-4 w-4, [&_svg]:h-5…) est alors rognée et collée en
+ * haut à gauche au lieu d'être mise à l'échelle : d'où les icônes « décalées ».
+ */
+const svgrLoader = {
+  loader: "@svgr/webpack",
+  options: {
+    svgoConfig: {
+      plugins: [{ name: "preset-default", params: { overrides: { removeViewBox: false } } }],
+    },
+  },
+};
+
 const nextConfig: NextConfig = {
   // pdfmake/pdfkit chargent leurs polices par des imports dynamiques (#standard-fonts/*) que le bundle ne sait pas résoudre :
   // on les laisse en dépendances externes et on embarque leurs fichiers dans la fonction serveur du Dossier PDF.
@@ -49,7 +63,7 @@ const nextConfig: NextConfig = {
   webpack(config) {
     config.module.rules.push({
       test: /\.svg$/,
-      use: ["@svgr/webpack"],
+      use: [svgrLoader],
     });
     return config;
   },
@@ -57,7 +71,7 @@ const nextConfig: NextConfig = {
     turbopack: {
       rules: {
         '*.svg': {
-          loaders: ['@svgr/webpack'],
+          loaders: [svgrLoader],
           as: '*.js',
         },
       },

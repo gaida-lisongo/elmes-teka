@@ -29,3 +29,25 @@ export async function publishTenantEvent(tenantId: string, resource: "commandes"
     console.error("PUSHER_EVENT_ERROR", { resource, event, error });
   }
 }
+
+/** Notifie la console admin (liste des tickets) : nouveau ticket, nouvelle réponse, changement de statut. */
+export async function publishAdminEvent(event: string, payload: Record<string, unknown>) {
+  const pusher = getPusher();
+  if (!pusher) return;
+  try {
+    await pusher.trigger("private-admin-tickets", event, payload);
+  } catch (error) {
+    console.error("PUSHER_EVENT_ERROR", { channel: "private-admin-tickets", event, error });
+  }
+}
+
+/** Notifie le fil ouvert d'un ticket précis (Drawer admin) qu'un message vient d'être ajouté. */
+export async function publishTicketEvent(ticketId: string, event: string, payload: Record<string, unknown>) {
+  const pusher = getPusher();
+  if (!pusher) return;
+  try {
+    await pusher.trigger(`private-ticket-${ticketId}`, event, payload);
+  } catch (error) {
+    console.error("PUSHER_EVENT_ERROR", { channel: `private-ticket-${ticketId}`, event, error });
+  }
+}

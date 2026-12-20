@@ -12,6 +12,8 @@ export interface IEventRequest {
   fullName: string;
   /** Format international sans + : 243XXXXXXXXX. */
   phone: string;
+  /** Province de l'inscrit (absent sur les anciennes demandes = Kinshasa). */
+  province: string;
   commune: string;
   metier: string;
   sellers: string;
@@ -47,6 +49,7 @@ const EventRequestSchema = new Schema<IEventRequest>(
     eventId: { type: Schema.Types.ObjectId, ref: "Event", required: true },
     fullName: { type: String, required: true, trim: true, maxlength: 80 },
     phone: { type: String, required: true, match: /^243\d{9}$/ },
+    province: { type: String, trim: true, default: "Kinshasa" },
     commune: { type: String, required: true, trim: true },
     metier: { type: String, required: true, trim: true, maxlength: 80 },
     sellers: { type: String, trim: true, default: "" },

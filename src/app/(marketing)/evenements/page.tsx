@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import type { CSSProperties } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { EVENT_STATUS_LABELS, PACK_LABELS, formatEventDate, formatEventTime } from "@/lib/events/constants";
+import { EVENT_STATUS_LABELS, PACK_LABELS, eventLocationLabel, formatEventDate, formatEventTime } from "@/lib/events/constants";
 import { getPublicEvents, type PublicEventRow } from "@/lib/events/data";
 import ScrollRevealInit from "@/components/marketing/ScrollRevealInit";
 import { ArrowRightIcon, CalenderIcon } from "@/icons";
@@ -70,7 +70,7 @@ function EventCard({ event }: { event: PublicEventRow }) {
         <p className="mt-4 flex items-center gap-2 text-sm" style={{ color: "#334155" }}>
           <CalenderIcon className="h-4 w-4 flex-shrink-0" />
           <span className="first-letter:uppercase">
-            {formatEventDate(event.startsAt)} · {formatEventTime(event.startsAt)} · {event.commune}
+            {formatEventDate(event.startsAt)} · {formatEventTime(event.startsAt)} · {eventLocationLabel(event)}
           </span>
         </p>
         <span className="mt-auto flex items-center gap-1.5 pt-5 text-sm font-semibold" style={{ color: "#15803D" }}>

@@ -4,7 +4,7 @@ import { cached, publicCacheKey, withBuildFallback } from "@/lib/cache/redis";
 import Event, { type EventPack, type EventStatus, type IEvent } from "@/lib/models/Event";
 import EventRequest, { type IEventRequest, type RequestStatus } from "@/lib/models/EventRequest";
 import connectToDb from "@/lib/utils/db";
-import type { Place } from "@/lib/events/enums";
+import type { EventFormat, Place } from "@/lib/events/enums";
 import { normalizeInviteCode } from "@/lib/events/invitation";
 
 /* Lecture des événements. Les pages publiques ne reçoivent jamais l'adresse exacte. */
@@ -23,6 +23,8 @@ export interface PublicEventRow {
   criteria: string[];
   startsAt: string;
   durationMinutes: number;
+  format: EventFormat;
+  province: string;
   commune: string;
   seats: number;
   coverUrl: string | null;
@@ -35,6 +37,7 @@ export interface PublicEventRow {
 export interface AdminEventRow extends PublicEventRow {
   venueName: string;
   venueAddress: string;
+  meetingUrl: string;
   promoCode: string | null;
   requests: Record<RequestStatus, number> & { total: number };
 }
@@ -43,6 +46,7 @@ export interface AdminRequestRow {
   id: string;
   fullName: string;
   phone: string;
+  province: string;
   commune: string;
   metier: string;
   sellers: string;
@@ -59,7 +63,8 @@ export interface AdminRequestRow {
   checkedInAt: string | null;
 }
 
-type EventDoc = Omit<IEvent, "venueAddress" | "venueName" | "promoCode"> & Partial<Pick<IEvent, "venueAddress" | "venueName" | "promoCode">>;
+type EventDoc = Omit<IEvent, "venueAddress" | "venueName" | "promoCode" | "meetingUrl"> &
+  Partial<Pick<IEvent, "venueAddress" | "venueName" | "promoCode" | "meetingUrl">>;
 
 function toPublic(e: EventDoc): PublicEventRow {
   return {
@@ -76,7 +81,9 @@ function toPublic(e: EventDoc): PublicEventRow {
     criteria: e.criteria ?? [],
     startsAt: e.startsAt.toISOString(),
     durationMinutes: e.durationMinutes,
-    commune: e.commune,
+    format: e.format ?? "PRESENTIEL",
+    province: e.province || "Kinshasa",
+    commune: e.commune ?? "",
     seats: e.seats,
     coverUrl: e.coverUrl ?? null,
     gallery: (e.gallery ?? []).map((g) => ({ url: g.url, caption: g.caption ?? "" })),
@@ -90,7 +97,8 @@ function toPublic(e: EventDoc): PublicEventRow {
   };
 }
 
-const PUBLIC_FIELDS = "-venueAddress -venueName -promoCode -createdBy";
+// Le lien du webinaire, comme l'adresse exacte, n'est jamais exposé sur les pages publiques.
+const PUBLIC_FIELDS = "-venueAddress -venueName -meetingUrl -promoCode -createdBy";
 
 /** Durée de vie (secondes) des événements publics en cache ; les actions d'administration les invalident. */
 export const PUBLIC_EVENTS_TTL = 300;
@@ -131,7 +139,7 @@ const emptyCounts = (): AdminEventRow["requests"] => ({
 });
 
 function toAdmin(e: IEvent, counts = emptyCounts()): AdminEventRow {
-  return { ...toPublic(e), venueName: e.venueName ?? "", venueAddress: e.venueAddress ?? "", promoCode: e.promoCode ?? null, requests: counts };
+  return { ...toPublic(e), venueName: e.venueName ?? "", venueAddress: e.venueAddress ?? "", meetingUrl: e.meetingUrl ?? "", promoCode: e.promoCode ?? null, requests: counts };
 }
 
 export async function getAdminEvents(): Promise<AdminEventRow[]> {
@@ -179,6 +187,7 @@ export async function getAdminEvent(id: string): Promise<{ event: AdminEventRow;
       id: r._id.toString(),
       fullName: r.fullName,
       phone: r.phone,
+      province: r.province || "Kinshasa",
       commune: r.commune,
       metier: r.metier,
       sellers: r.sellers ?? "",
@@ -202,7 +211,7 @@ export interface InvitationView {
   status: RequestStatus;
   place: Place | null;
   checkedInAt: string | null;
-  event: PublicEventRow & { venueName: string; venueAddress: string; promoCode: string | null };
+  event: PublicEventRow & { venueName: string; venueAddress: string; meetingUrl: string; promoCode: string | null };
 }
 
 /** Page d'invitation personnelle : l'adresse n'est montrée qu'aux invités d'un événement maintenu. */
@@ -225,6 +234,7 @@ export async function getInvitation(rawCode: string): Promise<InvitationView | n
       ...toPublic(event),
       venueName: showAddress ? event.venueName ?? "" : "",
       venueAddress: showAddress ? event.venueAddress ?? "" : "",
+      meetingUrl: showAddress ? event.meetingUrl ?? "" : "",
       promoCode: event.promoCode ?? null,
     },
   };

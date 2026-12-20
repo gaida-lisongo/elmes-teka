@@ -1,7 +1,7 @@
 import { getTenants, getTenantStats } from "@/lib/platform/data";
 import TenantsClient from "./TenantsClient";
-import StatCard from "@/components/platform/StatCard";
-import { PageHeader } from "@/components/platform/ui";
+import StatCard from "@/components/console/StatCard";
+import { PageHeader } from "@/components/console/ui";
 import { GroupIcon, CheckCircleIcon, AlertIcon, TimeIcon } from "@/icons";
 
 export const dynamic = "force-dynamic";

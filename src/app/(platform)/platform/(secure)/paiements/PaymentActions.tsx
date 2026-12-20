@@ -14,8 +14,8 @@ import { Drawer } from "@/components/ui/drawer";
 import Label from "@/components/form/Label";
 import TextArea from "@/components/form/input/TextArea";
 import type { AnneePaymentInfo } from "@/lib/platform/tenant-detail";
-import ActionMenu from "@/components/platform/ActionMenu";
-import { StatusPill, type Tone } from "@/components/platform/ui";
+import ActionMenu from "@/components/console/ActionMenu";
+import { StatusPill, type Tone } from "@/components/console/ui";
 
 export const PROVIDER_TONE: Record<string, Tone> = { PAID: "success", PENDING: "warning", FAILED: "error" };
 export const PROVIDER_LABEL: Record<string, string> = { PAID: "Payé", PENDING: "En attente", FAILED: "Échoué" };

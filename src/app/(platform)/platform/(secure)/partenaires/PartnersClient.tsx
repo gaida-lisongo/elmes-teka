@@ -2,8 +2,8 @@
 
 import { useMemo, useState } from "react";
 import type { PartnerRow } from "@/actions/partners.actions";
-import StatCard from "@/components/platform/StatCard";
-import { Avatar, Empty, PageHeader, Panel, StatusPill, cx, list, pillButton, type Tone } from "@/components/platform/ui";
+import StatCard from "@/components/console/StatCard";
+import { Avatar, Empty, PageHeader, Panel, StatusPill, cx, list, pillButton, type Tone } from "@/components/console/ui";
 import { CheckCircleIcon, GroupIcon, PlugInIcon, PlusIcon } from "@/icons";
 import { PARTNER_STATUS_LABELS, PARTNER_TYPE_LABELS } from "@/lib/partners/constants";
 import PartnerDetailDrawer from "./PartnerDetailDrawer";

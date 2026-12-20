@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { Outfit } from "next/font/google";
 import type { Types } from "mongoose";
 
 import { AdminShellProvider } from "@/context/AdminShellContext";
@@ -24,6 +25,13 @@ function exerciceLabel(debut: Date, fin: Date): string {
   const to = fin.getFullYear();
   return from === to ? `Exercice ${from}` : `Exercice ${from}-${to}`;
 }
+
+/*
+ * Police géométrique Outfit (fallback officiel de DESIGN-SYSTEM.md), comme la console admin :
+ * ses graisses fines (300/400) donnent les grands chiffres légers du kit console.
+ * La classe `platform-console` apporte le fond, les chiffres tabulaires et la cible des Drawers.
+ */
+const outfit = Outfit({ subsets: ["latin"], weight: ["300", "400", "500", "600"], display: "swap" });
 
 export default async function AdminLayout({
   children,
@@ -298,13 +306,15 @@ export default async function AdminLayout({
   return (
     <AdminShellProvider value={shell}>
       <CurrencyProvider initialPreference={preferredCurrency}>
-        <AdminLayoutClient
-          menuApp={menuApp}
-          exercices={shell.account.type === "TENANT" ? exercices : []}
-          activeSlug={shell.account.type === "TENANT" ? activeSlug : null}
-        >
-          {children}
-        </AdminLayoutClient>
+        <div className={`${outfit.className} platform-console min-h-screen`}>
+          <AdminLayoutClient
+            menuApp={menuApp}
+            exercices={shell.account.type === "TENANT" ? exercices : []}
+            activeSlug={shell.account.type === "TENANT" ? activeSlug : null}
+          >
+            {children}
+          </AdminLayoutClient>
+        </div>
       </CurrencyProvider>
     </AdminShellProvider>
   );

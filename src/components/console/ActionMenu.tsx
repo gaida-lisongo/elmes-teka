@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Dropdown } from "@/components/ui/dropdown/Dropdown";
 import { HorizontaLDots } from "@/icons";
-import { cx } from "@/components/platform/ui";
+import { cx } from "@/components/console/ui";
 
 export interface ActionItem {
   label: string;

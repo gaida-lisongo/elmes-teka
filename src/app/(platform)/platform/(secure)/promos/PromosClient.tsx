@@ -7,8 +7,8 @@ import Input from "@/components/form/input/InputField";
 import Label from "@/components/form/Label";
 import Button from "@/components/ui/button/Button";
 import { Drawer } from "@/components/ui/drawer";
-import ActionMenu from "@/components/platform/ActionMenu";
-import { Empty, PageHeader, Panel, ProgressLine, StatusPill, cx, list, pillButton, type Tone } from "@/components/platform/ui";
+import ActionMenu from "@/components/console/ActionMenu";
+import { Empty, PageHeader, Panel, ProgressLine, StatusPill, cx, list, pillButton, type Tone } from "@/components/console/ui";
 import { BoltIcon, PlusIcon } from "@/icons";
 import type { PlatformPromoRow } from "@/lib/platform/data";
 

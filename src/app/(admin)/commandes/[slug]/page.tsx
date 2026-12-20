@@ -4,6 +4,7 @@ import {
   getWorkspaceHeader,
   listSales,
 } from "@/actions/workspace.actions";
+import { getSalerSalesInsights } from "@/lib/sales/insights";
 import SalesClient from "./SalesClient";
 export default async function Page({
   params,
@@ -15,9 +16,11 @@ export default async function Page({
   await redirectIfNoSubscription();
   const { slug } = await params;
   const sp = await searchParams;
-  const [header, sales] = await Promise.all([
+  // Boutique, exercice et tenant sont tous recalculés depuis la session vendeur.
+  const [header, sales, insights] = await Promise.all([
     getWorkspaceHeader(slug),
     listSales(slug, Number(sp.page) || 1, sp.search ?? "", sp.status ?? ""),
+    getSalerSalesInsights(slug),
   ]);
   if (!header.success) redirect("/");
   return (
@@ -25,6 +28,8 @@ export default async function Page({
       slug={slug}
       header={header.data}
       initialSales={sales.success ? sales.data : null}
+      insights={insights}
+      initialQuery={{ page: Number(sp.page) || 1, search: sp.search ?? "", status: sp.status ?? "" }}
     />
   );
 }

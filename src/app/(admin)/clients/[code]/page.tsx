@@ -1,15 +1,11 @@
-import { redirectIfNoSubscription } from "@/lib/payments/subscription-access";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 
-import { getPromotionAudience } from "@/actions/promotions.actions";
-import { requireTenantSession } from "@/lib/auth/require-tenant";
-import PromotionAudienceClient from "./PromotionAudienceClient";
-
-export default async function PromotionPage({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ page?: string; search?: string }> }) {
-  await redirectIfNoSubscription();
-  try { await requireTenantSession(); } catch { redirect("/"); }
+/** Ancienne adresse d'une promotion (/clients/CODE) : conservée pour ne casser aucun lien, renvoie vers /clients/promotions/CODE. */
+export default async function LegacyPromotionPage({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const [{ code }, query] = await Promise.all([params, searchParams]);
-  const data = await getPromotionAudience(decodeURIComponent(code), Number(query.page) || 1, query.search ?? "");
-  if (!data) notFound();
-  return <PromotionAudienceClient initialData={data} />;
+  const qs = new URLSearchParams();
+  Object.entries(query).forEach(([k, v]) => {
+    if (typeof v === "string") qs.set(k, v);
+  });
+  redirect(`/clients/promotions/${code}${qs.size ? `?${qs.toString()}` : ""}`);
 }

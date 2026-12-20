@@ -5,7 +5,7 @@ import { requirePlatformAdmin } from "@/lib/auth/platform-admin";
 import { getTenantDetail as getTenantOperations } from "@/lib/platform/tenant-detail";
 import TenantDetailClient from "./TenantDetailClient";
 import { getPreferredCurrency } from "@/lib/utils/currency-server";
-import { Avatar, Breadcrumb, Empty, Panel, ProgressLine, StatusPill, cx, rise, type Tone } from "@/components/platform/ui";
+import { Avatar, Breadcrumb, Empty, Panel, ProgressLine, StatusPill, cx, rise, type Tone } from "@/components/console/ui";
 import { AngleLeftIcon, BoxIcon, CalenderIcon, CopyIcon, DollarLineIcon, EnvelopeIcon, GroupIcon, LockIcon, ShootingStarIcon, UserIcon } from "@/icons";
 
 export const dynamic = "force-dynamic";

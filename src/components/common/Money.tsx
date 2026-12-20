@@ -16,7 +16,9 @@ interface MoneyProps {
 export default function Money({ amount, currency, className = "" }: MoneyProps) {
   return (
     <span className={`tabular-nums whitespace-nowrap ${className}`}>
-      {formatAmount(amount, currency)}
+      {/* Séparateur de milliers : espace insécable normale. La fine (U+202F) d'Intl disparaît avec
+          l'interlettrage serré des chiffres du kit console (.num). */}
+      {formatAmount(amount, currency).replace(/\u202f/g, "\u00a0")}
     </span>
   );
 }

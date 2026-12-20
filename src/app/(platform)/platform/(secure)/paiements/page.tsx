@@ -1,7 +1,7 @@
 import { requirePlatformAdmin } from "@/lib/auth/platform-admin";
 import { getPlatformAnneePayments, PAYMENTS_PER_PAGE } from "@/lib/platform/tenant-detail";
-import StatCard from "@/components/platform/StatCard";
-import { PageHeader } from "@/components/platform/ui";
+import StatCard from "@/components/console/StatCard";
+import { PageHeader } from "@/components/console/ui";
 import { AlertIcon, CheckCircleIcon, DollarLineIcon, TimeIcon } from "@/icons";
 import PaiementsClient from "./PaiementsClient";
 

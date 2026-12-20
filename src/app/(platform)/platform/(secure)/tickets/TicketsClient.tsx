@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useState, useTransition } from "react";
 import Pusher from "pusher-js";
-import StatCard from "@/components/platform/StatCard";
-import { Empty, PageHeader, Panel, Segmented, StatusPill, cx, type Tone } from "@/components/platform/ui";
+import StatCard from "@/components/console/StatCard";
+import { Empty, PageHeader, Panel, Segmented, StatusPill, cx, type Tone } from "@/components/console/ui";
 import { ChatIcon, CheckCircleIcon, LockIcon } from "@/icons";
 import { listTicketsForAdmin, type TicketCounts, type TicketRow } from "@/actions/tickets.actions";
 import TicketDrawer from "./TicketDrawer";

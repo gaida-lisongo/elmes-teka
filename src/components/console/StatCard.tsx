@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
-import { ArrowLink, cx, rise } from "@/components/platform/ui";
+import { ArrowLink, cx, rise } from "@/components/console/ui";
 
 export interface StatCardProps {
   icon: ReactNode;
   iconColor?: "brand" | "success" | "warning" | "error";
   label: string;
-  value: string;
+  /** Texte ou noeud (ex. <MoneyFigure> pour un montant par devise). */
+  value: ReactNode;
   hint?: string;
   trend?: { value: string; direction: "up" | "down" };
   /** Lien vers le module détaillé : affiche le bouton rond « ↗ ». */
@@ -51,7 +52,7 @@ export default function StatCard({ icon, iconColor = "brand", label, value, hint
 
       <div className="mt-5 flex items-end justify-between gap-3">
         <div className="min-w-0">
-          <p className="num truncate text-[34px] font-light leading-none text-gray-900 dark:text-white">{value}</p>
+          <div className="num truncate text-[34px] font-light leading-none text-gray-900 dark:text-white">{value}</div>
           <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
             {trend && (
               <span

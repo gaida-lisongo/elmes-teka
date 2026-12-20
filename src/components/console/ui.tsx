@@ -330,7 +330,7 @@ export function Empty({ icon, title, hint, action }: { icon: ReactNode; title: s
 
 export const list = {
   grid: "grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3",
-  card: "group relative flex flex-col rounded-[20px] bg-gray-50 p-4 transition hover:-translate-y-0.5 hover:bg-brand-25 dark:bg-white/[0.03] dark:hover:bg-white/[0.06]",
+  card: "group relative flex flex-col rounded-[20px] bg-gray-50 p-4 transition hover:z-20 focus-within:z-20 hover:-translate-y-0.5 hover:bg-brand-25 dark:bg-white/[0.03] dark:hover:bg-white/[0.06]",
   /** Lien qui rend toute la carte cliquable (le menu « ··· » doit avoir `relative z-10`). */
   stretched: "after:absolute after:inset-0 after:rounded-[20px] after:content-['']",
   title: "truncate text-[15px] text-gray-900 group-hover:text-brand-600 dark:text-white dark:group-hover:text-brand-300",

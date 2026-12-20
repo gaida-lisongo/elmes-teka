@@ -1,135 +1,152 @@
 "use client";
 
+import React, { useState, useTransition } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { logoutUser } from "@/actions/auth.actions";
 import { CurrencyToggleButton } from "@/components/common/CurrencyToggleButton";
 import { ThemeToggleButton } from "@/components/common/ThemeToggleButton";
+import { cx } from "@/components/console/ui";
 import ExerciceSelector from "@/components/header/ExerciceSelector";
-import { useAdminShell } from "@/context/AdminShellContext";
 import NotificationDropdown from "@/components/header/NotificationDropdown";
 import SupportTicketButton from "@/components/header/SupportTicketButton";
 import UserDropdown from "@/components/header/UserDropdown";
+import { useAdminShell } from "@/context/AdminShellContext";
 import { useSidebar } from "@/context/SidebarContext";
-import Image from "next/image";
-import Link from "next/link";
-import React, { useState } from "react";
+import { ShellLogo, SidebarNav, type MenuAppSection } from "@/layout/AppSidebar";
 
-const AppHeader: React.FC = () => {
-  const [isApplicationMenuOpen, setApplicationMenuOpen] = useState(false);
+function LogoutIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M15 4h2a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3h-2M10 8l-4 4 4 4M6 12h10" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
 
-  const { isMobileOpen, toggleSidebar, toggleMobileSidebar } = useSidebar();
-  const { account } = useAdminShell();
+const roundBtn =
+  "flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-gray-700 shadow-[0_1px_2px_rgba(16,43,80,0.08)] transition hover:text-brand-600 dark:bg-white/[0.08] dark:text-white";
+
+/**
+ * Barre haute de l'espace Tenant / Vendeur, posée sur le fond teinté (pas de bordure).
+ * Bureau : bouton de repli du rail à gauche, contrôles ronds à droite (exercice, devise,
+ * thème, support, notifications, compte). Sous 1024 px : logo + hamburger, qui déroule
+ * un panneau avec la navigation, l'exercice, la devise, le thème et la déconnexion.
+ */
+export default function AppHeader({ menuApp }: { menuApp: MenuAppSection[] }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const { toggleSidebar, isExpanded } = useSidebar();
+  const { account, user } = useAdminShell();
   const isTenant = account.type === "TENANT";
+  // Le panneau retient la page où il a été ouvert : il se referme de lui-même au changement de page.
+  const [openOn, setOpenOn] = useState<string | null>(null);
+  const open = openOn !== null && openOn === pathname;
+  const [isPending, startTransition] = useTransition();
 
-  const handleToggle = () => {
-    if (window.innerWidth >= 1024) {
-      toggleSidebar();
-    } else {
-      toggleMobileSidebar();
-    }
-  };
+  function handleLogout() {
+    startTransition(async () => {
+      await logoutUser();
+      router.push("/signin");
+      router.refresh();
+    });
+  }
 
-  const toggleApplicationMenu = () => {
-    setApplicationMenuOpen(!isApplicationMenuOpen);
-  };
+  const subtitle = isTenant ? account.designation || "Entrepreneur" : account.storeDesignation || "Vendeur";
 
   return (
-    <header className="sticky top-0 flex w-full bg-white border-gray-200 z-99999 dark:border-gray-800 dark:bg-gray-900 lg:border-b">
-      <div className="flex flex-col items-center justify-between grow lg:flex-row lg:px-6">
-        <div className="flex items-center justify-between w-full gap-2 px-3 py-2.5 border-b border-gray-200 dark:border-gray-800 sm:gap-4 lg:justify-normal lg:border-b-0 lg:px-0 lg:py-4">
-          <button
-            className="flex items-center justify-center w-11 h-11 text-gray-500 border-gray-200 rounded-lg z-99999 dark:border-gray-800 dark:text-gray-400 lg:border"
-            onClick={handleToggle}
-            aria-label="Ouvrir ou fermer le menu"
-          >
-            {isMobileOpen ? (
-              <svg
-                width="24"
-                height="24"
-                viewBox="0 0 24 24"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-              >
-                <path
-                  fillRule="evenodd"
-                  clipRule="evenodd"
-                  d="M6.21967 7.28131C5.92678 6.98841 5.92678 6.51354 6.21967 6.22065C6.51256 5.92775 6.98744 5.92775 7.28033 6.22065L11.999 10.9393L16.7176 6.22078C17.0105 5.92789 17.4854 5.92788 17.7782 6.22078C18.0711 6.51367 18.0711 6.98855 17.7782 7.28144L13.0597 12L17.7782 16.7186C18.0711 17.0115 18.0711 17.4863 17.7782 17.7792C17.4854 18.0721 17.0105 18.0721 16.7176 17.7792L11.999 13.0607L7.28033 17.7794C6.98744 18.0722 6.51256 18.0722 6.21967 17.7794C5.92678 17.4865 5.92678 17.0116 6.21967 16.7187L10.9384 12L6.21967 7.28131Z"
-                  fill="currentColor"
-                />
-              </svg>
-            ) : (
-              <svg
-                width="16"
-                height="12"
-                viewBox="0 0 16 12"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-              >
-                <path
-                  fillRule="evenodd"
-                  clipRule="evenodd"
-                  d="M0.583252 1C0.583252 0.585788 0.919038 0.25 1.33325 0.25H14.6666C15.0808 0.25 15.4166 0.585786 15.4166 1C15.4166 1.41421 15.0808 1.75 14.6666 1.75L1.33325 1.75C0.919038 1.75 0.583252 1.41422 0.583252 1ZM0.583252 11C0.583252 10.5858 0.919038 10.25 1.33325 10.25L14.6666 10.25C15.0808 10.25 15.4166 10.5858 15.4166 11C15.4166 11.4142 15.0808 11.75 14.6666 11.75L1.33325 11.75C0.919038 11.75 0.583252 11.4142 0.583252 11ZM1.33325 5.25C0.919038 5.25 0.583252 5.58579 0.583252 6C0.583252 6.41421 0.919038 6.75 1.33325 6.75L7.99992 6.75C8.41413 6.75 8.74992 6.41421 8.74992 6C8.74992 5.58579 8.41413 5.25 7.99992 5.25L1.33325 5.25Z"
-                  fill="currentColor"
-                />
-              </svg>
-            )}
-          </button>
+    <header className="sticky top-0 z-40 bg-[#F3F6FB]/75 backdrop-blur-md dark:bg-[#0A1526]/75">
+      <div className="relative flex h-[76px] items-center gap-3 px-3 sm:px-6 lg:px-8">
+        {/* Bureau : repli du rail */}
+        <button
+          type="button"
+          onClick={toggleSidebar}
+          aria-label={isExpanded ? "Replier le menu" : "Déplier le menu"}
+          className={cx(roundBtn, "hidden lg:flex")}
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M4 7h16M4 12h10M4 17h16" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+          </svg>
+        </button>
 
-          <Link href="/" prefetch={false} className="lg:hidden">
-            <Image
-              width={154}
-              height={32}
-              className="dark:hidden"
-              src="./images/logo/logo.svg"
-              alt="Logo"
-            />
-            <Image
-              width={154}
-              height={32}
-              className="hidden dark:block"
-              src="./images/logo/logo-dark.svg"
-              alt="Logo"
-            />
-          </Link>
+        {/* Mobile : logo */}
+        <div className="lg:hidden">
+          <ShellLogo />
+        </div>
 
+        <div className="ml-auto flex items-center gap-2">
+          <div className="hidden items-center gap-2 lg:flex">
+            {isTenant && <ExerciceSelector />}
+            <div className="hidden xl:block">
+              <CurrencyToggleButton />
+            </div>
+            <ThemeToggleButton />
+            <SupportTicketButton />
+          </div>
+          <NotificationDropdown />
+          <div className="hidden lg:block">
+            <UserDropdown />
+          </div>
+
+          {/* Hamburger (mobile / tablette) */}
           <button
-            onClick={toggleApplicationMenu}
-            aria-label="Ouvrir le menu du compte"
-            aria-expanded={isApplicationMenuOpen}
-            className="flex items-center justify-center w-11 h-11 text-gray-700 rounded-lg z-99999 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800 lg:hidden"
+            type="button"
+            onClick={() => setOpenOn(open ? null : pathname)}
+            aria-label={open ? "Fermer le menu" : "Ouvrir le menu"}
+            aria-expanded={open}
+            className={cx(roundBtn, "lg:hidden")}
           >
-            <svg
-              width="24"
-              height="24"
-              viewBox="0 0 24 24"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              <path
-                fillRule="evenodd"
-                clipRule="evenodd"
-                d="M5.99902 10.4951C6.82745 10.4951 7.49902 11.1667 7.49902 11.9951V12.0051C7.49902 12.8335 6.82745 13.5051 5.99902 13.5051C5.1706 13.5051 4.49902 12.8335 4.49902 12.0051V11.9951C4.49902 11.1667 5.1706 10.4951 5.99902 10.4951ZM17.999 10.4951C18.8275 10.4951 19.499 11.1667 19.499 11.9951V12.0051C19.499 12.8335 18.8275 13.5051 17.999 13.5051C17.1706 13.5051 16.499 12.8335 16.499 12.0051V11.9951C16.499 11.1667 17.1706 10.4951 17.999 10.4951ZM13.499 11.9951C13.499 11.1667 12.8275 10.4951 11.999 10.4951C11.1706 10.4951 10.499 11.1667 10.499 11.9951V12.0051C10.499 12.8335 11.1706 13.5051 11.999 13.5051C12.8275 13.5051 13.499 12.8335 13.499 12.0051V11.9951Z"
-                fill="currentColor"
-              />
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              {open ? (
+                <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+              ) : (
+                <path d="M4 7h16M4 12h16M4 17h10" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+              )}
             </svg>
           </button>
         </div>
 
-        <div
-          className={`${
-            isApplicationMenuOpen ? "flex" : "hidden"
-          } flex-wrap items-center justify-between w-full gap-3 px-4 py-3 lg:flex lg:flex-nowrap shadow-theme-md lg:justify-end lg:px-0 lg:py-0 lg:gap-4 lg:shadow-none`}
-        >
-          <div className="flex flex-wrap items-center gap-2 2xsm:gap-3">
-            {isTenant && <ExerciceSelector />}
-            <CurrencyToggleButton />
-            <ThemeToggleButton />
-            <SupportTicketButton />
-            <NotificationDropdown />
-          </div>
-          <UserDropdown />
-        </div>
+        {open && (
+          <>
+            <div className="fixed inset-0 top-[76px] z-40 bg-brand-950/30 backdrop-blur-[2px] lg:hidden" onClick={() => setOpenOn(null)} />
+            <div className="platform-rise absolute inset-x-3 top-[calc(100%+4px)] z-50 max-h-[calc(100dvh-92px)] overflow-y-auto rounded-[28px] bg-white p-3 shadow-[0_30px_70px_-20px_rgba(16,43,80,0.45)] dark:bg-gray-900 dark:ring-1 dark:ring-white/10 sm:inset-x-6 lg:hidden">
+              <div className="mb-3 flex items-center gap-3 rounded-2xl bg-brand-25 p-3 dark:bg-white/[0.04]">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-800 text-sm text-white">
+                  {user.photo ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={user.photo} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    (user.pseudo?.[0] ?? "?").toUpperCase()
+                  )}
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-sm text-gray-900 dark:text-white">{user.pseudo}</p>
+                  <p className="truncate text-xs text-gray-500 dark:text-gray-400">{subtitle}</p>
+                </div>
+              </div>
+
+              <SidebarNav menuApp={menuApp} />
+
+              <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl bg-gray-50 p-3 dark:bg-white/[0.03]">
+                {isTenant && <ExerciceSelector />}
+                <CurrencyToggleButton />
+                <ThemeToggleButton />
+                <SupportTicketButton />
+              </div>
+
+              <button
+                type="button"
+                onClick={handleLogout}
+                disabled={isPending}
+                className="mt-2 flex min-h-12 w-full items-center gap-3 rounded-2xl px-3 text-left text-[15px] text-error-600 transition hover:bg-error-50 disabled:opacity-60 dark:text-error-400 dark:hover:bg-error-500/10"
+              >
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-error-50 dark:bg-error-500/10">
+                  <LogoutIcon />
+                </span>
+                {isPending ? "Déconnexion…" : "Déconnexion"}
+              </button>
+            </div>
+          </>
+        )}
       </div>
     </header>
   );
-};
-
-export default AppHeader;
+}

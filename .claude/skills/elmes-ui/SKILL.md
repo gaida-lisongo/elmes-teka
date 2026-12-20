@@ -1,6 +1,6 @@
 ---
 name: elmes-ui
-description: "Style visuel et règles UI/UX d'ELMES-TEKA (console admin /platform, puis espace Tenant et Vendeur). À charger AVANT de créer, refondre ou corriger une page, une carte, un tableau, une liste, un graphique, un menu ou une icône dans ELMES-TEKA, ou quand l'utilisateur dit que le rendu fait « ancien », « années 2010 », « AI slop », pas assez moderne, ou que des icônes sont décalées. Contient le kit de composants (src/components/platform/ui.tsx), les motifs tirés de ressources/style-graphique, les pièges déjà rencontrés et la procédure de vérification à l'écran obligatoire."
+description: "Style visuel et règles UI/UX d'ELMES-TEKA (console admin /platform, puis espace Tenant et Vendeur). À charger AVANT de créer, refondre ou corriger une page, une carte, un tableau, une liste, un graphique, un menu ou une icône dans ELMES-TEKA, ou quand l'utilisateur dit que le rendu fait « ancien », « années 2010 », « AI slop », pas assez moderne, ou que des icônes sont décalées. Contient le kit de composants (src/components/console/ui.tsx), les motifs tirés de ressources/style-graphique, les pièges déjà rencontrés et la procédure de vérification à l'écran obligatoire."
 ---
 
 # ELMES-TEKA — UI/UX moderne (kit « console »)
@@ -35,6 +35,7 @@ Les animations d'entrée n'avancent pas dans un onglet masqué. Si une capture m
 |---|---|---|
 | **Coque bord à bord** (choix de l'utilisateur : il refuse la marge autour de la carte flottante des références) : fond teinté plein écran, panneaux blancs dessus | — | `(secure)/layout.tsx` : `min-h-screen bg-[#F3F6FB]/80`, aucune marge extérieure, pas de `max-w` |
 | **Navigation en pilules centrée** dans un plateau blanc, pilule active pleine | modern, cognify, spaceIQ, abidBoard | `PlatformNav.tsx` : grille `1fr auto 1fr` (logo / nav / contrôles). Jamais de position absolute : elle chevauche le logo |
+| **Rail latéral clair** pour l'espace Tenant / Vendeur (≈ 15 rubriques en 7 groupes : trop pour des pilules) : colonne blanche collée au bord gauche, titres de groupe discrets, rubrique active en pilule pleine `brand-500`, icône dans une pastille ronde, repliable en icônes seules | spaceIQ, hrGrow | `src/layout/AppSidebar.tsx` (`SidebarNav` sert aussi au panneau mobile), barre haute `AppHeader.tsx` posée sur le fond teinté |
 | **Hamburger** sous 1024 px, panneau déroulant avec navigation, devise, thème et **Déconnexion** | — | Jamais de pastilles qui défilent horizontalement sur mobile |
 | **Police géométrique fine** : titres en graisse 300 et 36 px, grands chiffres 300 et 34 px, titres de carte en graisse 400 | toutes | Outfit via `next/font` dans `(platform)/layout.tsx`. DejaVu Sans en gras est ce qui donnait le look « 2010 » |
 | **Panneaux blancs sans bordure**, rayon 26 px, ombre très douce | toutes | `<Panel>` |
@@ -51,7 +52,7 @@ Les animations d'entrée n'avancent pas dans un onglet masqué. Si une capture m
 
 Les références sombres (dexFusion, watercat) ne servent **pas** de palette. Elles inspirent le mode sombre : fonds `#0A1526` / `#040D1A`, cartes `bg-white/[0.04]`, texte blanc à 90 %.
 
-## 3. Le kit : `src/components/platform/ui.tsx`
+## 3. Le kit : `src/components/console/ui.tsx`
 
 Réutilise-le avant de créer quoi que ce soit (AGENTS.md § 2). Il fonctionne côté serveur comme côté client.
 
@@ -65,7 +66,7 @@ Réutilise-le avant de créer quoi que ce soit (AGENTS.md § 2). Il fonctionne c
 - Classes : `table.{wrap,table,th,td,tr}`, `pillButton.{primary,primaryIcon,ghost}`, `searchInput`, `cx()`, `rise(i)`.
 - Tons de `StatusPill` : `success | warning | error | info | brand | neutral`.
 
-Pour l'espace Tenant, **déplace ou réexporte** ce kit (par exemple `src/components/ui-modern/`) au lieu de le copier. Il ne doit y avoir qu'une seule source.
+Le kit partagé vit dans `src/components/console/` (`ui.tsx`, `StatCard`, `ActionMenu`, `RadialStat`, `RingStat`, `AvatarStack`, `PastelCard`) et sert à la console admin comme à l'espace Tenant. Ne le copie jamais : importe `@/components/console/...`. Seuls les composants propres à l'admin (`PlatformNav`, `MonthlyChart`, `CommuneChart`…) restent dans `src/components/platform/`.
 
 ## 4. Règles de composition
 
@@ -120,7 +121,15 @@ La devise choisie s'affiche en grand. Les autres apparaissent en retrait (« aus
   - Pour réinitialiser un formulaire, remonte le composant avec une `key`.
   - Pour fermer un menu au changement de page, mémorise la page d'ouverture (`openOn === pathname`).
 - Ne mute pas une valeur renvoyée par une API du navigateur (`tab.location.href = …`) : utilise `tab.location.assign(url)`.
-- Fichiers en CRLF : pour une modification scriptée, normalise en `\n` puis restaure le CRLF.
+- Fichiers en CRLF : pour une modification scriptée, normalise en `\n` puis restaure le CRLF. Un script Python en mode texte sous Windows réécrit tout en CRLF sans prévenir : `open(..., newline='')`.
+- Une fonction exportée d'un fichier `"use client"` ne peut pas être **appelée** depuis un composant serveur (elle devient une référence client). Mets les utilitaires purs (libellés, formats) dans un module neutre (ex. `dashboard/labels.ts`).
+- `@/lib/payments/pricing` charge des modèles Mongoose : un composant client n'en prend que les **types** ; les constantes passent en props depuis le serveur. Le paquet `server-only` n'est pas installé.
+- Le `Button` de TailAdmin impose `rounded-lg` avant ton `className` : `rounded-full` ne s'applique pas de façon fiable. Utilise `pillButton.*` du kit.
+- Listes en cartes : `hover:-translate-y-0.5` crée un contexte d'empilement et le menu « ··· » ouvert passait sous la carte suivante. Corrigé dans `list.card` (`hover:z-20 focus-within:z-20`) : garde ces classes si tu écris une carte à la main.
+- Montants : la fine espace insécable (U+202F) d'`Intl` disparaît avec l'interlettrage serré de `.num` en Outfit. `Money` la remplace par une espace insécable normale : affiche toujours un montant via `Money` / `MoneyFigure`, jamais `formatAmount` brut dans un grand chiffre.
+- `MoneyFigure` : avec « Toutes », des lignes à 0 donnent « 0 USD / 0 CDF » ; filtre les devises sans mouvement si ce n'est pas l'intention. Dans une carte héros en dégradé bleu, n'utilise pas `signed` (vert et rouge illisibles sur le bleu).
+- Vérification : la classe `dark` ajoutée par JavaScript avant l'hydratation est retirée par le ThemeProvider (ajoute-la page chargée), et ApexCharts garde alors ses couleurs claires (seul le vrai bouton de thème met `useTheme` à jour). L'émulation du viewport peut sauter : refais `resize_window` juste avant chaque contrôle de `scrollWidth`. En 1440, 1425 = barre de défilement verticale, pas un débordement.
+- Pages réservées au vendeur (`/commandes`, `/depenses`, vue vendeur de `/stocks/[slug]`) : une session tenant y est redirigée. Elles ne sont vérifiées qu'avec une vraie session vendeur, jamais avec une route d'aperçu laissée dans le code.
 - Vérifications avant de conclure :
   - `node node_modules/typescript/bin/tsc --noEmit -p .` (`npx tsc` est cassé dans cet environnement) ;
   - `node node_modules/eslint/bin/eslint.js <dossiers>` ;
@@ -150,4 +159,4 @@ La devise choisie s'affiche en grand. Les autres apparaissent en retrait (« aus
 - Détail en tableau de bord (carte héros avec la date et le compte à rebours, entonnoir, graphique ApexCharts par commune cliquable pour filtrer, jauge de présence) : `evenements/[id]/EventDetailClient.tsx` + `src/components/platform/CommuneChart.tsx`.
 - Drawer partagé : `src/components/ui/drawer/Drawer.tsx` (animations `drawer-panel-in` / `drawer-backdrop-in` en fin de `globals.css`).
 - Boîte de réception : `tickets/TicketsClient.tsx`. Cartes d'événements avec pastille de date : `evenements/EventsClient.tsx`.
-- Graphiques : `src/components/platform/MonthlyChart.tsx`, `RadialStat.tsx`.
+- Graphiques : `src/components/platform/MonthlyChart.tsx`, `src/components/console/RadialStat.tsx`.

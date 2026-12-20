@@ -715,6 +715,77 @@ span.flatpickr-weekday,
 .request-card-in {
   animation: request-card-in 0.35s ease-out both;
 }
+
+/* Chargement de page (PageLoader) : 3 points qui rebondissent en cascade, couleur de marque. */
+@keyframes brand-dot-bounce {
+  0%, 80%, 100% { transform: translateY(0); opacity: 0.5; }
+  40% { transform: translateY(-6px); opacity: 1; }
+}
+.brand-dot {
+  animation: brand-dot-bounce 1s ease-in-out infinite;
+}
+.brand-dot:nth-child(2) { animation-delay: 0.15s; }
+.brand-dot:nth-child(3) { animation-delay: 0.3s; }
+
 @media (prefers-reduced-motion: reduce) {
   .request-card-in { animation: none; }
+  .brand-dot { animation: none; opacity: 1; }
+}
+
+/* ── Console admin (/platform) ─────────────────────────────────────────────
+   Fond derrière la carte flottante : halos bleu confiance, comme les références
+   style-graphique (abidBoard, crewix, fitness). Les couleurs restent celles de la charte. */
+.platform-console {
+  background-color: #e6edf7;
+  background-image:
+    radial-gradient(60rem 40rem at 10% -10%, rgba(57, 136, 255, 0.22), transparent 60%),
+    radial-gradient(50rem 35rem at 100% 0%, rgba(18, 74, 153, 0.16), transparent 60%),
+    radial-gradient(45rem 30rem at 50% 110%, rgba(161, 199, 243, 0.45), transparent 60%);
+  background-attachment: fixed;
+}
+.dark .platform-console {
+  background-color: #040d1a;
+  background-image:
+    radial-gradient(60rem 40rem at 10% -10%, rgba(57, 136, 255, 0.16), transparent 60%),
+    radial-gradient(50rem 35rem at 100% 0%, rgba(18, 74, 153, 0.22), transparent 60%),
+    radial-gradient(45rem 30rem at 50% 110%, rgba(16, 43, 80, 0.6), transparent 60%);
+}
+/* Chiffres clés : graisse fine, chasse resserrée, chiffres tabulaires. */
+.platform-console .num {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+/* Entrée des cartes : fondu montant décalé (stagger via --i). */
+@keyframes platform-rise {
+  from { opacity: 0.4; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+.platform-rise {
+  animation: platform-rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .platform-rise { animation: none; }
+}
+
+/* Drawer partagé (src/components/ui/drawer) : glisse depuis la droite sur ordinateur, depuis le bas sur mobile. */
+@keyframes drawer-sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}
+@keyframes drawer-slide-left {
+  from { transform: translateX(calc(100% + 24px)); }
+  to { transform: none; }
+}
+@keyframes drawer-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.drawer-panel-in { animation: drawer-sheet-up 0.32s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.drawer-backdrop-in { animation: drawer-fade 0.25s ease-out both; }
+@media (min-width: 640px) {
+  .drawer-panel-in { animation-name: drawer-slide-left; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .drawer-panel-in, .drawer-backdrop-in { animation: none; }
 }

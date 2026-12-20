@@ -18,16 +18,18 @@ import { uploadEventImage } from "@/actions/cloudinary.actions";
 import Input from "@/components/form/input/InputField";
 import TextArea from "@/components/form/input/TextArea";
 import Label from "@/components/form/Label";
-import Badge from "@/components/ui/badge/Badge";
 import Button from "@/components/ui/button/Button";
 import { Drawer } from "@/components/ui/drawer";
 import { ChatIcon, CheckCircleIcon, CopyIcon, DownloadIcon, EyeIcon, PaperPlaneIcon, PencilIcon, TrashBinIcon } from "@/icons";
-import { EVENT_STATUS_LABELS, PACK_LABELS, PLACE_LABELS, REQUEST_STATUS_LABELS, TZ, whatsappLink } from "@/lib/events/constants";
+import { EVENT_FORMAT_LABELS, EVENT_STATUS_LABELS, PACK_LABELS, eventLocationLabel, PLACE_LABELS, REQUEST_STATUS_LABELS, TZ, whatsappLink } from "@/lib/events/constants";
 import type { AdminEventRow, AdminRequestRow } from "@/lib/events/data";
 import { EVENT_STATUSES, PLACES, REQUEST_STATUSES, type EventStatus, type Place, type RequestStatus } from "@/lib/events/enums";
 import ConfirmDeleteModal from "../ConfirmDeleteModal";
 import EventFormDrawer from "../EventFormDrawer";
-import { deleteEventText, statusColor } from "../EventsClient";
+import { Breadcrumb, Empty, Panel, StatusPill, cx, pillButton, rise, searchInput, type Tone } from "@/components/platform/ui";
+import CommuneChart from "@/components/platform/CommuneChart";
+import RadialStat from "@/components/platform/RadialStat";
+import { deleteEventText } from "../EventsClient";
 
 const selectClass =
   "h-9 rounded-lg border border-gray-300 bg-transparent px-2 text-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300";
@@ -35,6 +37,9 @@ const showDate = (iso: string) => new Date(iso).toLocaleString("fr-FR", { timeZo
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("");
 const actionClass =
   "inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium text-gray-600 transition hover:bg-gray-100 hover:text-gray-900 disabled:opacity-40 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-white";
+const EVENT_TONE: Record<EventStatus, Tone> = { DRAFT: "neutral", OPEN: "success", SCHEDULED: "info", DONE: "brand", POSTPONED: "warning", CANCELLED: "error" };
+const FUNNEL_COLORS = ["bg-brand-200 dark:bg-brand-400/40", "bg-brand-300 dark:bg-brand-400/60", "bg-brand-400", "bg-brand-500", "bg-success-500"];
+const PLACE_DOT: Record<Place, string> = { GOLD: "bg-amber-400", ARGENT: "bg-slate-300", BRONZE: "bg-orange-700" };
 const PLACE_SHORT: Record<Place, string> = { GOLD: "Gold", ARGENT: "Argent", BRONZE: "Bronze" };
 const PLACE_STYLE: Record<Place, string> = {
   GOLD: "bg-amber-400 text-amber-950",
@@ -68,11 +73,49 @@ export default function EventDetailClient({ event, requests, hasWhatsapp }: { ev
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
 
-  const byCommune = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const r of requests) counts.set(r.commune, (counts.get(r.commune) ?? 0) + 1);
-    return [...counts.entries()].sort((a, b) => b[1] - a[1]);
+
+  const presentCount = event.requests.ATTENDED + event.requests.CUSTOMER;
+  const attendanceRate = event.requests.total ? Math.round((presentCount / event.requests.total) * 100) : 0;
+  const funnelRaw: Array<[string, number]> = [
+    ["Demandes", event.requests.total],
+    ["Invités", event.requests.INVITED + event.requests.CONFIRMED + event.requests.ATTENDED + event.requests.CUSTOMER],
+    ["Confirmés", event.requests.CONFIRMED + event.requests.ATTENDED + event.requests.CUSTOMER],
+    ["Présents", presentCount],
+    ["Clients", event.requests.CUSTOMER],
+  ];
+  const funnel = funnelRaw.map(([label, value]) => ({ label, value, pct: event.requests.total ? Math.round((value / event.requests.total) * 100) : 0 }));
+
+  // Répartition par commune : demandes et présents (ATTENDED ou CUSTOMER), triée par volume.
+  const communeRows = useMemo(() => {
+    const m = new Map<string, { demandes: number; presents: number }>();
+    for (const r of requests) {
+      const cur = m.get(r.commune) ?? { demandes: 0, presents: 0 };
+      cur.demandes += 1;
+      if (r.status === "ATTENDED" || r.status === "CUSTOMER") cur.presents += 1;
+      m.set(r.commune, cur);
+    }
+    return [...m.entries()].map(([commune, v]) => ({ commune, ...v })).sort((x, y) => y.demandes - x.demandes);
   }, [requests]);
+
+  const placeCounts = useMemo(() => {
+    const c = { GOLD: 0, ARGENT: 0, BRONZE: 0 } as Record<Place, number>;
+    for (const r of requests) if (r.place) c[r.place] += 1;
+    return c;
+  }, [requests]);
+
+  const start = new Date(event.startsAt);
+  const dateParts = {
+    day: start.toLocaleDateString("fr-FR", { timeZone: TZ, day: "2-digit" }),
+    month: start.toLocaleDateString("fr-FR", { timeZone: TZ, month: "short" }).replace(".", ""),
+    weekday: start.toLocaleDateString("fr-FR", { timeZone: TZ, weekday: "long" }),
+    time: start.toLocaleTimeString("fr-FR", { timeZone: TZ, hour: "2-digit", minute: "2-digit" }),
+  };
+  const [now] = useState(() => Date.now());
+  // Écart en jours calendaires à Kinshasa (et non en tranches de 24 h).
+  const dayKey = (t: number) => Date.parse(new Date(t).toLocaleDateString("en-CA", { timeZone: TZ }));
+  const daysLeft = Math.round((dayKey(start.getTime()) - dayKey(now)) / 86_400_000);
+  const countdown =
+    daysLeft > 1 ? { label: "Dans", value: `${daysLeft} jours` } : daysLeft === 1 ? { label: "C'est", value: "demain" } : daysLeft === 0 ? { label: "C'est", value: "aujourd'hui" } : { label: "Il y a", value: `${-daysLeft} jour${daysLeft < -1 ? "s" : ""}` };
 
   const visible = requests.filter(
     (r) =>
@@ -105,8 +148,8 @@ export default function EventDetailClient({ event, requests, hasWhatsapp }: { ev
     const res = await run(r.id, () => (place ? confirmRequestPlace(r.id, place) : inviteRequest(r.id)));
     if (res.success && res.data && "whatsappUrl" in (res.data as object)) {
       const url = (res.data as { whatsappUrl: string }).whatsappUrl;
-      if (tab) tab.location.href = url;
-      else window.location.href = url;
+      if (tab) tab.location.assign(url);
+      else window.location.assign(url);
     } else tab?.close();
   };
 
@@ -149,98 +192,202 @@ export default function EventDetailClient({ event, requests, hasWhatsapp }: { ev
     router.refresh();
   };
 
-  const stats: Array<[string, number]> = [
-    ["Demandes", event.requests.total],
-    ["Invites", event.requests.INVITED + event.requests.CONFIRMED + event.requests.ATTENDED + event.requests.CUSTOMER],
-    ["Confirmes", event.requests.CONFIRMED + event.requests.ATTENDED + event.requests.CUSTOMER],
-    ["Presents", event.requests.ATTENDED + event.requests.CUSTOMER],
-    ["Clients", event.requests.CUSTOMER],
-  ];
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <Link href="/platform/evenements" className="text-sm text-gray-500 hover:text-brand-500">Evenements</Link>
-          <h1 className="mt-1 text-xl font-semibold text-gray-800 dark:text-white/90">{event.title}</h1>
-          <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-gray-500">
-            <Badge size="sm" color={statusColor[event.status]}>{EVENT_STATUS_LABELS[event.status]}</Badge>
-            {[event.edition, `Pack ${PACK_LABELS[event.pack]}`, event.commune, showDate(event.startsAt), event.promoCode ? `Code ${event.promoCode}` : "Aucun code promo"]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
+    <div className="space-y-5 sm:space-y-6">
+      {/* ── En-tête : fil d'Ariane, titre, actions en pilules ─────────────── */}
+      <div className="platform-rise flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
+        <div className="min-w-0">
+          <div className="-ml-2 mb-3">
+            <Breadcrumb items={[{ label: "Supervision", href: "/platform" }, { label: "Événements", href: "/platform/evenements" }, { label: event.title }]} />
+          </div>
+          <h1 className="text-[28px] font-light leading-tight tracking-tight text-gray-900 dark:text-white sm:text-[36px]">{event.title}</h1>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
+            <StatusPill tone={EVENT_TONE[event.status]}>{EVENT_STATUS_LABELS[event.status]}</StatusPill>
+            <StatusPill tone="brand" dot={false}>
+              Pack {PACK_LABELS[event.pack]}
+            </StatusPill>
+            <StatusPill tone={event.format === "WEBINAIRE" ? "info" : "neutral"} dot={false}>
+              {EVENT_FORMAT_LABELS[event.format]}
+            </StatusPill>
+            <span>{[event.edition, event.promoCode ? `Code ${event.promoCode}` : "Aucun code promo"].filter(Boolean).join(" · ")}</span>
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Link href={`/evenements/${event.slug}`} target="_blank" className="inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm text-gray-700 ring-1 ring-gray-300 hover:bg-gray-50 dark:text-gray-300 dark:ring-gray-700">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href={`/evenements/${event.slug}`} target="_blank" className={pillButton.ghost}>
             <EyeIcon className="h-4 w-4" /> Page publique
           </Link>
-          <Button variant="outline" startIcon={<DownloadIcon />} loading={busy === "export"} onClick={downloadExcel}>Exporter Excel</Button>
-          <Button variant="outline" startIcon={<PencilIcon />} onClick={() => setEditOpen(true)}>Modifier</Button>
-          <Button variant="outline" startIcon={<TrashBinIcon />} onClick={() => askDelete({ kind: "event" })}>Supprimer</Button>
+          <button type="button" disabled={busy === "export"} onClick={downloadExcel} className={pillButton.ghost}>
+            <DownloadIcon className="h-4 w-4" /> {busy === "export" ? "Export…" : "Exporter Excel"}
+          </button>
+          <button type="button" onClick={() => setEditOpen(true)} className={pillButton.primary}>
+            <span className={pillButton.primaryIcon}>
+              <PencilIcon />
+            </span>
+            Modifier
+          </button>
+          <button
+            type="button"
+            onClick={() => askDelete({ kind: "event" })}
+            aria-label="Supprimer l'événement"
+            title="Supprimer l'événement"
+            className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-gray-500 ring-1 ring-gray-200/70 transition hover:bg-error-50 hover:text-error-600 dark:bg-white/[0.05] dark:text-gray-300 dark:ring-white/10 dark:hover:bg-error-500/10"
+          >
+            <TrashBinIcon className="h-4 w-4" />
+          </button>
         </div>
       </div>
 
-      {notice && <p className={`text-sm ${notice.ok ? "text-success-600" : "text-error-500"}`}>{notice.text}</p>}
+      {notice && (
+        <p className={cx("rounded-2xl px-4 py-3 text-sm", notice.ok ? "bg-success-50 text-success-700 dark:bg-success-500/10 dark:text-success-400" : "bg-error-50 text-error-700 dark:bg-error-500/10 dark:text-error-400")}>
+          {notice.text}
+        </p>
+      )}
       {!hasWhatsapp && (
-        <p className="rounded-xl bg-warning-50 px-4 py-3 text-sm text-warning-700">
-          NEXT_PUBLIC_ELMES_WHATSAPP n&apos;est pas configure : le bouton « Confirmer sur WhatsApp » est masque sur la page publique.
+        <p className="rounded-2xl bg-warning-50 px-4 py-3 text-sm text-warning-700 dark:bg-warning-500/10 dark:text-warning-400">
+          NEXT_PUBLIC_ELMES_WHATSAPP n&apos;est pas configuré : le bouton « Confirmer sur WhatsApp » est masqué sur la page publique.
         </p>
       )}
 
-      <section className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
-        <h2 className="text-sm font-semibold text-gray-800 dark:text-white/90">Statut de l&apos;evenement</h2>
-        <p className="mt-1 text-xs text-gray-500">Brouillon : invisible. Ouvert : demandes acceptees. Programme : demandes closes, invitations en cours. Termine : galerie et remerciements affiches.</p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {EVENT_STATUSES.map((s) => (
-            <button
-              key={s}
-              disabled={busy === "event" || s === event.status}
-              onClick={() => changeStatus(s)}
-              className={`rounded-lg px-3 py-1.5 text-sm ${s === event.status ? "bg-brand-500 text-white" : "text-gray-600 ring-1 ring-gray-200 hover:bg-gray-50 dark:text-gray-300 dark:ring-gray-700"}`}
-            >
-              {EVENT_STATUS_LABELS[s]}
-            </button>
-          ))}
+      {/* ── Rangée 1 : carte héros (date) + entonnoir ─────────────────────── */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div
+          style={rise(1)}
+          className="platform-rise relative flex flex-col justify-between overflow-hidden rounded-[26px] bg-gradient-to-br from-brand-500 via-[#1A5BB8] to-brand-400 p-6 text-white shadow-[0_20px_40px_-18px_rgba(18,74,153,0.75)] lg:col-span-4"
+        >
+          <span aria-hidden="true" className="pointer-events-none absolute -right-12 -top-14 h-48 w-48 rounded-full bg-white/10" />
+          <span aria-hidden="true" className="pointer-events-none absolute -bottom-16 right-12 h-40 w-40 rounded-full bg-white/[0.07]" />
+          <div className="relative flex items-start gap-4">
+            <div className="flex h-20 w-20 shrink-0 flex-col items-center justify-center rounded-3xl bg-white/15 ring-1 ring-white/25">
+              <span className="num text-[34px] font-light leading-none">{dateParts.day}</span>
+              <span className="mt-1 text-xs uppercase tracking-wide text-white/80">{dateParts.month}</span>
+            </div>
+            <div className="min-w-0 pt-1">
+              <p className="text-sm text-white/75">{dateParts.weekday}</p>
+              <p className="num text-2xl font-light">{dateParts.time}</p>
+              <p className="mt-1 truncate text-sm text-white/80">{eventLocationLabel(event)}</p>
+            </div>
+          </div>
+          <div className="relative mt-6 flex items-end justify-between gap-3">
+            <div>
+              <p className="text-xs text-white/70">{countdown.label}</p>
+              <p className="num text-[34px] font-light leading-none">{countdown.value}</p>
+            </div>
+            <div className="text-right">
+              <p className="text-xs text-white/70">Demandes reçues</p>
+              <p className="num text-[34px] font-light leading-none">{event.requests.total}</p>
+            </div>
+          </div>
+        </div>
+
+        <Panel index={2} title="Parcours des inscrits" subtitle="De la demande au client converti" className="lg:col-span-8">
+          <div className="grid grid-cols-5 items-end gap-2 sm:gap-3">
+            {funnel.map((f, i) => (
+              <div key={f.label} className="flex flex-col items-center">
+                <p className="num text-xl font-light text-gray-900 dark:text-white sm:text-2xl">{f.value}</p>
+                <p className="mb-2 text-[11px] text-gray-500 dark:text-gray-400">{f.pct}%</p>
+                <div className="flex h-36 w-full items-end overflow-hidden rounded-2xl bg-gray-50 dark:bg-white/[0.04]">
+                  <div
+                    className={cx("w-full rounded-2xl transition-[height] duration-700", FUNNEL_COLORS[i])}
+                    style={{ height: `${Math.max(f.value ? 8 : 0, f.pct)}%` }}
+                  />
+                </div>
+                <p className="mt-2 truncate text-center text-xs text-gray-600 dark:text-gray-300">{f.label}</p>
+              </div>
+            ))}
+          </div>
+        </Panel>
+      </div>
+
+      {/* ── Rangée 2 : graphique par commune + taux de présence ───────────── */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <Panel
+          index={3}
+          title="Demandes par commune ou territoire"
+          subtitle={filterCommune ? `Filtre actif : ${filterCommune}` : "Cliquez sur une commune pour filtrer les demandes"}
+          action={
+            filterCommune ? (
+              <button type="button" onClick={() => setFilterCommune("")} className={cx(pillButton.ghost, "h-9 px-4")}>
+                Tout afficher
+              </button>
+            ) : undefined
+          }
+          className="lg:col-span-8"
+        >
+          {communeRows.length === 0 ? (
+            <Empty icon={<ChatIcon />} title="Pas encore de demande" hint="La répartition par commune apparaîtra dès les premières demandes d'invitation." />
+          ) : (
+            <div className="-mx-2">
+              <CommuneChart rows={communeRows} active={filterCommune} onSelect={(c) => setFilterCommune(filterCommune === c ? "" : c)} />
+            </div>
+          )}
+        </Panel>
+
+        <Panel index={4} title="Taux de présence" subtitle="Présents rapportés aux demandes" className="lg:col-span-4">
+          <div className="flex justify-center pt-1">
+            <RadialStat percent={attendanceRate} label="présents" gauge size={200} />
+          </div>
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            {PLACES.map((p) => (
+              <div key={p} className="rounded-2xl bg-gray-50 px-3 py-3 dark:bg-white/[0.04]">
+                <p className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+                  <span className={cx("h-2 w-2 rounded-full", PLACE_DOT[p])} />
+                  {PLACE_SHORT[p]}
+                </p>
+                <p className="num mt-1 text-xl font-light text-gray-900 dark:text-white">{placeCounts[p]}</p>
+              </div>
+            ))}
+          </div>
+          <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">Places attribuées par catégorie.</p>
+        </Panel>
+      </div>
+
+      {/* ── Statut de l'événement ─────────────────────────────────────────── */}
+      <Panel
+        index={5}
+        title="Statut de l'événement"
+        subtitle="Brouillon : invisible. Ouvert : demandes acceptées. Programmé : demandes closes, invitations en cours. Terminé : galerie et remerciements affichés."
+      >
+        <div className="flex flex-wrap gap-1 rounded-full bg-gray-100 p-1 dark:bg-white/[0.05] sm:inline-flex">
+          {EVENT_STATUSES.map((s) => {
+            const current = s === event.status;
+            return (
+              <button
+                key={s}
+                disabled={busy === "event" || current}
+                onClick={() => changeStatus(s)}
+                className={cx(
+                  "h-9 rounded-full px-4 text-sm transition",
+                  current ? "bg-brand-500 text-white shadow-[0_6px_14px_-6px_rgba(18,74,153,0.7)]" : "text-gray-600 hover:bg-white hover:text-gray-900 dark:text-gray-300 dark:hover:bg-white/10 dark:hover:text-white"
+                )}
+              >
+                {EVENT_STATUS_LABELS[s]}
+              </button>
+            );
+          })}
         </div>
         {statusTarget && (
           <div className="mt-4 space-y-3">
             <Label>Message aux inscrits ({EVENT_STATUS_LABELS[statusTarget]}) *</Label>
-            <TextArea rows={2} value={statusMessage} onChange={setStatusMessage} placeholder="Ex. Reporte au samedi 14 mars, meme lieu. Votre invitation reste valable." />
+            <TextArea rows={2} value={statusMessage} onChange={setStatusMessage} placeholder="Ex. Reporté au samedi 14 mars, même lieu. Votre invitation reste valable." />
             <div className="flex gap-2">
               <Button size="sm" loading={busy === "event"} onClick={() => changeStatus(statusTarget)}>Confirmer</Button>
               <Button size="sm" variant="outline" onClick={() => setStatusTarget(null)}>Annuler</Button>
             </div>
           </div>
         )}
-      </section>
+      </Panel>
 
-      <section className="grid gap-3 sm:grid-cols-5">
-        {stats.map(([label, value]) => (
-          <div key={label} className="rounded-2xl border border-gray-200 bg-white px-4 py-3 dark:border-gray-800 dark:bg-white/[0.03]">
-            <p className="text-xs text-gray-500">{label}</p>
-            <p className="text-2xl font-semibold text-gray-800 dark:text-white/90">{value}</p>
+      <section style={rise(6)} className="platform-rise overflow-hidden rounded-[26px] bg-white shadow-[0_1px_2px_rgba(16,43,80,0.04),0_8px_24px_-12px_rgba(16,43,80,0.08)] dark:bg-white/[0.04] dark:shadow-none">
+        <div className="flex flex-wrap items-center gap-3 p-5 sm:p-6">
+          <div className="mr-auto">
+            <h2 className="text-[17px] font-normal text-gray-900 dark:text-white">Demandes d&apos;invitation</h2>
+            <p className="mt-0.5 text-sm text-gray-500 dark:text-gray-400">
+              {visible.length} affichée{visible.length > 1 ? "s" : ""} sur {requests.length}
+            </p>
           </div>
-        ))}
-      </section>
-
-      {byCommune.length > 0 && (
-        <section className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
-          <h2 className="text-sm font-semibold text-gray-800 dark:text-white/90">Demandes par commune</h2>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {byCommune.map(([commune, count]) => (
-              <button key={commune} onClick={() => setFilterCommune(filterCommune === commune ? "" : commune)} className={`rounded-full px-3 py-1 text-sm ${filterCommune === commune ? "bg-brand-500 text-white" : "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300"}`}>
-                {commune} · {count}
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-
-      <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
-        <div className="flex flex-wrap items-center gap-3 border-b border-gray-100 p-4 dark:border-gray-800">
-          <h2 className="mr-auto text-sm font-semibold text-gray-800 dark:text-white/90">Demandes d&apos;invitation ({visible.length})</h2>
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Nom, numero, activite" className={`${selectClass} w-48`} />
-          <select className={selectClass} value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Nom, numéro, activité" aria-label="Rechercher une demande" className={cx(searchInput, "w-full pl-4 sm:w-56")} />
+          <select className={cx(selectClass, "h-11 rounded-full px-4")} value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} aria-label="Filtrer par statut">
             <option value="">Tous les statuts</option>
             {REQUEST_STATUSES.map((s) => <option key={s} value={s}>{REQUEST_STATUS_LABELS[s]}</option>)}
           </select>

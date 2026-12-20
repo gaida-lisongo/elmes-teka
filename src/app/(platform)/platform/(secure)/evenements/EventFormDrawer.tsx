@@ -9,13 +9,14 @@ import TextArea from "@/components/form/input/TextArea";
 import Label from "@/components/form/Label";
 import Button from "@/components/ui/button/Button";
 import { Drawer } from "@/components/ui/drawer";
-import { KINSHASA_COMMUNES, PACK_LABELS, TZ } from "@/lib/events/constants";
+import LocalitySelect from "@/components/events/LocalitySelect";
+import { EVENT_FORMAT_LABELS, PACK_LABELS, TZ } from "@/lib/events/constants";
 import type { AdminEventRow } from "@/lib/events/data";
-import { EVENT_PACKS } from "@/lib/events/enums";
+import { EVENT_FORMATS, EVENT_PACKS } from "@/lib/events/enums";
 
 const STEPS = [
   { title: "L'article", hint: "Le titre court et intrigant, l'accroche du flyer et le pack présenté.", fields: ["title", "slug", "pack"] },
-  { title: "Date et lieu", hint: "La commune est publique. L'adresse exacte n'est envoyée qu'aux invités.", fields: ["date", "durationMinutes", "commune", "seats"] },
+  { title: "Date et lieu", hint: "Présentiel : le lieu est public, l'adresse exacte n'est envoyée qu'aux invités. Webinaire : le lien n'est envoyé qu'aux invités.", fields: ["date", "durationMinutes", "format", "province", "commune", "meetingUrl", "seats"] },
   { title: "Contenu", hint: "Une idée par ligne. Programme : « 0:05 | Problème ».", fields: ["promoCode", "coverUrl"] },
 ] as const;
 
@@ -33,7 +34,8 @@ const slugify = (value: string) =>
 
 const emptyForm = (): EventInput => ({
   slug: "", title: "", tagline: "", edition: "", pack: "STARTER", summary: "", story: "", highlights: "", programme: "", criteria: "",
-  date: "", time: "16:00", durationMinutes: "90", commune: "", venueName: "", venueAddress: "", seats: "30", promoCode: "", coverUrl: "",
+  date: "", time: "16:00", durationMinutes: "90", format: "PRESENTIEL", province: "Kinshasa", commune: "", venueName: "", venueAddress: "", meetingUrl: "",
+  seats: "30", promoCode: "", coverUrl: "",
 });
 
 export function eventToForm(e: AdminEventRow): EventInput {
@@ -45,7 +47,8 @@ export function eventToForm(e: AdminEventRow): EventInput {
     criteria: e.criteria.join("\n"),
     date: start.toLocaleDateString("en-CA", { timeZone: TZ }),
     time: start.toLocaleTimeString("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit" }),
-    durationMinutes: String(e.durationMinutes), commune: e.commune, venueName: e.venueName, venueAddress: e.venueAddress,
+    durationMinutes: String(e.durationMinutes), format: e.format, province: e.province, commune: e.commune,
+    venueName: e.venueName, venueAddress: e.venueAddress, meetingUrl: e.meetingUrl,
     seats: String(e.seats), promoCode: e.promoCode ?? "", coverUrl: e.coverUrl ?? "",
   };
 }
@@ -72,7 +75,8 @@ export default function EventFormDrawer({ open, onClose, event }: { open: boolea
       if (!/^[a-z0-9-]{3,80}$/.test(form.slug)) next.slug = "Lettres minuscules, chiffres et tirets.";
     } else if (step === 1) {
       if (!form.date || !form.time) next.date = "Date et heure obligatoires.";
-      if (!form.commune) next.commune = "Choisissez la commune.";
+      if (!form.province) next.province = "Choisissez la province.";
+      if (form.format !== "WEBINAIRE" && !form.commune) next.commune = "Choisissez la commune, la ville ou le territoire.";
       if (!(Number(form.seats) >= 1)) next.seats = "Au moins 1 place.";
       if (!(Number(form.durationMinutes) >= 15)) next.durationMinutes = "15 minutes minimum.";
     }
@@ -169,28 +173,53 @@ export default function EventFormDrawer({ open, onClose, event }: { open: boolea
                 <Input type="number" min="15" value={String(form.durationMinutes)} onChange={(e) => update("durationMinutes", e.target.value)} error={!!errors.durationMinutes} hint={errors.durationMinutes} />
               </div>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <Label>Commune *</Label>
-                <select className={selectClass} value={form.commune} onChange={(e) => update("commune", e.target.value)}>
-                  <option value="">Choisir...</option>
-                  {KINSHASA_COMMUNES.map((c) => <option key={c} value={c}>{c}</option>)}
-                </select>
-                {errors.commune && <p className="mt-1.5 text-xs text-error-500">{errors.commune}</p>}
-              </div>
-              <div>
-                <Label>Places *</Label>
-                <Input type="number" min="1" value={String(form.seats)} onChange={(e) => update("seats", e.target.value)} error={!!errors.seats} hint={errors.seats} />
-              </div>
-            </div>
             <div>
-              <Label>Nom de la salle</Label>
-              <Input value={form.venueName} onChange={(e) => update("venueName", e.target.value)} placeholder="Salle polyvalente ..." hint="Visible uniquement par les invites." />
+              <Label>Type d&apos;événement *</Label>
+              <div className="grid grid-cols-2 gap-2 rounded-2xl bg-gray-100 p-1 dark:bg-white/[0.05]">
+                {EVENT_FORMATS.map((f) => (
+                  <button
+                    key={f}
+                    type="button"
+                    onClick={() => update("format", f)}
+                    aria-pressed={form.format === f}
+                    className={`h-10 rounded-xl text-sm transition ${form.format === f ? "bg-white text-gray-900 shadow-[0_1px_3px_rgba(16,43,80,0.12)] dark:bg-white/15 dark:text-white" : "text-gray-500 hover:text-gray-800 dark:text-gray-400"}`}
+                  >
+                    {EVENT_FORMAT_LABELS[f]}
+                  </button>
+                ))}
+              </div>
             </div>
+            <LocalitySelect
+              province={form.province ?? ""}
+              locality={form.commune}
+              onProvince={(v) => update("province", v)}
+              onLocality={(v) => update("commune", v)}
+              selectClass={selectClass}
+              provinceLabel={form.format === "WEBINAIRE" ? "Province cible *" : "Province *"}
+              error={errors.commune || errors.province}
+              disabledLocality={form.format === "WEBINAIRE"}
+            />
             <div>
-              <Label>Adresse exacte</Label>
-              <Input value={form.venueAddress} onChange={(e) => update("venueAddress", e.target.value)} placeholder="Avenue, numero, reperes" hint="Jamais affichee sur la page publique." />
+              <Label>Places *</Label>
+              <Input type="number" min="1" value={String(form.seats)} onChange={(e) => update("seats", e.target.value)} error={!!errors.seats} hint={errors.seats} />
             </div>
+            {form.format === "WEBINAIRE" ? (
+              <div>
+                <Label>Lien du webinaire</Label>
+                <Input value={form.meetingUrl ?? ""} onChange={(e) => update("meetingUrl", e.target.value)} placeholder="https://meet.google.com/..." error={!!errors.meetingUrl} hint={errors.meetingUrl || "Envoyé uniquement aux invités, jamais affiché sur la page publique."} />
+              </div>
+            ) : (
+              <>
+                <div>
+                  <Label>Nom de la salle</Label>
+                  <Input value={form.venueName} onChange={(e) => update("venueName", e.target.value)} placeholder="Salle polyvalente ..." hint="Visible uniquement par les invites." />
+                </div>
+                <div>
+                  <Label>Adresse exacte</Label>
+                  <Input value={form.venueAddress} onChange={(e) => update("venueAddress", e.target.value)} placeholder="Avenue, numero, reperes" hint="Jamais affichee sur la page publique." />
+                </div>
+              </>
+            )}
           </>
         )}
 

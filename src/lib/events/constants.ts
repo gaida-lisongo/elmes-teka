@@ -1,12 +1,22 @@
-import type { EventPack, EventStatus, Place, RequestStatus } from "@/lib/events/enums";
+import type { EventFormat, EventPack, EventStatus, Place, RequestStatus } from "@/lib/events/enums";
+import { findProvince } from "@/lib/geo/rdc";
 
 /* Constantes partagées serveur / client du module Événements (aucun secret ici). */
 
-export const KINSHASA_COMMUNES = [
-  "Bandalungwa", "Barumbu", "Bumbu", "Gombe", "Kalamu", "Kasa-Vubu", "Kimbanseke", "Kinshasa",
-  "Kintambo", "Kisenso", "Lemba", "Limete", "Lingwala", "Makala", "Maluku", "Masina",
-  "Matete", "Mont-Ngafula", "Ndjili", "Ngaba", "Ngaliema", "Ngiri-Ngiri", "Nsele", "Selembao",
-] as const;
+/** Communes de Kinshasa (conservé pour compatibilité ; la liste complète est dans @/lib/geo/rdc). */
+export const KINSHASA_COMMUNES: readonly string[] = findProvince("Kinshasa")?.villes ?? [];
+
+export const EVENT_FORMAT_LABELS: Record<EventFormat, string> = {
+  PRESENTIEL: "Présentiel",
+  WEBINAIRE: "Webinaire",
+};
+
+/** Lieu lisible d'un événement : « Gombe, Kinshasa », « Territoire de Masisi, Nord-Kivu » ou « En ligne ». */
+export function eventLocationLabel(e: { format?: EventFormat | null; province?: string | null; commune?: string | null }): string {
+  if (e.format === "WEBINAIRE") return "En ligne (webinaire)";
+  const province = e.province || "Kinshasa";
+  return e.commune && e.commune !== province ? `${e.commune}, ${province}` : province;
+}
 
 export const SELLER_RANGES = ["Je vends seul", "1 à 2 vendeurs", "3 à 5 vendeurs", "Plus de 5 vendeurs"] as const;
 export const STORE_RANGES = ["1 boutique", "2 boutiques", "3 boutiques ou plus"] as const;

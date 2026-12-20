@@ -6,7 +6,8 @@ import PlatformPromo from "@/lib/models/PlatformPromo";
 import Promotion from "@/lib/models/Promotion";
 import Store from "@/lib/models/Store";
 import { Tenant, User } from "@/lib/models/User";
-import { countPaidReferrals } from "@/lib/payments/pricing";
+import { Types } from "mongoose";
+import { PARRAIN_MAX_REDUCTION, PARRAIN_STEP, countPaidReferrals, parrainReduction } from "@/lib/payments/pricing";
 import connectToDb from "@/lib/utils/db";
 
 /* Données de supervision pour l'administrateur de la plateforme (toutes entreprises). */
@@ -14,6 +15,7 @@ import connectToDb from "@/lib/utils/db";
 export interface PlatformPaymentRow {
   id: string;
   kind: "ABONNEMENT" | "RECHARGE_SMS";
+  tenantId: string | null;
   tenant: string;
   label: string;
   amount: number;
@@ -30,14 +32,25 @@ export interface PlatformOverview {
   exercises: { pending: number; active: number; completed: number };
   revenue: Array<{ currency: string; amount: number; count: number }>;
   payments: PlatformPaymentRow[];
-  topReferrers: Array<{ tenant: string; code: string | null; total: number; paid: number }>;
+  /** 12 derniers mois, du plus ancien au plus récent : inscriptions et abonnements payés par devise (jamais convertis). */
+  monthly: Array<{ key: string; signups: number; revenue: { USD: number; CDF: number } }>;
+}
+
+function lastMonthKeys(n: number): string[] {
+  const now = new Date();
+  return Array.from({ length: n }, (_, i) => {
+    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (n - 1 - i), 1));
+    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+  });
 }
 
 export async function getPlatformOverview(): Promise<PlatformOverview> {
   await connectToDb();
   const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+  const months = lastMonthKeys(12);
+  const monthsStart = new Date(`${months[0]}-01T00:00:00Z`);
 
-  const [tenantsTotal, tenantsRecent, tenantsReferred, stores, exerciseGroups, revenue, annees, recharges, referrerGroups] =
+  const [tenantsTotal, tenantsRecent, tenantsReferred, stores, exerciseGroups, revenue, annees, recharges, signupMonths, revenueMonths] =
     await Promise.all([
       Tenant.countDocuments(),
       Tenant.countDocuments({ createdAt: { $gte: since } }),
@@ -59,17 +72,31 @@ export async function getPlatformOverview(): Promise<PlatformOverview> {
         { $sort: { "recharges.createdAt": -1 } },
         { $limit: 20 },
         { $lookup: { from: "tenants", localField: "tenantId", foreignField: "_id", as: "tenant" } },
-        { $project: { code: 1, recharges: 1, tenant: { $arrayElemAt: ["$tenant.designation", 0] } } },
+        { $project: { code: 1, recharges: 1, tenantId: 1, tenant: { $arrayElemAt: ["$tenant.designation", 0] } } },
       ]),
       Tenant.aggregate([
-        { $match: { referredBy: { $ne: null } } },
-        { $group: { _id: "$referredBy", total: { $sum: 1 } } },
-        { $sort: { total: -1 } },
-        { $limit: 10 },
-        { $lookup: { from: "tenants", localField: "_id", foreignField: "_id", as: "parrain" } },
-        { $project: { total: 1, designation: { $arrayElemAt: ["$parrain.designation", 0] }, code: { $arrayElemAt: ["$parrain.referralCode", 0] } } },
+        { $match: { createdAt: { $gte: monthsStart } } },
+        { $group: { _id: { $dateToString: { format: "%Y-%m", date: "$createdAt" } }, count: { $sum: 1 } } },
+      ]),
+      Annee.aggregate([
+        { $match: { "provider.status": "PAID", "provider.amount": { $gt: 0 }, updatedAt: { $gte: monthsStart } } },
+        {
+          $group: {
+            _id: { m: { $dateToString: { format: "%Y-%m", date: "$updatedAt" } }, c: "$provider.currency" },
+            amount: { $sum: "$provider.amount" },
+          },
+        },
       ]),
     ]);
+
+  const signupsBy = Object.fromEntries(signupMonths.map((g: { _id: string; count: number }) => [g._id, g.count]));
+  const monthly = months.map((key) => {
+    const rev = { USD: 0, CDF: 0 };
+    for (const g of revenueMonths as Array<{ _id: { m: string; c: string }; amount: number }>) {
+      if (g._id.m === key && (g._id.c === "USD" || g._id.c === "CDF")) rev[g._id.c] += g.amount;
+    }
+    return { key, signups: signupsBy[key] ?? 0, revenue: rev };
+  });
 
   const byStatus = Object.fromEntries(exerciseGroups.map((g: { _id: string; count: number }) => [g._id, g.count]));
 
@@ -77,6 +104,7 @@ export async function getPlatformOverview(): Promise<PlatformOverview> {
     ...annees.map((a) => ({
       id: a._id.toString(),
       kind: "ABONNEMENT" as const,
+      tenantId: (a.tenantId as unknown as { _id?: { toString(): string } })?._id?.toString() ?? null,
       tenant: (a.tenantId as unknown as { designation?: string })?.designation ?? "-",
       label: `Exercice ${a.debut.getFullYear()}`,
       amount: a.provider?.amount ?? 0,
@@ -86,9 +114,10 @@ export async function getPlatformOverview(): Promise<PlatformOverview> {
       orderNumber: a.provider?.orderNumber ?? null,
       date: (a.updatedAt as Date).toISOString(),
     })),
-    ...recharges.map((r: { _id: unknown; code: string; tenant?: string; recharges: { orderNumber: string; credits: number; amount: number; currency: string; status: string; createdAt: Date } }) => ({
+    ...recharges.map((r: { _id: unknown; code: string; tenantId?: unknown; tenant?: string; recharges: { orderNumber: string; credits: number; amount: number; currency: string; status: string; createdAt: Date } }) => ({
       id: `${String(r._id)}-${r.recharges.orderNumber}`,
       kind: "RECHARGE_SMS" as const,
+      tenantId: r.tenantId ? String(r.tenantId) : null,
       tenant: r.tenant ?? "-",
       label: `${r.recharges.credits} credits SMS (${r.code})`,
       amount: r.recharges.amount,
@@ -102,22 +131,13 @@ export async function getPlatformOverview(): Promise<PlatformOverview> {
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, 40);
 
-  const topReferrers = await Promise.all(
-    referrerGroups.map(async (g: { _id: { toString(): string }; total: number; designation?: string; code?: string }) => ({
-      tenant: g.designation ?? "-",
-      code: g.code ?? null,
-      total: g.total,
-      paid: await countPaidReferrals(g._id.toString()),
-    }))
-  );
-
   return {
     tenants: { total: tenantsTotal, last30Days: tenantsRecent, referred: tenantsReferred },
     stores,
     exercises: { pending: byStatus.PENDING ?? 0, active: byStatus.ACTIVE ?? 0, completed: byStatus.COMPLETED ?? 0 },
     revenue: revenue.map((r: { _id: string; amount: number; count: number }) => ({ currency: r._id, amount: r.amount, count: r.count })),
     payments,
-    topReferrers,
+    monthly,
   };
 }
 
@@ -404,6 +424,187 @@ export async function getPlatformDashboard(): Promise<PlatformDashboard> {
     activePromos,
     upcomingEvents: events.map((e) => ({ id: e._id.toString(), title: e.title, startsAt: e.startsAt.toISOString(), status: e.status })),
   };
+}
+
+/* ── Fiche détail d'une entreprise (console admin) ─────────────────────── */
+
+export interface TenantPaymentEntry {
+  id: string;
+  kind: "ABONNEMENT" | "CHANGEMENT_PLAN" | "RECHARGE_SMS";
+  label: string;
+  amount: number;
+  currency: string;
+  status: string;
+  discount: string | null;
+  orderNumber: string | null;
+  date: string;
+}
+
+export interface TenantDetail {
+  tenant: {
+    id: string;
+    designation: string;
+    email: string;
+    telephone: string;
+    status: string;
+    plan: string;
+    nRef: string;
+    matricule: string;
+    createdAt: string;
+    signupPromoCode: string | null;
+  };
+  stores: Array<{ id: string; designation: string }>;
+  exercises: Array<{ id: string; debut: string; fin: string; plan: string; status: string; paymentStatus: string; active: boolean }>;
+  payments: TenantPaymentEntry[];
+  /** Total payé, par devise (jamais converti). */
+  paidTotals: Array<{ currency: string; amount: number; count: number }>;
+  referral: {
+    code: string | null;
+    parrain: { id: string; designation: string } | null;
+    filleuls: Array<{ id: string; designation: string; createdAt: string; paying: boolean }>;
+    paidReferrals: number;
+    reduction: number;
+    maxReduction: number;
+    step: number;
+  };
+}
+
+const iso = (d: unknown): string => (d instanceof Date ? d.toISOString() : d ? new Date(String(d)).toISOString() : new Date(0).toISOString());
+
+export async function getTenantDetail(id: string): Promise<TenantDetail | null> {
+  if (!Types.ObjectId.isValid(id)) return null;
+  await connectToDb();
+  const tenantId = new Types.ObjectId(id);
+
+  const t = await Tenant.findById(tenantId)
+    .select("designation email telephone status nRef preferredPlan activeAnneeId createdAt userId referralCode referredBy signupPromoCode")
+    .lean();
+  if (!t) return null;
+
+  const [user, stores, annees, promos, parrain, filleuls, paidReferrals] = await Promise.all([
+    User.findById(t.userId).select("matricule").lean(),
+    Store.find({ tenantId }).select("designation").sort({ designation: 1 }).lean(),
+    Annee.find({ tenantId }).select("debut fin plan status provider upgrade upgradeHistory createdAt updatedAt").sort({ debut: -1 }).lean(),
+    Promotion.find({ tenantId, "recharges.0": { $exists: true } }).select("code recharges").lean(),
+    t.referredBy ? Tenant.findById(t.referredBy).select("designation").lean() : Promise.resolve(null),
+    Tenant.find({ referredBy: tenantId }).select("designation createdAt").sort({ createdAt: -1 }).lean(),
+    countPaidReferrals(id),
+  ]);
+
+  const payingFilleuls = filleuls.length
+    ? (await Annee.distinct("tenantId", { tenantId: { $in: filleuls.map((f) => f._id) }, "provider.status": "PAID", "provider.amount": { $gt: 0 } })).map(String)
+    : [];
+
+  const payments: TenantPaymentEntry[] = [];
+  for (const a of annees) {
+    const year = new Date(a.debut).getFullYear();
+    if (a.provider?.orderNumber || (a.provider?.amount ?? 0) > 0) {
+      payments.push({
+        id: `${a._id}-abo`,
+        kind: "ABONNEMENT",
+        label: `Abonnement${a.plan ? ` ${a.plan}` : ""} · exercice ${year}`,
+        amount: a.provider?.amount ?? 0,
+        currency: a.provider?.currency ?? "USD",
+        status: a.provider?.status ?? "PENDING",
+        discount: a.provider?.discountPercent ? `-${a.provider.discountPercent} % (${a.provider.promoCode ?? a.provider.discountSource})` : null,
+        orderNumber: a.provider?.orderNumber ?? null,
+        date: iso(a.provider?.paidAt ?? a.updatedAt),
+      });
+    }
+    const upgrades = [...(a.upgradeHistory ?? []), ...(a.upgrade ? [a.upgrade] : [])];
+    upgrades.forEach((u, i) => {
+      payments.push({
+        id: `${a._id}-up-${u.reference ?? i}`,
+        kind: "CHANGEMENT_PLAN",
+        label: `Passage ${u.from ?? a.plan ? `${u.from ?? a.plan} → ` : "au plan "}${u.target} · exercice ${year}`,
+        amount: u.amount,
+        currency: u.currency ?? "USD",
+        status: u.status,
+        discount: null,
+        orderNumber: u.orderNumber ?? null,
+        date: iso(u.paidAt ?? u.createdAt ?? a.updatedAt),
+      });
+    });
+  }
+  for (const promo of promos) {
+    for (const r of promo.recharges ?? []) {
+      payments.push({
+        id: `${promo._id}-${r.orderNumber}`,
+        kind: "RECHARGE_SMS",
+        label: `${r.credits} crédits SMS · ${promo.code}`,
+        amount: r.amount,
+        currency: r.currency,
+        status: r.status,
+        discount: null,
+        orderNumber: r.orderNumber,
+        date: iso(r.paidAt ?? r.createdAt),
+      });
+    }
+  }
+  payments.sort((x, y) => y.date.localeCompare(x.date));
+
+  const totals = new Map<string, { amount: number; count: number }>();
+  for (const p of payments) {
+    if (p.status !== "PAID" || p.amount <= 0) continue;
+    const cur = totals.get(p.currency) ?? { amount: 0, count: 0 };
+    totals.set(p.currency, { amount: cur.amount + p.amount, count: cur.count + 1 });
+  }
+
+  const activeId = t.activeAnneeId?.toString();
+  return {
+    tenant: {
+      id,
+      designation: t.designation,
+      email: t.email,
+      telephone: t.telephone,
+      status: t.status,
+      plan: t.preferredPlan ?? "STARTER",
+      nRef: t.nRef,
+      matricule: (user as { matricule?: string } | null)?.matricule ?? "-",
+      createdAt: iso(t.createdAt),
+      signupPromoCode: t.signupPromoCode ?? null,
+    },
+    stores: stores.map((st) => ({ id: st._id.toString(), designation: st.designation })),
+    exercises: annees.map((a) => ({
+      id: a._id.toString(),
+      debut: iso(a.debut),
+      fin: iso(a.fin),
+      plan: a.plan ?? "",
+      status: a.status,
+      paymentStatus: a.provider?.status ?? "PENDING",
+      active: a._id.toString() === activeId,
+    })),
+    payments,
+    paidTotals: Array.from(totals, ([currency, v]) => ({ currency, ...v })),
+    referral: {
+      code: t.referralCode ?? null,
+      parrain: parrain ? { id: parrain._id.toString(), designation: parrain.designation } : null,
+      filleuls: filleuls.map((f) => ({ id: f._id.toString(), designation: f.designation, createdAt: iso(f.createdAt), paying: payingFilleuls.includes(f._id.toString()) })),
+      paidReferrals,
+      reduction: parrainReduction(paidReferrals),
+      maxReduction: PARRAIN_MAX_REDUCTION,
+      step: PARRAIN_STEP,
+    },
+  };
+}
+
+export interface TenantStats {
+  total: number;
+  active: number;
+  suspended: number;
+  pending: number;
+}
+
+/** Répartition des comptes tenants par statut, pour les cartes KPI de la console admin. */
+export async function getTenantStats(): Promise<TenantStats> {
+  await connectToDb();
+  const [total, active, suspended, pending] = await Promise.all([
+    Tenant.countDocuments(),
+    Tenant.countDocuments({ status: "ACTIVE" }),
+    Tenant.countDocuments({ status: "SUSPENDED" }),
+    Tenant.countDocuments({ status: "PENDING" }),
+  ]);
+  return { total, active, suspended, pending };
 }
 
 export type PublicPromo = { code: string; label: string; reduction: number; endsAt: string; remaining: number | null };

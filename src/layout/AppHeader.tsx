@@ -5,6 +5,7 @@ import { ThemeToggleButton } from "@/components/common/ThemeToggleButton";
 import ExerciceSelector from "@/components/header/ExerciceSelector";
 import { useAdminShell } from "@/context/AdminShellContext";
 import NotificationDropdown from "@/components/header/NotificationDropdown";
+import SupportTicketButton from "@/components/header/SupportTicketButton";
 import UserDropdown from "@/components/header/UserDropdown";
 import { useSidebar } from "@/context/SidebarContext";
 import Image from "next/image";
@@ -121,6 +122,7 @@ const AppHeader: React.FC = () => {
             {isTenant && <ExerciceSelector />}
             <CurrencyToggleButton />
             <ThemeToggleButton />
+            <SupportTicketButton />
             <NotificationDropdown />
           </div>
           <UserDropdown />

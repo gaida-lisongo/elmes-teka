@@ -6,8 +6,9 @@ import Input from "@/components/form/input/InputField";
 import Label from "@/components/form/Label";
 import Button from "@/components/ui/button/Button";
 import { trackPixel, trackPixelCustom } from "@/components/events/MetaPixel";
-import { KINSHASA_COMMUNES, PLACE_DESCRIPTIONS, PLACE_LABELS, SELLER_RANGES, STORE_RANGES, whatsappLink } from "@/lib/events/constants";
-import { PLACES, type Place } from "@/lib/events/enums";
+import LocalitySelect from "@/components/events/LocalitySelect";
+import { PLACE_DESCRIPTIONS, PLACE_LABELS, SELLER_RANGES, STORE_RANGES, whatsappLink } from "@/lib/events/constants";
+import { PLACES, type EventFormat, type Place } from "@/lib/events/enums";
 import { ChatIcon, CheckCircleIcon } from "@/icons";
 
 const STEPS = [
@@ -19,11 +20,25 @@ const STEPS = [
 const selectClass =
   "h-11 w-full rounded-lg border border-gray-300 bg-white px-4 text-sm text-gray-800 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10";
 
-const emptyForm = { fullName: "", phone: "", commune: "", metier: "", sellers: "", stores: "", consent: false, website: "" };
+const emptyForm = { fullName: "", phone: "", province: "Kinshasa", commune: "", metier: "", sellers: "", stores: "", consent: false, website: "" };
 
-export default function InvitationRequestForm({ slug, title, whatsapp }: { slug: string; title: string; whatsapp: string | null }) {
+export default function InvitationRequestForm({
+  slug,
+  title,
+  whatsapp,
+  province = "Kinshasa",
+  format = "PRESENTIEL",
+}: {
+  slug: string;
+  title: string;
+  whatsapp: string | null;
+  /** Province de l'événement : présélectionnée, l'inscrit peut en changer. */
+  province?: string;
+  format?: EventFormat;
+}) {
+  const online = format === "WEBINAIRE";
   const [step, setStep] = useState(0);
-  const [form, setForm] = useState(emptyForm);
+  const [form, setForm] = useState(() => ({ ...emptyForm, province }));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
@@ -44,7 +59,7 @@ export default function InvitationRequestForm({ slug, title, whatsapp }: { slug:
       const digits = form.phone.replace(/\D/g, "");
       const local = digits.startsWith("243") ? digits.slice(3) : digits.replace(/^0/, "");
       if (!/^[89]\d{8}$/.test(local)) next.phone = "Numéro WhatsApp congolais, ex. 0812345678.";
-      if (!form.commune) next.commune = "Choisissez votre commune.";
+      if (!form.province || !form.commune) next.commune = "Choisissez votre province et votre commune, ville ou territoire.";
     } else {
       if (form.metier.trim().length < 2) next.metier = "Indiquez votre activité.";
       if (!form.sellers) next.sellers = "Choisissez une réponse.";
@@ -82,7 +97,8 @@ export default function InvitationRequestForm({ slug, title, whatsapp }: { slug:
       return;
     }
     trackPixel("Lead", { content_name: title, content_category: "TEKA-Talk" }, res.data.metaEventId);
-    if (res.data.placeToken) {
+    // Webinaire : pas d'emplacement dans une salle, l'étape « Votre place » est sautée.
+    if (res.data.placeToken && !online) {
       setRequested({ firstName: res.data.firstName, placeToken: res.data.placeToken });
       setStep(2);
     } else setDone({ firstName: res.data.firstName, place: null });
@@ -205,14 +221,16 @@ export default function InvitationRequestForm({ slug, title, whatsapp }: { slug:
               <Label>Numéro WhatsApp *</Label>
               <Input type="tel" value={form.phone} onChange={(e) => update("phone", e.target.value)} placeholder="0812345678" error={!!errors.phone} hint={errors.phone || "L'invitation arrive sur ce numéro."} />
             </div>
-            <div>
-              <Label>Commune de votre commerce *</Label>
-              <select className={selectClass} value={form.commune} onChange={(e) => update("commune", e.target.value)}>
-                <option value="">Choisir…</option>
-                {KINSHASA_COMMUNES.map((c) => <option key={c} value={c}>{c}</option>)}
-              </select>
-              {errors.commune && <p className="mt-1.5 text-xs text-error-500">{errors.commune}</p>}
-            </div>
+            <LocalitySelect
+              province={form.province}
+              locality={form.commune}
+              onProvince={(v) => update("province", v)}
+              onLocality={(v) => update("commune", v)}
+              selectClass={selectClass}
+              provinceLabel="Province de votre commerce *"
+              localityLabel="Commune, ville ou territoire *"
+              error={errors.commune}
+            />
           </>
         ) : (
           <>

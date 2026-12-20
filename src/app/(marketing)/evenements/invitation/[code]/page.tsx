@@ -52,7 +52,17 @@ export default async function InvitationPage({ params }: { params: Promise<{ cod
               <div>
                 <dt className="text-sm uppercase tracking-wider" style={{ color: "#64748B" }}>Où</dt>
                 <dd className="mt-0.5 font-medium" style={{ color: "#0F172A" }}>
-                  {[event.venueName, event.venueAddress, event.commune].filter(Boolean).join(", ")}
+                  {event.format === "WEBINAIRE" ? (
+                    event.meetingUrl ? (
+                      <a href={event.meetingUrl} target="_blank" rel="noopener noreferrer" className="break-all underline" style={{ color: "#124A99" }}>
+                        Rejoindre le webinaire
+                      </a>
+                    ) : (
+                      "En ligne : le lien vous sera envoyé avant le début."
+                    )
+                  ) : (
+                    [event.venueName, event.venueAddress, event.commune, event.province !== "Kinshasa" ? event.province : ""].filter(Boolean).join(", ")
+                  )}
                 </dd>
               </div>
               <div>

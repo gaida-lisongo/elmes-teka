@@ -2,6 +2,7 @@ import { Types } from "mongoose";
 
 import Annee from "@/lib/models/Annee";
 import Commande from "@/lib/models/Commande";
+import { revenueOrderMatch } from "@/lib/business/rules";
 import Customer from "@/lib/models/Customer";
 import Product from "@/lib/models/Product";
 import Stock from "@/lib/models/Stock";
@@ -174,7 +175,7 @@ export async function getTenantDetail(id: string): Promise<TenantDetail | null> 
   const salerCount = new Map<string, number>();
   for (const s of salers) if (s.storeId) salerCount.set(s.storeId.toString(), (salerCount.get(s.storeId.toString()) ?? 0) + 1);
 
-  const salesMatch = activeAnnee ? { tenantId, anneeId: activeAnnee._id, status: { $in: ["CONFIRMED", "PAID", "DELIVERED"] } } : null;
+  const salesMatch = activeAnnee ? { tenantId, anneeId: activeAnnee._id, ...revenueOrderMatch() } : null;
   const [stockAgg, salesAgg, recent] = activeAnnee && salesMatch
     ? await Promise.all([
         Stock.aggregate([

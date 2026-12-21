@@ -52,7 +52,8 @@ export default function StatCard({ icon, iconColor = "brand", label, value, hint
 
       <div className="mt-5 flex items-end justify-between gap-3">
         <div className="min-w-0">
-          <div className="num truncate text-[34px] font-light leading-none text-gray-900 dark:text-white">{value}</div>
+          {/* Avec le mini-histogramme, le chiffre se réduit un peu pour ne jamais être rogné (ex. « 7 200 USD »). */}
+          <div className={cx("num truncate font-light leading-none text-gray-900 dark:text-white", bars && bars.length > 0 ? "text-[28px] 2xl:text-[34px]" : "text-[34px]")}>{value}</div>
           <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
             {trend && (
               <span
@@ -72,13 +73,13 @@ export default function StatCard({ icon, iconColor = "brand", label, value, hint
         </div>
 
         {bars && bars.length > 0 && (
-          <div className="flex h-14 shrink-0 items-end gap-1" aria-hidden="true">
+          <div className="flex h-14 shrink-0 items-end gap-[3px]" aria-hidden="true">
             {bars.map((v, i) => {
               const last = i === bars.length - 1;
               return (
                 <span
                   key={i}
-                  className={cx("w-2.5 rounded-t-[4px] transition-all duration-500", last ? BAR[iconColor] : "bg-gradient-to-t from-gray-100 to-gray-200/80 dark:from-white/5 dark:to-white/15")}
+                  className={cx("w-2 rounded-t-[4px] transition-all duration-500", last ? BAR[iconColor] : "bg-gradient-to-t from-gray-100 to-gray-200/80 dark:from-white/5 dark:to-white/15")}
                   style={{ height: `${Math.max(12, (v / max) * 100)}%` }}
                 />
               );

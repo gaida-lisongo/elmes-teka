@@ -9,6 +9,15 @@ import Commande from "@/lib/models/Commande";
 import Depense from "@/lib/models/Depense";
 import Store from "@/lib/models/Store";
 import SupplyRequest from "@/lib/models/SupplyRequest";
+import {
+  BUSINESS_TIMEZONE,
+  CHARGE_EXPENSE_STATUSES,
+  REVENUE_ORDER_STATUSES,
+  businessDayBounds,
+  netLineRevenueExpr,
+  netRatioStage,
+  roundMoney,
+} from "@/lib/business/rules";
 import type {
   DashboardData,
   ExerciseBalance,
@@ -17,8 +26,9 @@ import type {
   TopClientItem,
 } from "./types";
 
-const VALID_ORDER_STATUSES = ["CONFIRMED", "PAID", "DELIVERED"];
-const VALID_EXPENSE_STATUSES = ["APPROVED"];
+// Règles uniques : src/lib/business/rules.ts (recette CONFIRMED/PAID/DELIVERED, charge APPROVED).
+const VALID_ORDER_STATUSES = REVENUE_ORDER_STATUSES;
+const VALID_EXPENSE_STATUSES = CHARGE_EXPENSE_STATUSES;
 const oid = (value: string) => new Types.ObjectId(value);
 const escapeRegex = (value: string) =>
   value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -55,10 +65,8 @@ export async function getDashboardData(input: {
   // Les requêtes financières ne remontent que la devise choisie (ou les deux, séparées).
   const base = { ...tenantBase, ...currencyMatch };
 
-  const todayStart = new Date();
-  todayStart.setUTCHours(0, 0, 0, 0);
-  const todayEnd = new Date();
-  todayEnd.setUTCHours(23, 59, 59, 999);
+  // « Aujourd'hui » = journée de Kinshasa (UTC+1), pas la journée UTC.
+  const { start: todayStart, end: todayEnd } = businessDayBounds();
   const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
 
   const exercisesRaw = await Annee.find({
@@ -129,17 +137,18 @@ export async function getDashboardData(input: {
           {
             $match: {
               ...base,
+              // Rattachement par exercice (anneeId) : la somme des 12 mois égale le CA de
+              // l'exercice affiché dans le bilan. Mois calculé à l'heure de Kinshasa.
               anneeId: oid(chartAnnee),
-              createdAt: {
-                $gte: new Date(chartExercise.startDate),
-                $lte: new Date(chartExercise.endDate),
-              },
               status: { $in: VALID_ORDER_STATUSES },
             },
           },
           {
             $group: {
-              _id: { currency: "$currency", month: { $month: "$createdAt" } },
+              _id: {
+                currency: "$currency",
+                month: { $month: { date: "$createdAt", timezone: BUSINESS_TIMEZONE } },
+              },
               amount: { $sum: "$totalAmount" },
             },
           },
@@ -173,6 +182,7 @@ export async function getDashboardData(input: {
           status: { $in: VALID_ORDER_STATUSES },
         },
       },
+      netRatioStage(),
       { $unwind: "$commandes" },
       ...(currencyMatch.currency
         ? [{ $match: { "commandes.currency": currencyMatch.currency } }]
@@ -187,7 +197,8 @@ export async function getDashboardData(input: {
           code: { $first: "$commandes.code" },
           quantitySold: { $sum: "$commandes.qte" },
           orderIds: { $addToSet: "$_id" },
-          revenue: { $sum: "$commandes.total" },
+          // CA net de la remise de la vente, au prorata des lignes (somme = CA des ventes).
+          revenue: { $sum: netLineRevenueExpr() },
         },
       },
       { $set: { orderCount: { $size: "$orderIds" } } },
@@ -369,9 +380,12 @@ export async function getDashboardData(input: {
     data: Array.from(
       { length: 12 },
       (_, index) =>
-        chartGroups.find(
-          (row) => row._id.currency === currency && row._id.month === index + 1,
-        )?.amount ?? 0,
+        roundMoney(
+          chartGroups.find(
+            (row) => row._id.currency === currency && row._id.month === index + 1,
+          )?.amount ?? 0,
+          currency,
+        ),
     ),
   }));
   const balances: ExerciseBalance[] = exercises.map((year) => {
@@ -388,7 +402,12 @@ export async function getDashboardData(input: {
             row._id.anneeId?.toString() === year.id &&
             row._id.currency === currency,
         )?.amount ?? 0;
-      return { currency, revenue, expenses, result: revenue - expenses };
+      return {
+        currency,
+        revenue: roundMoney(revenue, currency),
+        expenses: roundMoney(expenses, currency),
+        result: roundMoney(revenue - expenses, currency),
+      };
     });
     return {
       anneeId: year.id,
@@ -411,7 +430,7 @@ export async function getDashboardData(input: {
     revenue: {
       totals: (todayRevenueGroups as any[]).map((row) => ({
         currency: row._id as string,
-        amount: row.amount as number,
+        amount: roundMoney(row.amount as number, row._id as string),
       })),
       transactionCount: (todayRevenueGroups as any[]).reduce(
         (sum, row) => sum + (row.count as number),
@@ -421,7 +440,7 @@ export async function getDashboardData(input: {
     expenses: {
       totals: (todayExpenseGroups as any[]).map((row) => ({
         currency: row._id as string,
-        amount: row.amount as number,
+        amount: roundMoney(row.amount as number, row._id as string),
       })),
       expenseCount: (todayExpenseGroups as any[]).reduce(
         (sum, row) => sum + (row.count as number),
@@ -438,7 +457,7 @@ export async function getDashboardData(input: {
     );
     const todayRevenue = groups.map((row) => ({
       currency: row._id.currency as string,
-      amount: row.amount as number,
+      amount: roundMoney(row.amount as number, row._id.currency as string),
     }));
     const todayOrderCount = groups.reduce(
       (sum: number, row) => sum + (row.count as number),
@@ -481,7 +500,7 @@ export async function getDashboardData(input: {
       clientId: row._id.clientId.toString(),
       name: (row.customer.name as string) ?? "Client",
       phone: (row.customer.phone as string) ?? "",
-      totalRevenue: (row.totalRevenue as number) ?? 0,
+      totalRevenue: roundMoney((row.totalRevenue as number) ?? 0, row._id.currency as string),
       currency: (row._id.currency as string) ?? "CDF",
       orderCount: (row.orderCount as number) ?? 0,
     }));
@@ -492,7 +511,7 @@ export async function getDashboardData(input: {
       revenue: {
         totals: revenueGroups.map((row) => ({
           currency: row._id,
-          amount: row.amount,
+          amount: roundMoney(row.amount, row._id),
         })),
         transactionCount: revenueGroups.reduce(
           (sum, row) => sum + row.count,
@@ -502,7 +521,7 @@ export async function getDashboardData(input: {
       expenses: {
         totals: expenseGroups.map((row) => ({
           currency: row._id,
-          amount: row.amount,
+          amount: roundMoney(row.amount, row._id),
         })),
         expenseCount: expenseGroups.reduce((sum, row) => sum + row.count, 0),
       },
@@ -529,7 +548,7 @@ export async function getDashboardData(input: {
           photo: row.product?.photos?.[0]?.url ?? null,
           quantitySold: row.quantitySold ?? 0,
           orderCount: row.orderCount ?? 0,
-          revenue: row.revenue ?? 0,
+          revenue: roundMoney(row.revenue ?? 0, row._id.currency ?? "CDF"),
           currency: row._id.currency ?? "CDF",
         })),
       page,

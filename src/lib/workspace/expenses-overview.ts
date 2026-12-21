@@ -3,6 +3,7 @@ import { requireActiveAnnee, requireSubscribedSalerSession } from "@/lib/auth/re
 import Depense from "@/lib/models/Depense";
 import { getCurrencyScope } from "@/lib/utils/currency-server";
 import { isCurrency, type Currency } from "@/lib/utils/money";
+import { BUSINESS_TIMEZONE, ENGAGED_EXPENSE_STATUSES } from "@/lib/business/rules";
 
 /*
  * Agrégations du tableau de bord « Dépenses » d'un exercice, côté vendeur.
@@ -32,7 +33,7 @@ export interface ExpensesOverview {
   exercise: { debut: string; fin: string };
 }
 
-const TZ = "Africa/Kinshasa";
+const TZ = BUSINESS_TIMEZONE;
 const MONTHS = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Août", "Sep", "Oct", "Nov", "Déc"];
 const CATEGORIES: ExpenseCategory[] = ["RENT", "SALARY", "UTILITIES", "TRANSPORT", "TAX", "OTHER"];
 
@@ -57,7 +58,9 @@ export async function getExpensesOverview(slug: string): Promise<ExpensesOvervie
       anneeId: new Types.ObjectId(annee.id),
       ...currencyFilter,
     };
-    const live = { ...base, status: { $in: ["PENDING", "APPROVED"] } };
+    // Vue « engagé » du vendeur (en attente + approuvé) : ce n'est pas la charge comptable,
+    // qui ne retient que APPROVED (src/lib/business/rules.ts). Le détail par statut est dans statusTotals.
+    const live = { ...base, status: { $in: ENGAGED_EXPENSE_STATUSES } };
 
     const [monthlyRows, categoryRows, statusRows, myPending] = await Promise.all([
       Depense.aggregate<{ _id: { currency: string; y: number; m: number }; amount: number }>([

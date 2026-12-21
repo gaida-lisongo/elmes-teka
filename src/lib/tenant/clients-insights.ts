@@ -6,13 +6,14 @@ import Promotion from "@/lib/models/Promotion";
 import { requireTenantSession } from "@/lib/auth/require-tenant";
 import { getCurrencyScope } from "@/lib/utils/currency-server";
 import { isCurrency, type Currency } from "@/lib/utils/money";
+import { BUSINESS_TIMEZONE, REVENUE_ORDER_STATUSES } from "@/lib/business/rules";
 
 /*
  * Agrégations des pages Clients et promotions (espace Tenant).
  * Le tenantId vient TOUJOURS de la session ; montants groupés par devise, jamais additionnés entre devises.
  */
 
-const TZ = "Africa/Kinshasa";
+const TZ = BUSINESS_TIMEZONE;
 const MONTHS = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Août", "Sep", "Oct", "Nov", "Déc"];
 
 /** Les 12 derniers mois (clé AAAA-MM, libellé « Jan 26 »), le mois en cours en dernier. */
@@ -102,7 +103,7 @@ export async function getPromotionInsights(promotionId: string): Promise<Promoti
   const { keys, labels, since } = lastTwelveMonths();
 
   const grouped = await Commande.aggregate<{ _id: { month: string; currency: string }; orders: number; revenue: number }>([
-    { $match: { tenantId: tid, "promotion.promotionId": pid, status: { $in: ["CONFIRMED", "PAID", "DELIVERED"] }, createdAt: { $gte: since }, ...currencyFilter } },
+    { $match: { tenantId: tid, "promotion.promotionId": pid, status: { $in: REVENUE_ORDER_STATUSES }, createdAt: { $gte: since }, ...currencyFilter } },
     {
       $group: {
         _id: { month: { $dateToString: { format: "%Y-%m", date: "$createdAt", timezone: TZ } }, currency: "$currency" },
@@ -130,7 +131,7 @@ export async function getPromotionInsights(promotionId: string): Promise<Promoti
 }
 
 const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const VALID_ORDER_STATUSES = ["CONFIRMED", "PAID", "DELIVERED"];
+const VALID_ORDER_STATUSES = REVENUE_ORDER_STATUSES; // src/lib/business/rules.ts
 const RANKING_PAGE_SIZE = 12;
 
 export interface RankedCustomer {

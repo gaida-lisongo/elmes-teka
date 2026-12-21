@@ -12,6 +12,15 @@ import Liquidite from "@/lib/models/Liquidite";
 import Creance from "@/lib/models/Creance";
 import Fonds from "@/lib/models/Fonds";
 import Dette from "@/lib/models/Dette";
+import { getClosureBlockers } from "@/lib/business/closure";
+import {
+  chargeExpenseMatch,
+  pendingExpenseMatch,
+  pendingOrderMatch,
+  revenueOrderMatch,
+  roundMoney,
+  VALID_CASH_STATUS,
+} from "@/lib/business/rules";
 
 export type ActionResponse<T = undefined> =
   | { success: true; message: string; data: T }
@@ -35,6 +44,12 @@ export interface JournalEntry {
   currency: string;
   reference: string;
   shopId: string;
+  /**
+   * Sens de l'opération pour la trésorerie de l'entreprise : ENTREE (vente, entrée de caisse,
+   * apport) ou SORTIE (dépense, sortie de caisse, retrait). Créances et dettes : ENGAGEMENT
+   * (aucun mouvement d'argent). Le montant reste toujours positif.
+   */
+  sens: "ENTREE" | "SORTIE" | "ENGAGEMENT";
 }
 
 export async function getJournalOperations(
@@ -59,7 +74,8 @@ export async function getJournalOperations(
           tenantId: tenantOid,
           ...currencyFilter,
           anneeId: anneeOid,
-          status: { $nin: ["CANCELLED", "DRAFT"] },
+          // Recette = CONFIRMED/PAID/DELIVERED (src/lib/business/rules.ts) ; PENDING exclue.
+          ...revenueOrderMatch(),
         })
           .select("totalAmount currency reference shopId createdAt")
           .lean(),
@@ -68,7 +84,8 @@ export async function getJournalOperations(
           tenantId: tenantOid,
           ...currencyFilter,
           anneeId: anneeOid,
-          status: { $nin: ["REJECTED", "CANCELLED"] },
+          // Charge = dépense APPROVED (statut du document) ; PENDING exclue.
+          ...chargeExpenseMatch(),
         })
           .select("totalAmount currency reference shopId createdAt")
           .lean(),
@@ -77,9 +94,9 @@ export async function getJournalOperations(
           tenantId: tenantOid,
           ...currencyFilter,
           anneeId: anneeOid,
-          status: "VALIDE",
+          status: VALID_CASH_STATUS,
         })
-          .select("montant currency libelle reference shopId dateOperation")
+          .select("montant currency libelle reference shopId dateOperation type")
           .lean(),
 
         Creance.find({
@@ -94,9 +111,9 @@ export async function getJournalOperations(
           tenantId: tenantOid,
           ...currencyFilter,
           anneeId: anneeOid,
-          status: "VALIDE",
+          status: VALID_CASH_STATUS,
         })
-          .select("montant currency libelle reference shopId dateOperation")
+          .select("montant currency libelle reference shopId dateOperation type")
           .lean(),
 
         Dette.find({
@@ -117,15 +134,17 @@ export async function getJournalOperations(
         currency: c.currency,
         reference: c.reference,
         shopId: c.shopId.toString(),
+        sens: "ENTREE" as const,
       })),
       ...depenses.map((d) => ({
         type: "DEPENSE" as const,
         date: d.createdAt.toISOString(),
-        libelle: `Depense ${d.reference}`,
+        libelle: `Dépense ${d.reference}`,
         montant: d.totalAmount,
         currency: d.currency,
         reference: d.reference,
         shopId: d.shopId.toString(),
+        sens: "SORTIE" as const,
       })),
       ...liquidites.map((l) => ({
         type: "LIQUIDITE" as const,
@@ -135,15 +154,17 @@ export async function getJournalOperations(
         currency: l.currency,
         reference: l.reference,
         shopId: l.shopId.toString(),
+        sens: l.type === "SORTIE" ? ("SORTIE" as const) : ("ENTREE" as const),
       })),
       ...creances.map((c) => ({
         type: "CREANCE" as const,
         date: c.dateCreation.toISOString(),
-        libelle: `Creance ${c.reference}`,
+        libelle: `Créance ${c.reference}`,
         montant: c.montant,
         currency: c.currency,
         reference: c.reference,
         shopId: c.shopId.toString(),
+        sens: "ENGAGEMENT" as const,
       })),
       ...fonds.map((f) => ({
         type: "FONDS" as const,
@@ -153,6 +174,7 @@ export async function getJournalOperations(
         currency: f.currency,
         reference: f.reference,
         shopId: f.shopId.toString(),
+        sens: f.type === "RETRAIT" ? ("SORTIE" as const) : ("ENTREE" as const),
       })),
       ...dettes.map((d) => ({
         type: "DETTE" as const,
@@ -162,6 +184,7 @@ export async function getJournalOperations(
         currency: d.currency,
         reference: d.reference,
         shopId: d.shopId.toString(),
+        sens: "ENGAGEMENT" as const,
       })),
     ];
 
@@ -174,7 +197,7 @@ export async function getJournalOperations(
       data: entries,
     };
   } catch (error: any) {
-    return { success: false, message: error.message || "Erreur journal." };
+    return { success: false, message: error.message || "Erreur de chargement du journal." };
   }
 }
 
@@ -188,6 +211,9 @@ export interface ClosureStats {
   /** Montants restant à régler, un total par devise (jamais mélangées). */
   creancesParDevise: { amount: number; currency: string }[];
   dettesParDevise: { amount: number; currency: string }[];
+  /** Ventes EN ATTENTE et dépenses EN ATTENTE : montants affichés à part (jamais en recette/charge). */
+  ventesEnAttenteParDevise: { amount: number; currency: string }[];
+  depensesEnAttenteParDevise: { amount: number; currency: string }[];
 }
 
 export async function getClosureData(
@@ -207,37 +233,15 @@ export async function getClosureData(
     const { match: currencyFilter } = await getCurrencyScope();
 
     const [
-      commandesEnAttente,
-      depensesNonValidees,
-      creancesEnCours,
-      dettesEnCours,
+      blockers,
       creancesParDevise,
       dettesParDevise,
+      ventesEnAttenteParDevise,
+      depensesEnAttenteParDevise,
     ] = await Promise.all([
-      Commande.countDocuments({
-        tenantId: tenantOid,
-        anneeId: anneeOid,
-        ...currencyFilter,
-        status: "PENDING",
-      }),
-      Depense.countDocuments({
-        tenantId: tenantOid,
-        anneeId: anneeOid,
-        ...currencyFilter,
-        status: "PENDING",
-      }),
-      Creance.countDocuments({
-        tenantId: tenantOid,
-        anneeId: anneeOid,
-        ...currencyFilter,
-        status: "EN_COURS",
-      }),
-      Dette.countDocuments({
-        tenantId: tenantOid,
-        anneeId: anneeOid,
-        ...currencyFilter,
-        status: "EN_COURS",
-      }),
+      // Compteurs BLOQUANTS : toutes devises (la monnaie de travail ne doit masquer aucun poste).
+      getClosureBlockers(tenantId, anneeId),
+      // Montants affichés : filtrés par la monnaie de travail, un total par devise.
       Creance.aggregate([
         { $match: { tenantId: tenantOid, anneeId: anneeOid, status: "EN_COURS", ...currencyFilter } },
         { $group: { _id: "$currency", amount: { $sum: "$montant" } } },
@@ -246,21 +250,32 @@ export async function getClosureData(
         { $match: { tenantId: tenantOid, anneeId: anneeOid, status: "EN_COURS", ...currencyFilter } },
         { $group: { _id: "$currency", amount: { $sum: "$montant" } } },
       ]),
+      Commande.aggregate([
+        { $match: { tenantId: tenantOid, anneeId: anneeOid, ...pendingOrderMatch(), ...currencyFilter } },
+        { $group: { _id: "$currency", amount: { $sum: "$totalAmount" } } },
+      ]),
+      Depense.aggregate([
+        { $match: { tenantId: tenantOid, anneeId: anneeOid, ...pendingExpenseMatch(), ...currencyFilter } },
+        { $group: { _id: "$currency", amount: { $sum: "$totalAmount" } } },
+      ]),
     ]);
+    const lines = (rows: Array<{ _id: string; amount: number }>) =>
+      rows
+        .filter((r) => r._id === "USD" || r._id === "CDF")
+        .map((r) => ({ amount: roundMoney(r.amount, r._id), currency: r._id }));
 
     return {
       success: true,
       message: "Données de clôture chargées.",
       data: {
-        commandesEnAttente,
-        depensesNonValidees,
-        creancesEnCours,
-        dettesEnCours,
-        creancesParDevise: creancesParDevise.map((r) => ({ amount: r.amount, currency: r._id })),
-        dettesParDevise: dettesParDevise.map((r) => ({ amount: r.amount, currency: r._id })),
+        ...blockers,
+        creancesParDevise: lines(creancesParDevise),
+        dettesParDevise: lines(dettesParDevise),
+        ventesEnAttenteParDevise: lines(ventesEnAttenteParDevise),
+        depensesEnAttenteParDevise: lines(depensesEnAttenteParDevise),
       },
     };
   } catch (error: any) {
-    return { success: false, message: error.message || "Erreur donnees cloture." };
+    return { success: false, message: error.message || "Erreur de chargement des données de clôture." };
   }
 }

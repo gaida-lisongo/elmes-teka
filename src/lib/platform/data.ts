@@ -9,6 +9,7 @@ import { Tenant, User } from "@/lib/models/User";
 import { Types } from "mongoose";
 import { PARRAIN_MAX_REDUCTION, PARRAIN_STEP, countPaidReferrals, parrainReduction } from "@/lib/payments/pricing";
 import connectToDb from "@/lib/utils/db";
+import { BUSINESS_TIMEZONE } from "@/lib/business/rules";
 
 /* Données de supervision pour l'administrateur de la plateforme (toutes entreprises). */
 
@@ -76,13 +77,16 @@ export async function getPlatformOverview(): Promise<PlatformOverview> {
       ]),
       Tenant.aggregate([
         { $match: { createdAt: { $gte: monthsStart } } },
-        { $group: { _id: { $dateToString: { format: "%Y-%m", date: "$createdAt" } }, count: { $sum: 1 } } },
+        { $group: { _id: { $dateToString: { format: "%Y-%m", date: "$createdAt", timezone: BUSINESS_TIMEZONE } }, count: { $sum: 1 } } },
       ]),
+      // Encaissement daté au paiement (paidAt), pas à la dernière modification du document.
       Annee.aggregate([
-        { $match: { "provider.status": "PAID", "provider.amount": { $gt: 0 }, updatedAt: { $gte: monthsStart } } },
+        { $match: { "provider.status": "PAID", "provider.amount": { $gt: 0 } } },
+        { $set: { _paidAt: { $ifNull: ["$provider.paidAt", "$updatedAt"] } } },
+        { $match: { _paidAt: { $gte: monthsStart } } },
         {
           $group: {
-            _id: { m: { $dateToString: { format: "%Y-%m", date: "$updatedAt" } }, c: "$provider.currency" },
+            _id: { m: { $dateToString: { format: "%Y-%m", date: "$_paidAt", timezone: BUSINESS_TIMEZONE } }, c: "$provider.currency" },
             amount: { $sum: "$provider.amount" },
           },
         },

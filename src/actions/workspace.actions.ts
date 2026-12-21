@@ -21,6 +21,14 @@ import { requireTenantSession } from "@/lib/auth/require-tenant";
 import { requirePaidSubscription } from "@/lib/payments/subscription-access";
 import { getCurrencyScope } from "@/lib/utils/currency-server";
 import { formCurrency, isCurrency, type Currency } from "@/lib/utils/money";
+import {
+  ENGAGED_EXPENSE_STATUSES,
+  averageBasket,
+  isPendingOrder,
+  isRevenueOrder,
+  promotionDiscount,
+  roundMoney,
+} from "@/lib/business/rules";
 
 const oid = (value: string) => new Types.ObjectId(value);
 const escapeRegex = (value: string) =>
@@ -295,8 +303,9 @@ export async function createSale(
         )!;
         const price = product.price.find((p) => p.currency === currency);
         if (!price) throw new Error("PRICE_MISSING");
-        const total = price.amount * line.quantity;
-        subtotal += total;
+        // Arrondi dans la devise de la vente : pas de 0,1 + 0,2 = 0,30000000000000004 en USD.
+        const total = roundMoney(price.amount * line.quantity, currency);
+        subtotal = roundMoney(subtotal + total, currency);
         return {
           product: product._id,
           designation: product.designation,
@@ -322,7 +331,8 @@ export async function createSale(
         ? candidates.find((p) => p._id.toString() === input.promotionId)
         : candidates.sort((a, b) => b.reduction - a.reduction)[0];
       if (selected) {
-        discountAmount = Math.round((subtotal * selected.reduction) / 100);
+        // Remise arrondie dans la devise (au centime en USD) et jamais supérieure au sous-total.
+        discountAmount = promotionDiscount(subtotal, selected.reduction, currency);
         promotion = {
           promotionId: selected._id,
           designation: selected.designation,
@@ -361,7 +371,7 @@ export async function createSale(
             promotion,
             subtotal,
             discountAmount,
-            totalAmount: subtotal - discountAmount,
+            totalAmount: roundMoney(subtotal - discountAmount, currency),
             status: "CONFIRMED",
             reference,
             invoice: { generatedAt: new Date() },
@@ -430,36 +440,44 @@ export async function listSales(
         .lean(),
       Commande.countDocuments(match),
       // Synthèse sur toutes les ventes de la monnaie de travail, groupée par devise (jamais de somme croisée).
+      // Règles de src/lib/business/rules.ts : recette = CONFIRMED/PAID/DELIVERED ; PENDING à part.
       Commande.aggregate<{
-        _id: { currency: string; cancelled: boolean };
+        _id: { currency: string; status: string };
         count: number;
         amount: number;
       }>([
         { $match: base },
         {
           $group: {
-            _id: { currency: "$currency", cancelled: { $eq: ["$status", "CANCELLED"] } },
+            _id: { currency: "$currency", status: "$status" },
             count: { $sum: 1 },
             amount: { $sum: "$totalAmount" },
           },
         },
       ]),
     ]);
-    const confirmed = grouped.filter((g) => !g._id.cancelled);
+    const revenue = grouped.filter((g) => isRevenueOrder(g._id.status));
+    const byCurrency = (["USD", "CDF"] as const)
+      .map((currency) => {
+        const rows = revenue.filter((g) => g._id.currency === currency);
+        const count = rows.reduce((s, g) => s + g.count, 0);
+        const amount = roundMoney(rows.reduce((s, g) => s + g.amount, 0), currency);
+        return { currency: currency as string, count, amount, average: averageBasket(amount, count, currency) };
+      })
+      .filter((line) => line.count > 0);
     return {
       success: true,
       message: "Ventes chargees.",
       data: {
         summary: {
-          confirmedCount: confirmed.reduce((s, g) => s + g.count, 0),
-          cancelledCount: grouped
-            .filter((g) => g._id.cancelled)
+          confirmedCount: revenue.reduce((s, g) => s + g.count, 0),
+          pendingCount: grouped
+            .filter((g) => isPendingOrder(g._id.status))
             .reduce((s, g) => s + g.count, 0),
-          byCurrency: confirmed.map((g) => ({
-            currency: g._id.currency as string,
-            count: g.count as number,
-            amount: g.amount as number,
-          })),
+          cancelledCount: grouped
+            .filter((g) => g._id.status === "CANCELLED")
+            .reduce((s, g) => s + g.count, 0),
+          byCurrency,
         },
         items: items.map((c) => ({
           id: c._id.toString(),
@@ -575,7 +593,8 @@ export async function listExpenses(
         count: number;
         amount: number;
       }>([
-        { $match: { ...base, status: { $in: ["PENDING", "APPROVED"] } } },
+        // « Montant engagé » de la page Dépenses du vendeur : en attente + approuvé (pas une charge).
+        { $match: { ...base, status: { $in: ENGAGED_EXPENSE_STATUSES } } },
         {
           $group: {
             _id: { currency: "$currency", status: "$status" },

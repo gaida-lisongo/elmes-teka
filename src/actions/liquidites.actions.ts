@@ -5,6 +5,7 @@ import { randomBytes } from "node:crypto";
 import { Types } from "mongoose";
 
 import { requireTenantSession } from "@/lib/auth/require-tenant";
+import { requireFinanceScope } from "@/lib/auth/require-finance-scope";
 import { requirePaidSubscription } from "@/lib/payments/subscription-access";
 import { getCurrencyScope } from "@/lib/utils/currency-server";
 import { isCurrency } from "@/lib/utils/money";
@@ -66,7 +67,8 @@ export async function getLiquidites(
   shopId?: string
 ): Promise<ActionResponse<LiquiditeListItem[]>> {
   try {
-    const { tenantId } = await requireTenantSession();
+    // Patron (toutes ses boutiques) ou vendeur (sa boutique seulement) : périmètre de la session.
+    const { tenantId, storeId: forcedStore } = await requireFinanceScope();
     await requirePaidSubscription(tenantId);
     await connectToDb();
 
@@ -80,7 +82,9 @@ export async function getLiquidites(
       tenantId: new Types.ObjectId(tenantId),
       anneeId: new Types.ObjectId(anneeId),
     };
-    if (shopId && Types.ObjectId.isValid(shopId)) {
+    if (forcedStore) {
+      match.shopId = new Types.ObjectId(forcedStore);
+    } else if (shopId && Types.ObjectId.isValid(shopId)) {
       match.shopId = new Types.ObjectId(shopId);
     }
 
@@ -122,11 +126,13 @@ export async function createLiquidite(data: {
   description?: string;
 }): Promise<ActionResponse<{ id: string; reference: string }>> {
   try {
-    const { tenantId, userId } = await requireTenantSession();
+    // Le vendeur n'écrit que dans SA boutique : la boutique envoyée par le client est ignorée.
+    const { tenantId, userId, storeId: forcedStore } = await requireFinanceScope();
     await requirePaidSubscription(tenantId);
     await connectToDb();
 
-    const scope = await resolveScope(tenantId, data.shopId, data.anneeId);
+    const shopId = forcedStore ?? data.shopId;
+    const scope = await resolveScope(tenantId, shopId, data.anneeId);
     if (!scope.success) return scope;
 
     const errors: Record<string, string> = {};
@@ -145,7 +151,7 @@ export async function createLiquidite(data: {
     }
 
     /* Vérification et incrément du quota */
-    await checkAndIncrementQuota(data.shopId, data.anneeId);
+    await checkAndIncrementQuota(shopId, data.anneeId);
 
     const reference = ref("LIQ");
 

@@ -1,93 +1,140 @@
-import { redirectIfNoSubscription } from "@/lib/payments/subscription-access";
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Types } from "mongoose";
 
+import { redirectIfNoSubscription } from "@/lib/payments/subscription-access";
 import { requireTenantSession } from "@/lib/auth/require-tenant";
 import connectToDb from "@/lib/utils/db";
 import Store from "@/lib/models/Store";
-import JournalClient from "./JournalClient";
 import { resolveExercice } from "@/lib/utils/exercice-param";
-
+import { getCurrencyScope } from "@/lib/utils/currency-server";
+import { isCurrency } from "@/lib/utils/money";
+import { getExerciseSummary, getJournalDetails, type ExerciseSummary } from "@/lib/bilan/summary";
 import { getJournalOperations } from "@/actions/comptabilite.actions";
+import JournalClient, { type JournalItem } from "./JournalClient";
+import { OPERATION_TYPES, isOperationType, prettyLibelle, type Direction, type OperationType } from "./labels";
 
-const PAGE_SIZE = 50;
+export const metadata: Metadata = { title: "Journal | ELMES-TEKA" };
+
+const PAGE_SIZE = 48;
 
 export default async function JournalPage({
   searchParams,
 }: {
-  searchParams: Promise<{ type?: string; page?: string; exercice?: string | string[] }>;
+  searchParams: Promise<{ type?: string; sens?: string; q?: string; page?: string; exercice?: string | string[] }>;
 }) {
   await redirectIfNoSubscription();
   let tenantId: string;
   try {
-    const session = await requireTenantSession();
-    tenantId = session.tenantId;
+    tenantId = (await requireTenantSession()).tenantId;
   } catch {
     redirect("/");
   }
 
   const sp = await searchParams;
-  const currentPage = Number(sp.page) || 1;
-  const typeFilter = sp.type ?? "";
+  const typeFilter = isOperationType(sp.type) ? sp.type : "";
+  const sensFilter: Direction | "" = sp.sens === "IN" || sp.sens === "OUT" || sp.sens === "NONE" ? sp.sens : "";
+  const query = (sp.q ?? "").trim().slice(0, 80);
+  const requestedPage = Math.max(1, Number(sp.page) || 1);
 
   await connectToDb();
+  const annee = await resolveExercice(tenantId!, sp.exercice);
 
-  const anneeActive = await resolveExercice(tenantId!, sp.exercice);
+  let summary: ExerciseSummary | null = null;
+  let data: {
+    items: JournalItem[];
+    total: number;
+    all: number;
+    page: number;
+    totalPages: number;
+    typeCounts: Record<OperationType, number>;
+    sensCounts: Record<Direction, number>;
+  } | null = null;
+  let loadError = false;
 
-  let initialData = null;
-  try {
-    if (anneeActive) {
-      const result = await getJournalOperations(anneeActive._id.toString());
-      if (result.success) {
-        let entries: typeof result.data = result.data;
+  if (annee) {
+    const anneeId = annee._id.toString();
+    const { match } = await getCurrencyScope();
+    const [result, details, sum] = await Promise.all([
+      getJournalOperations(anneeId),
+      getJournalDetails(tenantId!, anneeId).catch(() => ({}) as Awaited<ReturnType<typeof getJournalDetails>>),
+      getExerciseSummary(tenantId!, annee, match).catch(() => null),
+    ]);
+    summary = sum;
 
-        /* Résoudre les noms de boutiques depuis leurs ObjectId */
-        const uniqueShopIds = [...new Set(entries.map((e: any) => e.shopId).filter(Boolean))];
-        const stores = uniqueShopIds.length > 0
-          ? await Store.find({
-              _id: { $in: uniqueShopIds.map((id: string) => new Types.ObjectId(id)) },
-            })
-              .select("_id designation")
-              .lean()
-          : [];
-        const storeNameMap: Record<string, string> = {};
-        for (const s of stores) {
-          storeNameMap[s._id.toString()] = s.designation;
-        }
+    if (!result.success) {
+      loadError = true;
+    } else {
+      const shopIds = [...new Set(result.data.map((e) => e.shopId).filter((id) => Types.ObjectId.isValid(id)))];
+      const stores = shopIds.length
+        ? await Store.find({ tenantId: new Types.ObjectId(tenantId!), _id: { $in: shopIds.map((id) => new Types.ObjectId(id)) } })
+            .select("_id designation")
+            .lean()
+        : [];
+      const storeName: Record<string, string> = Object.fromEntries(stores.map((s) => [s._id.toString(), s.designation]));
 
-        if (typeFilter) {
-          entries = entries.filter((e: { type: string }) => e.type === typeFilter);
-        }
-        const total = entries.length;
-        const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-        const start = (currentPage - 1) * PAGE_SIZE;
-        const items = entries
-          .slice(start, start + PAGE_SIZE)
-          .map((e: any, i: number) => ({
-            _id: `${e.reference}-${i}`,
+      // Ordre d'affichage : les plus récentes d'abord. Les montants restent ceux de l'action.
+      const all: JournalItem[] = result.data
+        .map((e, i) => {
+          const d = details[`${e.type}:${e.reference}`];
+          // Sens renvoyé par l'action quand elle le fournit (correction de l'agent Calculs), sinon relu en base.
+          const sens = (e as { sens?: string }).sens;
+          const fromAction: Direction | null = sens === "ENTREE" ? "IN" : sens === "SORTIE" ? "OUT" : sens === "ENGAGEMENT" ? "NONE" : null;
+          return {
+            id: `${e.type}-${e.reference}-${i}`,
             date: e.date,
-            type: e.type,
-            libelle: e.libelle,
+            type: e.type as OperationType,
+            libelle: prettyLibelle(e.libelle),
             montant: e.montant,
-            currency: e.currency,
+            currency: isCurrency(e.currency) ? e.currency : null,
+            rawCurrency: e.currency,
             reference: e.reference,
-            shopDesignation: storeNameMap[e.shopId] ?? e.shopId,
-          }));
-        initialData = { items, total, page: currentPage, totalPages };
-      }
+            shop: storeName[e.shopId] ?? null,
+            direction: (fromAction ?? d?.direction ?? (e.type === "DEPENSE" ? "OUT" : e.type === "CREANCE" || e.type === "DETTE" ? "NONE" : "IN")) as Direction,
+            status: d?.status ?? null,
+          };
+        })
+        .reverse();
+
+      const typeCounts = Object.fromEntries(OPERATION_TYPES.map((t) => [t, all.filter((e) => e.type === t).length])) as Record<OperationType, number>;
+      const q = query.toLocaleLowerCase("fr");
+      const filtered = all.filter(
+        (e) =>
+          (!typeFilter || e.type === typeFilter) &&
+          (!q || e.libelle.toLocaleLowerCase("fr").includes(q) || e.reference.toLocaleLowerCase("fr").includes(q) || (e.shop ?? "").toLocaleLowerCase("fr").includes(q))
+      );
+      const sensCounts = { IN: 0, OUT: 0, NONE: 0 } as Record<Direction, number>;
+      for (const e of filtered) sensCounts[e.direction]++;
+      const rows = sensFilter ? filtered.filter((e) => e.direction === sensFilter) : filtered;
+      const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+      const page = Math.min(requestedPage, totalPages);
+      data = {
+        items: rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+        total: rows.length,
+        all: all.length,
+        page,
+        totalPages,
+        typeCounts,
+        sensCounts,
+      };
     }
-  } catch {
-    /* sera résolu après merge Agent 2 si le modèle n'est pas encore chargé */
   }
 
   return (
     <JournalClient
-      initialData={initialData}
-      anneeId={anneeActive?._id.toString() ?? null}
-      exerciceSlug={anneeActive?.slug ?? null}
-      exerciceLabel={
-        anneeActive
-          ? `${anneeActive.debut.getFullYear()} – ${anneeActive.fin.getFullYear()}`
+      data={data}
+      summary={summary}
+      loadError={loadError}
+      filters={{ type: typeFilter, sens: sensFilter, q: query }}
+      exercice={
+        annee
+          ? {
+              id: annee._id.toString(),
+              slug: annee.slug,
+              label: annee.debut.getFullYear() === annee.fin.getFullYear() ? `Exercice ${annee.debut.getFullYear()}` : `Exercice ${annee.debut.getFullYear()}-${annee.fin.getFullYear()}`,
+              debut: annee.debut.toISOString(),
+              fin: annee.fin.toISOString(),
+            }
           : null
       }
     />

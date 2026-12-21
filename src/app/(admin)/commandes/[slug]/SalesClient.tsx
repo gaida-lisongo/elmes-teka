@@ -57,7 +57,7 @@ interface SalesData {
   summary: {
     confirmedCount: number;
     cancelledCount: number;
-    byCurrency: Array<{ currency: string; count: number; amount: number }>;
+    byCurrency: Array<{ currency: string; count: number; amount: number; average: number }>;
   };
   items: SaleItem[];
   total: number;
@@ -346,7 +346,8 @@ export default function SalesClient({ slug, header, initialSales, insights, init
   const revenueLines = (summary?.byCurrency ?? []).map((x) => ({ amount: x.amount, currency: x.currency }));
   const basketLines = (summary?.byCurrency ?? [])
     .filter((x) => x.count > 0)
-    .map((x) => ({ amount: Math.round(x.amount / x.count), currency: x.currency }));
+    // Panier moyen calculé et arrondi côté serveur dans la devise (USD au centime), jamais à l'unité ici.
+    .map((x) => ({ amount: x.average, currency: x.currency }));
   const linesTotal = lines.reduce((s, l) => s + l.quantity * l.price, 0);
 
   const monthEnd = insights ? (insights.currentMonth >= 0 ? insights.currentMonth : insights.months.length - 1) : -1;

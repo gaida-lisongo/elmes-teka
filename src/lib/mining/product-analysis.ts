@@ -2,6 +2,7 @@ import { Types } from "mongoose";
 import type { Currency } from "@/lib/utils/money";
 import connectToDb from "@/lib/utils/db";
 import Commande from "@/lib/models/Commande";
+import { revenueOrderMatch } from "@/lib/business/rules";
 import Product from "@/lib/models/Product";
 
 /* ── OLS helpers ──────────────────────────────────────────── */
@@ -91,7 +92,7 @@ export async function getProductVelocity(
     tenantId: new Types.ObjectId(tenantId),
     anneeId: new Types.ObjectId(anneeId),
     currency,
-    status: { $in: ["CONFIRMED", "PAID", "DELIVERED"] },
+    ...revenueOrderMatch(),
     createdAt: { $gte: eightWeeksAgo },
   };
   if (shopId) match.shopId = new Types.ObjectId(shopId);
@@ -171,7 +172,7 @@ export async function getBCGMatrix(
         tenantId: new Types.ObjectId(tenantId),
         anneeId: new Types.ObjectId(anneeId),
         currency,
-        status: { $in: ["CONFIRMED", "PAID", "DELIVERED"] },
+        ...revenueOrderMatch(),
       },
     },
     { $unwind: "$commandes" },

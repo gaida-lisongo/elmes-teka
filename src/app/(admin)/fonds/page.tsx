@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import type { ComponentProps } from "react";
 import { redirectIfNoSubscription } from "@/lib/payments/subscription-access";
 import { redirect } from "next/navigation";
 import { Types } from "mongoose";
@@ -6,9 +8,12 @@ import { requireTenantSession } from "@/lib/auth/require-tenant";
 import connectToDb from "@/lib/utils/db";
 import Store from "@/lib/models/Store";
 import FondsClient from "./FondsClient";
+import { exerciceMonths, monthlyByCurrency, type ChartData } from "@/lib/argent/aggregate";
 import { resolveExercice } from "@/lib/utils/exercice-param";
 
 import { getFonds } from "@/actions/fonds.actions";
+
+export const metadata: Metadata = { title: "Fonds propres | ELMES-TEKA" };
 
 export default async function FondsPage({
   searchParams,
@@ -43,13 +48,14 @@ export default async function FondsPage({
   const anneeId = anneeActive?._id.toString() ?? "";
   const shopId = storeActive?._id.toString() ?? "";
 
-  let initialData: any[] | null = null;
+  let initialData: ComponentProps<typeof FondsClient>["initialData"] = null;
+  let chart: ChartData | null = null;
   try {
     if (anneeActive) {
       const result = await getFonds(anneeId);
       if (result.success && Array.isArray(result.data)) {
-        initialData = result.data.map((item: any) => ({
-          _id: item.id ?? item._id ?? "",
+        initialData = result.data.map((item) => ({
+          _id: item.id,
           shopId: item.shopId ?? shopId,
           anneeId: item.anneeId ?? anneeId,
           libelle: item.libelle ?? "",
@@ -62,6 +68,12 @@ export default async function FondsPage({
           description: item.description,
           createdAt: item.createdAt ?? new Date().toISOString(),
         }));
+        /* Graphique : apports et retraits VALIDÉS, par mois de l'exercice et par devise. */
+        const valid = initialData.filter((i) => i.status === "VALIDE");
+        chart = monthlyByCurrency(exerciceMonths(anneeActive.debut, anneeActive.fin), [
+          { id: "APPORT", label: "Apports", lines: valid.filter((i) => i.type === "APPORT").map((i) => ({ date: i.dateOperation, amount: i.montant, currency: i.currency })) },
+          { id: "RETRAIT", label: "Retraits", lines: valid.filter((i) => i.type === "RETRAIT").map((i) => ({ date: i.dateOperation, amount: i.montant, currency: i.currency })) },
+        ]);
       }
     }
   } catch {
@@ -79,6 +91,7 @@ export default async function FondsPage({
           : null
       }
       initialData={initialData}
+      chart={chart}
     />
   );
 }

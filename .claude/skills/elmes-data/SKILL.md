@@ -32,7 +32,7 @@ Paramètres de `analytics` : `from`, `to` (AAAA-MM-JJ, défaut 30 derniers jours
 ## Règles de lecture
 
 - Montants : toujours séparer **USD** et **CDF**, ne jamais les additionner.
-- « Vendu » = commande hors `DRAFT` et `CANCELLED`.
+- « Vendu » = commande `CONFIRMED`, `PAID` ou `DELIVERED` (règle de `src/lib/business/rules.ts`) ; les `PENDING` sont à part (`pendingInRange`). Dépenses = document `APPROVED`.
 - Écarter les données de test (noms « TEST », numéros 0899000001 à 0899000006, compte de démonstration « Alimentation Papa José ») et le dire dans l'analyse.
 - Dates en heure de Kinshasa (UTC+1).
 - Croiser avant de conclure : une campagne Meta se juge sur les demandes réellement en base (`evenements`), pas seulement sur l'attribution Meta, qui arrive avec plusieurs heures de retard.

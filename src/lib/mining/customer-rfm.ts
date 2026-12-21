@@ -2,6 +2,7 @@ import { Types } from "mongoose";
 import type { Currency } from "@/lib/utils/money";
 import connectToDb from "@/lib/utils/db";
 import Commande from "@/lib/models/Commande";
+import { revenueOrderMatch } from "@/lib/business/rules";
 import Customer from "@/lib/models/Customer";
 
 /* ═══════════════════════════════════════════════════════════════════
@@ -487,7 +488,7 @@ export async function computeRFM(
         tenantId: new Types.ObjectId(tenantId),
         anneeId: new Types.ObjectId(anneeId),
         currency,
-        status: { $in: ["CONFIRMED", "PAID", "DELIVERED"] },
+        ...revenueOrderMatch(),
       },
     },
     {

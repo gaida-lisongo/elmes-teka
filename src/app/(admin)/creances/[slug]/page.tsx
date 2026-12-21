@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import type { ComponentProps } from "react";
 import { redirectIfNoSubscription } from "@/lib/payments/subscription-access";
 import { redirect } from "next/navigation";
 import { Types } from "mongoose";
@@ -8,8 +10,11 @@ import Annee from "@/lib/models/Annee";
 import Store from "@/lib/models/Store";
 import Customer from "@/lib/models/Customer";
 import CreancesClient from "./CreancesClient";
+import { exerciceMonths, monthlyByCurrency } from "@/lib/argent/aggregate";
 
 import { getCreances } from "@/actions/creances.actions";
+
+export const metadata: Metadata = { title: "Créances | ELMES-TEKA" };
 
 export default async function CreancesPage({
   params,
@@ -29,7 +34,7 @@ export default async function CreancesPage({
     tenantId: new Types.ObjectId(tenantId),
     slug,
   })
-    .select("_id slug")
+    .select("_id slug debut fin")
     .lean();
 
   if (!annee) redirect("/");
@@ -68,12 +73,12 @@ export default async function CreancesPage({
   }));
 
 
-  let initialData: any = null;
+  let initialData: ComponentProps<typeof CreancesClient>["initialData"] = null;
   try {
     const result = await getCreances(anneeId, shopId);
     if (result.success) {
       initialData = {
-        items: (result.data ?? []).map((item: any) => ({
+        items: (result.data ?? []).map((item) => ({
           _id: item.id,
           shopId: item.shopId,
           anneeId: item.anneeId,
@@ -92,7 +97,10 @@ export default async function CreancesPage({
         clients,
         anneeLabel: slug,
         storeDesignation,
-      };
+      };      /* Graphique : reste à encaisser (créances EN COURS, hors contentieux) par mois d'échéance et par devise. */
+      initialData.chart = monthlyByCurrency(exerciceMonths(annee.debut, annee.fin), [
+        { id: "EN_COURS", label: "À encaisser", lines: (result.data ?? []).filter((i) => i.status === "EN_COURS").map((i) => ({ date: i.dateEcheance, amount: i.montant, currency: i.currency })) },
+      ]);
     }
   } catch {
     /* actions pas encore disponibles – sera résolu après merge Agent 2 */

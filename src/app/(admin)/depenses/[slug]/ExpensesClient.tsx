@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Drawer } from "@/components/ui/drawer";
 import Input from "@/components/form/input/InputField";
@@ -28,7 +28,7 @@ import {
   TimeIcon,
   TrashBinIcon,
 } from "@/icons";
-import { cancelExpense, createExpense, listExpenses } from "@/actions/workspace.actions";
+import { cancelExpense, createExpense, getPurchaseProducts, listExpenses } from "@/actions/workspace.actions";
 
 /* ── Types ───────────────────────────────────────────────────────────────── */
 
@@ -38,6 +38,9 @@ interface ExpenseLine {
   libelle: string;
   amount: number;
   observation?: string;
+  /** Achat de marchandises : article et quantité (facultatifs). */
+  productId?: string;
+  qte?: number;
 }
 
 interface ExpenseItem {
@@ -87,6 +90,7 @@ const CATEGORY: Record<ExpenseCategory, string> = {
   UTILITIES: "Eau, électricité et internet",
   TRANSPORT: "Transport",
   TAX: "Taxes",
+  PURCHASE: "Achat de marchandises",
   OTHER: "Autres",
 };
 
@@ -139,6 +143,19 @@ export default function ExpensesClient({ slug, header, initialData, overview }: 
   const [message, setMessage] = useState("");
   const [showErrors, setShowErrors] = useState(false);
   const [loading, setLoading] = useState(false);
+  /* Articles proposés pour un achat de marchandises (chargés à la première ligne « Achat »). */
+  const [products, setProducts] = useState<Array<{ id: string; designation: string; code: string }> | null>(null);
+  const needsProducts = open && lines.some((l) => l.category === "PURCHASE");
+  useEffect(() => {
+    if (!needsProducts || products !== null) return;
+    let alive = true;
+    getPurchaseProducts(slug).then((r) => {
+      if (alive) setProducts(r.success ? r.data : []);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [needsProducts, products, slug]);
 
   /* Détail et annulation */
   const [detail, setDetail] = useState<ExpenseItem | null>(null);
@@ -269,7 +286,7 @@ export default function ExpensesClient({ slug, header, initialData, overview }: 
           icon={<DollarLineIcon />}
           iconColor="warning"
           label="Montant engagé"
-          value={<MoneyFigure lines={totalsLines} emptyLabel="Aucune dépense" secondaryClassName="text-base" />}
+          value={<MoneyFigure lines={totalsLines} emptyLabel="Aucun" secondaryClassName="text-base" />}
           hint="En attente et approuvées"
         />
         <StatCard
@@ -584,9 +601,9 @@ export default function ExpensesClient({ slug, header, initialData, overview }: 
       <Drawer loading={loading} isOpen={open} onClose={() => setOpen(false)} title="Nouvelle dépense" description={header.store.designation} size="lg">
         <div className="space-y-5">
           <div>
-            <div className="flex items-center justify-between text-sm">
+            <div className="flex flex-col gap-0.5 text-sm sm:flex-row sm:items-center sm:justify-between">
               <p className="text-gray-900 dark:text-white">{step === 1 ? "Étape 1 sur 2 · Lignes de dépense" : "Étape 2 sur 2 · Vérification"}</p>
-              <p className="text-gray-500 dark:text-gray-400">{step === 1 ? "Devise, catégories et montants" : "Relisez avant d'envoyer"}</p>
+              <p className="text-gray-500 dark:text-gray-400">{step === 1 ? "Catégories et montants" : "Relisez avant d'envoyer"}</p>
             </div>
             <div className="mt-2">
               <ProgressLine percent={step === 1 ? 50 : 100} />
@@ -639,7 +656,7 @@ export default function ExpensesClient({ slug, header, initialData, overview }: 
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div>
                           <Label htmlFor={`expense-category-${i}`}>Catégorie de charge</Label>
-                          <select id={`expense-category-${i}`} value={l.category ?? "OTHER"} onChange={(e) => updateLine(i, { category: e.target.value })} className={selectCls}>
+                          <select id={`expense-category-${i}`} value={l.category ?? "OTHER"} onChange={(e) => updateLine(i, e.target.value === "PURCHASE" ? { category: e.target.value } : { category: e.target.value, productId: undefined, qte: undefined })} className={selectCls}>
                             {(Object.keys(CATEGORY) as ExpenseCategory[]).map((k) => (
                               <option key={k} value={k}>
                                 {CATEGORY[k]}
@@ -655,6 +672,31 @@ export default function ExpensesClient({ slug, header, initialData, overview }: 
                           </select>
                         </div>
                       </div>
+                      {l.category === "PURCHASE" && (
+                        <div className="grid grid-cols-1 gap-3 rounded-2xl bg-brand-25 p-3 sm:grid-cols-3 dark:bg-white/[0.04]">
+                          <div className="sm:col-span-2">
+                            <Label htmlFor={`expense-product-${i}`}>Article acheté (facultatif)</Label>
+                            <select
+                              id={`expense-product-${i}`}
+                              value={l.productId ?? ""}
+                              onChange={(e) => updateLine(i, { productId: e.target.value || undefined })}
+                              className={selectCls}
+                            >
+                              <option value="">{products === null ? "Chargement…" : "Choisir un article"}</option>
+                              {(products ?? []).map((p) => (
+                                <option key={p.id} value={p.id}>
+                                  {p.designation}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div>
+                            <Label htmlFor={`expense-qte-${i}`}>Quantité (facultatif)</Label>
+                            <Input id={`expense-qte-${i}`} type="number" min="0" placeholder="0" value={l.qte || ""} onChange={(e) => updateLine(i, { qte: Number(e.target.value) || undefined })} />
+                          </div>
+                          <p className="text-xs text-gray-500 sm:col-span-3 dark:text-gray-400">Indiquer l&apos;article et la quantité permet de calculer le coût d&apos;achat réel de chaque article pour le dossier de financement.</p>
+                        </div>
+                      )}
                       <div>
                         <Label htmlFor={`expense-label-${i}`}>Libellé</Label>
                         <Input id={`expense-label-${i}`} placeholder="Ex. Transport, fournitures" value={l.libelle} onChange={(e) => updateLine(i, { libelle: e.target.value })} />
@@ -710,6 +752,7 @@ export default function ExpensesClient({ slug, header, initialData, overview }: 
                       <p className="truncate text-[15px] text-gray-900 dark:text-white">{l.libelle}</p>
                       <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
                         {CATEGORY[(l.category ?? "OTHER") as ExpenseCategory]} · {NATURE[l.nature ?? "VARIABLE"]}
+                        {l.category === "PURCHASE" && l.productId ? ` · ${products?.find((p) => p.id === l.productId)?.designation ?? "Article"}${l.qte ? ` × ${l.qte}` : ""}` : ""}
                         {l.observation ? ` · ${l.observation}` : ""}
                       </p>
                     </div>

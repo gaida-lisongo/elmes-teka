@@ -9,6 +9,8 @@ import { v4 as uuidv4 } from "uuid";
 
 import { deleteCloudinaryAsset } from "@/actions/cloudinary.actions";
 import { createSessionCookie, deleteSession, getSession } from "@/lib/auth/session";
+import { loginPartner } from "@/lib/auth/partner-login";
+import { clearPartnerSession } from "@/lib/auth/partner-session";
 import connectToDb from "@/lib/utils/db";
 import {
   Saler,
@@ -67,7 +69,7 @@ export interface UserSearchResult {
 
 export interface AuthenticationResult {
   redirectTo: string;
-  accountType: AccountType;
+  accountType: AccountType | "PARTNER";
 }
 
 function normalizeEmail(email: string): string {
@@ -512,7 +514,15 @@ export async function authenticateUser(
       .select("+secure _id pseudo telephone email matricule status")
       .lean();
 
-    if (!user || user.status !== "ACTIVE") {
+    if (!user) {
+      // Aucun compte tenant / vendeur : peut-être un partenaire (IF/IMF), avec sa propre session.
+      if (!input.userId && (await loginPartner(identifier, password))) {
+        return { success: true, message: "Connexion reussie.", data: { redirectTo: "/partenaire", accountType: "PARTNER" } };
+      }
+      return { success: false, message: GENERIC_LOGIN_ERROR };
+    }
+
+    if (user.status !== "ACTIVE") {
       console.warn("AUTHENTICATE_USER_REJECTED", { reason: "user_missing_or_inactive" });
       return { success: false, message: GENERIC_LOGIN_ERROR };
     }
@@ -654,6 +664,7 @@ export async function recoverAccount(
 export async function logoutUser(): Promise<ActionResponse<null>> {
   try {
     await deleteSession();
+    await clearPartnerSession();
     return { success: true, message: "Deconnexion reussie.", data: null };
   } catch (error) {
     console.error("LOGOUT_USER_ERROR", error);

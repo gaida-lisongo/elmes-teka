@@ -23,7 +23,10 @@ export interface IPromotion {
   description: string;
   code: string;
   reduction: number;
+  /** Seuil d'éligibilité : nombre minimum de VENTES (documents de recette) du client dans la devise de la promotion. */
   commandes: number;
+  /** Devise de la promotion : l'éligibilité se calcule dans cette devise, jamais d'après l'affichage. Absente = USD (anciennes promotions). */
+  currency?: "USD" | "CDF";
   credits: number;
   recharges: IPromotionRecharge[];
   smsStats: { sent: number; failed: number; skipped: number; lastSentAt?: Date | null };
@@ -94,6 +97,7 @@ const PromotionSchema = new Schema<IPromotion>(
       max: 100,
     },
     commandes: { type: Number, required: true, min: 1, default: 1 },
+    currency: { type: String, enum: ["USD", "CDF"], default: "USD" },
     credits: { type: Number, required: true, min: 0, default: 0 },
     recharges: { type: [PromotionRechargeSchema], default: [] },
     smsStats: {

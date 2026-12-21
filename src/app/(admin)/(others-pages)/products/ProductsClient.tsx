@@ -20,7 +20,7 @@ import { Drawer } from "@/components/ui/drawer";
 import { useCurrency } from "@/context/CurrencyContext";
 import { AngleLeftIcon, AngleRightIcon, BoxIcon, CheckCircleIcon, DownloadIcon, FolderIcon, PencilIcon, PieChartIcon, PlusIcon, ShootingStarIcon } from "@/icons";
 import { formCurrency, isCurrency, matchesPreference, type Currency } from "@/lib/utils/money";
-import { PriceFields, StepHeader, btn, textareaClass, validatePrices, type ProductFormData } from "./ProductForms";
+import { PriceFields, PurchasePriceField, StepHeader, btn, textareaClass, validatePrices, type ProductFormData } from "./ProductForms";
 
 export interface CatalogOverview {
   byStatus: { ACTIVE: number; INACTIVE: number; ARCHIVED: number };
@@ -48,6 +48,7 @@ const emptyForm = (currency: Currency): ProductFormData => ({
   categorie: "",
   code: "",
   price: [{ amount: 0, currency }],
+  purchasePrice: [],
   photos: [],
   description: [],
 });
@@ -183,7 +184,7 @@ export default function ProductsClient({ initialData, initialMetrics, overview, 
   const openEdit = (p: ProductListItem) => {
     setDetail(null);
     setEditId(p.id);
-    setFormData({ designation: p.designation, categorie: p.categorie, code: p.code, price: p.price, photos: p.photos, description: p.description });
+    setFormData({ designation: p.designation, categorie: p.categorie, code: p.code, price: p.price, purchasePrice: p.purchasePrice ?? [], photos: p.photos, description: p.description });
     setFormErrors({});
     setActionMessage("");
     setEditDrawerOpen(true);
@@ -569,8 +570,9 @@ export default function ProductsClient({ initialData, initialMetrics, overview, 
         )}
         {createStep === 2 && (
           <div className="space-y-4">
-            <StepHeader step={2} total={3} title="Prix" hint="Le prix de vente doit être supérieur à 0." />
+            <StepHeader step={2} total={3} title="Prix" hint="Le prix de vente doit être supérieur à 0. Le prix d'achat est facultatif." />
             <PriceFields idPrefix="article-creation" prices={formData.price} onChange={(price) => setFormData({ ...formData, price })} error={formErrors.price} />
+            <PurchasePriceField idPrefix="article-creation" price={formData.price} purchase={formData.purchasePrice} onChange={(purchasePrice) => setFormData({ ...formData, purchasePrice })} error={formErrors.purchasePrice} />
             <div className="flex flex-wrap gap-3 pt-2">
               <button type="button" onClick={() => setCreateStep(1)} className={btn.ghost}>
                 Retour
@@ -634,6 +636,7 @@ export default function ProductsClient({ initialData, initialMetrics, overview, 
               />
             </div>
             <PriceFields idPrefix="article-edit" prices={formData.price} onChange={(price) => setFormData({ ...formData, price })} error={formErrors.price} />
+            <PurchasePriceField idPrefix="article-edit" price={formData.price} purchase={formData.purchasePrice} onChange={(purchasePrice) => setFormData({ ...formData, purchasePrice })} error={formErrors.purchasePrice} />
             {actionMessage && (
               <p role="alert" className="text-sm text-error-600 dark:text-error-500">
                 {actionMessage}

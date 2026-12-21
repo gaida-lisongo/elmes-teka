@@ -86,6 +86,7 @@ export default function DettesClient({
   anneeId,
   slug,
   initialData,
+  role,
 }: {
   shopId: string;
   anneeId: string;
@@ -366,7 +367,7 @@ export default function DettesClient({
                           items={[
                             { label: "Voir le détail", onClick: () => setDetail(item) },
                             { label: "Appeler le fournisseur", href: `tel:${item.fournisseurTel}`, hidden: !item.fournisseurTel },
-                            { label: "Marquer comme remboursée", onClick: () => askRepay(item), hidden: item.status !== "EN_COURS" },
+                            { label: "Marquer comme remboursée", onClick: () => askRepay(item), hidden: role !== "TENANT" || item.status !== "EN_COURS" },
                           ]}
                         />
                       </div>
@@ -415,7 +416,7 @@ export default function DettesClient({
                 { label: "Description", value: detail.description, hidden: !detail.description },
               ]}
             />
-            {detail.status === "EN_COURS" && (
+            {role === "TENANT" && detail.status === "EN_COURS" && (
               <button type="button" onClick={() => askRepay(detail)} className={cx(pillButton.primary, "w-full justify-center px-5")}>
                 <span className={pillButton.primaryIcon}>
                   <CheckLineIcon aria-hidden="true" />

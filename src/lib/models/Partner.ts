@@ -4,7 +4,7 @@ import { PARTNER_TYPES, PARTNER_STATUSES, type IPartner } from "@/lib/partners/c
 /**
  * Institution financière (IMF, banque, association) que l'administrateur ELMES
  * initialise côté back-office avant qu'elle puisse, avec le consentement d'un tenant,
- * consulter son dossier de financement. Le portail du partenaire n'existe pas encore.
+ * consulter son dossier de financement. Son compte de connexion est dans PartnerAccount.
  *
  * Les types et constantes partagés avec des composants client vivent dans
  * `@/lib/partners/constants` (ce fichier-ci importe `mongoose`, jamais sûr côté client).
@@ -21,6 +21,12 @@ const PartnerSchema = new Schema<IPartner>(
     contactPhone: { type: String, trim: true, maxlength: 30, default: "" },
     status: { type: String, enum: PARTNER_STATUSES, default: "EN_ATTENTE" },
     notes: { type: String, trim: true, maxlength: 2000, default: "" },
+    website: { type: String, trim: true, maxlength: 200, default: "" },
+    headOffice: { type: String, trim: true, maxlength: 250, default: "" },
+    mission: { type: String, trim: true, maxlength: 1500, default: "" },
+    targetClients: { type: String, trim: true, maxlength: 1000, default: "" },
+    products: { type: String, trim: true, maxlength: 2000, default: "" },
+    sources: { type: [String], default: [] },
   },
   { timestamps: true, versionKey: false }
 );

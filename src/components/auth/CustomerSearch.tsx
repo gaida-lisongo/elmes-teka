@@ -19,16 +19,21 @@ interface CustomerSearchProps {
   onClear: () => void;
 }
 
+/** Matricule lisible : un identifiant UUID technique (anciens clients) n'est jamais affiché. */
+function readableMatricule(matricule: string): string {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(matricule.trim()) ? "" : matricule.trim();
+}
+
 export default function CustomerSearch({
   selectedCustomer,
   onSelect,
   onClear,
 }: CustomerSearchProps) {
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<CustomerResult[]>([]);
+  const [foundResults, setResults] = useState<CustomerResult[]>([]);
   const [isOpen, setIsOpen] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
-  const [message, setMessage] = useState("");
+  const [searching, setIsLoading] = useState(false);
+  const [feedback, setMessage] = useState("");
   const [activeIndex, setActiveIndex] = useState(-1);
   const [showCreate, setShowCreate] = useState(false);
   const [newName, setNewName] = useState("");
@@ -37,17 +42,11 @@ export default function CustomerSearch({
   const [creating, setCreating] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
+  // Recherche active seulement avec un client non choisi et au moins 2 caractères.
+  const searchActive = !selectedCustomer && query.trim().length >= 2;
+
   useEffect(() => {
-    if (selectedCustomer || query.trim().length < 2) {
-      setResults([]);
-      setIsLoading(false);
-      setMessage(
-        query.trim().length > 0 && query.trim().length < 2
-          ? "Saisissez au moins 2 caractères."
-          : "",
-      );
-      return;
-    }
+    if (!searchActive) return;
 
     const timer = window.setTimeout(async () => {
       setIsLoading(true);
@@ -66,7 +65,12 @@ export default function CustomerSearch({
     }, 350);
 
     return () => window.clearTimeout(timer);
-  }, [query, selectedCustomer]);
+  }, [query, searchActive]);
+
+  const results = searchActive ? foundResults : [];
+  const isLoading = searchActive && searching;
+  const shortHint = !selectedCustomer && query.trim().length > 0 && query.trim().length < 2 ? "Saisissez au moins 2 caractères." : "";
+  const message = searchActive || feedback ? feedback : shortHint;
 
   useEffect(() => {
     function handleOutsideClick(event: MouseEvent) {
@@ -132,7 +136,7 @@ export default function CustomerSearch({
 
   if (selectedCustomer) {
     return (
-      <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-white/[0.03]">
+      <div className="rounded-[20px] bg-gray-50 p-4 dark:bg-white/[0.03]">
         <div className="flex items-center justify-between">
           <div>
             <p className="font-medium text-gray-800 dark:text-white/90">
@@ -142,7 +146,9 @@ export default function CustomerSearch({
               {selectedCustomer.phone}
               {selectedCustomer.email ? ` — ${selectedCustomer.email}` : ""}
             </p>
-            <p className="text-body text-gray-500">{selectedCustomer.matricule}</p>
+            {readableMatricule(selectedCustomer.matricule) && (
+              <p className="text-body text-gray-500">{readableMatricule(selectedCustomer.matricule)}</p>
+            )}
           </div>
           <button
             type="button"
@@ -221,8 +227,7 @@ export default function CustomerSearch({
                     <span className="mt-1 block text-body text-gray-500 dark:text-gray-400">
                       {customer.phone}
                       {customer.email ? ` — ${customer.email}` : ""}
-                      {" — "}
-                      {customer.matricule}
+                      {readableMatricule(customer.matricule) ? ` — ${readableMatricule(customer.matricule)}` : ""}
                     </span>
                   </button>
                 </li>

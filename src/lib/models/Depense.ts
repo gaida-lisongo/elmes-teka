@@ -3,12 +3,15 @@ import { Schema, model, models, type Model, type Types } from "mongoose";
 export type DepenseItemStatus = "PENDING" | "APPROVED" | "PAID" | "REJECTED";
 
 export interface IDepenseItem {
-  category?: "RENT" | "SALARY" | "UTILITIES" | "TRANSPORT" | "TAX" | "OTHER";
+  category?: "RENT" | "SALARY" | "UTILITIES" | "TRANSPORT" | "TAX" | "PURCHASE" | "OTHER";
   nature?: "FIXED" | "VARIABLE";
   libelle: string;
   amount: number;
   status: DepenseItemStatus;
   observation?: string;
+  /** Achat de marchandises (catégorie PURCHASE) : article acheté et quantité, facultatifs. */
+  product?: Types.ObjectId;
+  qte?: number;
 }
 
 export interface IDepense {
@@ -27,7 +30,9 @@ export interface IDepense {
 
 const DepenseItemSchema = new Schema<IDepenseItem>(
   {
-    category: { type: String, enum: ["RENT", "SALARY", "UTILITIES", "TRANSPORT", "TAX", "OTHER"], default: "OTHER" },
+    category: { type: String, enum: ["RENT", "SALARY", "UTILITIES", "TRANSPORT", "TAX", "PURCHASE", "OTHER"], default: "OTHER" },
+    product: { type: Schema.Types.ObjectId, ref: "Product" },
+    qte: { type: Number, min: 0 },
     nature: { type: String, enum: ["FIXED", "VARIABLE"], default: "VARIABLE" },
     libelle: {
       type: String,

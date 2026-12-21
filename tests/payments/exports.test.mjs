@@ -38,7 +38,9 @@ function fixture() {
     "@/lib/auth/require-tenant": { requireTenantSession: async () => ({ tenantId }) },
     "@/lib/payments/entitlements": { requireSubscriptionFeature: async () => ({ plan: "BUSINESS" }) },
     "@/lib/payments/subscription-access": { requirePaidSubscription: async () => ({ plan: "BUSINESS" }) },
-    "@/lib/utils/currency-server": { getCurrencyScope: async () => ({ preference: "ALL", currencies: ["USD", "CDF"], match: {} }) },
+    "@/lib/utils/currency-server": { getCurrencyScope: async () => ({ preference: "ALL", currencies: ["USD", "CDF"], match: {} }), getPreferredCurrency: async () => "ALL" },
+    "@/lib/credit/dossier": { buildTenantDossier: async () => ({ dossier: {} }), parseRate: () => 2000 },
+    "@/lib/credit/pdf": { buildDossierPdfContent: () => [{ text: "Dossier de crédit (mis en page testé dans tests/credit)" }] },
     "@/lib/utils/money": money,
     "@/lib/business/rules": rules,
     "@/lib/utils/db": async () => {},
@@ -80,7 +82,7 @@ test("Excel : l'entreprise correcte, recettes nettes après remise et devises s�
   assert.ok(rows.some(row => row.includes("USD-EXPENSE") && row.includes("USD")));
 });
 
-test("PDF : chaque devise garde son solde, sans prétendre calculer une capacité de crédit", async () => {
+test("PDF : l'annexe garde un solde par devise et ne le présente pas comme une capacité de crédit", async () => {
   const { actions, calls } = fixture();
   const result = await actions.exportDossierFinancement(anneeId);
   assert.equal(result.success, true, result.message);

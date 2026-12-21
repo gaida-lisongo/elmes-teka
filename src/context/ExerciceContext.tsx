@@ -10,7 +10,7 @@ export interface ExerciceOption {
 }
 
 /** Pages dont l'adresse porte le slug de l'exercice : `/liquidites/[slug]`, etc. */
-export const EXERCICE_PAGE_BASES = ["liquidites", "creances", "dettes"] as const;
+export const EXERCICE_PAGE_BASES = ["liquidites", "creances", "dettes", "commandes", "depenses", "stocks"] as const;
 
 interface ExerciceContextValue {
   exercices: ExerciceOption[];

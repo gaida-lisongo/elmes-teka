@@ -199,6 +199,25 @@ export async function createWorkspaceCustomer(input: {
   }
 }
 
+/** Articles du tenant proposables dans un achat de marchandises (déclaré par le vendeur). */
+export async function getPurchaseProducts(slug: string) {
+  try {
+    const { context } = await scope(slug);
+    const products = await Product.find({ tenantId: oid(context.tenantId), status: "ACTIVE" })
+      .select("designation code")
+      .sort({ designation: 1 })
+      .limit(300)
+      .lean();
+    return {
+      success: true,
+      message: "Articles chargés.",
+      data: products.map((p) => ({ id: p._id.toString(), designation: p.designation, code: p.code })),
+    } as const;
+  } catch (error: unknown) {
+    return { success: false, message: failureMessage(error, "Erreur articles.") } as const;
+  }
+}
+
 export async function getSaleProducts(slug: string, search = "") {
   try {
     const { context, annee } = await scope(slug);
@@ -630,6 +649,7 @@ export async function listExpenses(
             amount: l.amount,
             observation: l.observation ?? "",
             status: l.status,
+            qte: l.qte ?? null,
           })),
           totalAmount: d.totalAmount,
           currency: d.currency,
@@ -654,7 +674,7 @@ export async function createExpense(
   slug: string,
   input: {
     currency: "USD" | "CDF";
-    lines: Array<{ libelle: string; amount: number; observation?: string; category?: string; nature?: string }>;
+    lines: Array<{ libelle: string; amount: number; observation?: string; category?: string; nature?: string; productId?: string; qte?: number }>;
   },
 ) {
   try {
@@ -664,7 +684,9 @@ export async function createExpense(
       !input.lines.length ||
       input.lines.some(
         (l) =>
-          (l.category !== undefined && !["RENT", "SALARY", "UTILITIES", "TRANSPORT", "TAX", "OTHER"].includes(l.category)) ||
+          (l.category !== undefined && !["RENT", "SALARY", "UTILITIES", "TRANSPORT", "TAX", "PURCHASE", "OTHER"].includes(l.category)) ||
+          (l.productId !== undefined && (l.category !== "PURCHASE" || !Types.ObjectId.isValid(l.productId))) ||
+          (l.qte !== undefined && (!Number.isFinite(l.qte) || l.qte <= 0)) ||
           (l.nature !== undefined && !["FIXED", "VARIABLE"].includes(l.nature)) ||
           l.libelle.trim().length < 2 ||
           !Number.isFinite(l.amount) ||
@@ -672,6 +694,12 @@ export async function createExpense(
       )
     )
       return { success: false, message: "Lignes invalides." } as const;
+    // Article d'un achat de marchandises : il doit appartenir au tenant (jamais l'identifiant du client seul).
+    const purchaseIds = [...new Set(input.lines.map((l) => l.productId).filter((id): id is string => !!id))];
+    if (purchaseIds.length) {
+      const owned = await Product.countDocuments({ _id: { $in: purchaseIds.map(oid) }, tenantId: oid(context.tenantId) });
+      if (owned !== purchaseIds.length) return { success: false, message: "Article introuvable." } as const;
+    }
     const totalAmount = input.lines.reduce((s, l) => s + l.amount, 0);
     const expense = await Depense.create({
       tenantId: context.tenantId,
@@ -682,8 +710,9 @@ export async function createExpense(
       totalAmount,
       status: "PENDING",
       reference: ref("DEP"),
-      depenses: input.lines.map((l) => ({
+      depenses: input.lines.map(({ productId, qte, ...l }) => ({
         ...l,
+        ...(productId && l.category === "PURCHASE" ? { product: oid(productId), ...(qte ? { qte } : {}) } : {}),
         libelle: l.libelle.trim(),
         category: (l.category ?? "OTHER") as IDepenseItem["category"],
         nature: (l.nature ?? "VARIABLE") as IDepenseItem["nature"],

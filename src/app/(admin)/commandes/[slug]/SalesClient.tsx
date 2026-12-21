@@ -424,7 +424,7 @@ export default function SalesClient({ slug, header, initialSales, insights, init
 
       {/* Chiffres de l'exercice (monnaie de travail) */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard index={1} icon={<TaskIcon />} label="Ventes enregistrées" value={(summary?.confirmedCount ?? 0).toLocaleString("fr-FR")} hint="Hors ventes annulées" bars={countBars} />
+        <StatCard index={1} icon={<TaskIcon />} label="Ventes enregistrées" value={(summary?.confirmedCount ?? 0).toLocaleString("fr-FR")} hint="Confirmées, payées ou livrées" bars={countBars} />
         <StatCard index={2} icon={<DollarLineIcon />} iconColor="success" label="Chiffre d'affaires" value={<MoneyFigure lines={revenueLines} emptyLabel="Aucune vente" />} hint="Ventes non annulées" bars={revenueBars} />
         <StatCard index={3} icon={<PieChartIcon />} label="Panier moyen" value={<MoneyFigure lines={basketLines} emptyLabel="Aucune vente" />} hint="Par vente, dans sa devise" />
         <StatCard

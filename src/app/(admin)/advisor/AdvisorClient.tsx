@@ -1,14 +1,17 @@
 "use client";
 
-import { useState, useRef, useEffect, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { sendChatMessage, getRecommendations, generateEnrichedDossier } from "@/actions/advisor.actions";
 import { initiateRecharge } from "@/actions/credits.actions";
-import { Empty, PageHeader, Panel, ProgressLine, cx, pillButton } from "@/components/console/ui";
+import { Empty, PageHeader, Panel, ProgressLine, Segmented, StatusPill, cx, pillButton, type Tone } from "@/components/console/ui";
 import StatCard from "@/components/console/StatCard";
 import { Drawer } from "@/components/ui/drawer";
 import { BoltIcon, ChatIcon, DollarLineIcon, PaperPlaneIcon, ShootingStarIcon } from "@/icons";
+import type { Recommendation } from "@/lib/advisor/recommendations";
 
 type Message = { role: "user" | "assistant"; content: string };
+type RoleOption = { id: string; label: string; description: string; suggestions: string[] };
+type RecoState = { items: Recommendation[]; cached: boolean; at: string; loading: boolean; error: string | null };
 
 const RECHARGE_PACKS = [
   { label: "50 crédits", pack: "50cr" as const, usd: 2 },
@@ -16,87 +19,99 @@ const RECHARGE_PACKS = [
   { label: "500 crédits", pack: "500cr" as const, usd: 12 },
 ];
 
+const COST = { chat: 2, recommendations: 5, dossier: 10 } as const;
+const PRIORITY_TONE: Record<Recommendation["priorite"], Tone> = { haute: "error", moyenne: "warning", basse: "info" };
 const CRUMBS = [{ label: "Tableau de bord", href: "/dashboard" }, { label: "Bilan" }, { label: "Conseiller" }];
+const EMPTY_RECO: RecoState = { items: [], cached: false, at: "", loading: false, error: null };
 
-export default function AdvisorClient({ anneeId, creditsTotal, creditsUsed }: { anneeId: string; creditsTotal: number; creditsUsed: number }) {
-  const [total] = useState(creditsTotal);
+export default function AdvisorClient({
+  anneeId,
+  creditsTotal,
+  creditsUsed,
+  roles,
+}: {
+  anneeId: string;
+  creditsTotal: number;
+  creditsUsed: number;
+  roles: RoleOption[];
+}) {
+  const [roleId, setRoleId] = useState(roles[0]?.id ?? "");
+  const role = roles.find((r) => r.id === roleId) ?? roles[0];
   const [used, setUsed] = useState(creditsUsed);
-  const balance = total - used;
+  const balance = creditsTotal - used;
 
-  const [messages, setMessages] = useState<Message[]>([]);
+  /* Historique de la session, par rôle (jamais enregistré). */
+  const [chats, setChats] = useState<Record<string, Message[]>>({});
+  const [recos, setRecos] = useState<Record<string, RecoState>>({});
   const [input, setInput] = useState("");
   const [isPending, startTransition] = useTransition();
   const [rechargeOpen, setRechargeOpen] = useState(false);
   const [rechargeStatus, setRechargeStatus] = useState<string | null>(null);
   const [rechargeLoading, setRechargeLoading] = useState(false);
-  const [recommendations, setRecommendations] = useState<string[]>([]);
-  const [recoLoading, setRecoLoading] = useState(false);
-  const [recoError, setRecoError] = useState<string | null>(null);
-  const [dossierLoading, setDossierLoading] = useState(false);
-  const [dossierError, setDossierError] = useState<string | null>(null);
-  const [dossierText, setDossierText] = useState<string | null>(null);
+  const [dossier, setDossier] = useState<{ loading: boolean; text: string | null; disclaimer: string; error: string | null }>({ loading: false, text: null, disclaimer: "", error: null });
   const bottomRef = useRef<HTMLDivElement>(null);
+
+  const messages = chats[roleId] ?? [];
+  const reco = recos[roleId] ?? EMPTY_RECO;
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, [messages]);
+  }, [messages.length, roleId]);
 
-  function deduct(cost: number) {
-    setUsed((prev) => prev + cost);
+  function pushMessage(id: string, m: Message) {
+    setChats((prev) => ({ ...prev, [id]: [...(prev[id] ?? []), m] }));
   }
 
-  function handleSend() {
-    if (!input.trim() || isPending) return;
-    if (balance < 2) {
+  function send(text: string) {
+    const question = text.trim();
+    if (!question || isPending) return;
+    if (balance < COST.chat) {
       setRechargeOpen(true);
       return;
     }
-    const userMsg = input.trim();
+    const id = roleId;
+    const history = messages.slice(-8).map((m) => ({ role: m.role, content: m.content }));
     setInput("");
-    const history = messages.slice(-18);
-    setMessages((prev) => [...prev, { role: "user", content: userMsg }]);
+    pushMessage(id, { role: "user", content: question });
     startTransition(async () => {
-      const result = await sendChatMessage(anneeId, userMsg, history.map((m) => ({ role: m.role, content: m.content })));
+      const result = await sendChatMessage(id, question, history);
       if (result.success) {
-        setMessages((prev) => [...prev, { role: "assistant", content: result.data.reply }]);
-        deduct(2);
+        pushMessage(id, { role: "assistant", content: result.data.reply });
+        setUsed((u) => u + COST.chat);
       } else {
-        setMessages((prev) => [...prev, { role: "assistant", content: `Erreur : ${result.message}` }]);
+        pushMessage(id, { role: "assistant", content: result.message });
       }
     });
   }
 
-  async function handleGetRecommendations() {
-    if (balance < 5) {
+  async function loadRecommendations(refresh: boolean) {
+    const id = roleId;
+    if (refresh && balance < COST.recommendations) {
       setRechargeOpen(true);
       return;
     }
-    setRecoLoading(true);
-    setRecoError(null);
-    const result = await getRecommendations(anneeId);
-    setRecoLoading(false);
+    setRecos((prev) => ({ ...prev, [id]: { ...(prev[id] ?? EMPTY_RECO), loading: true, error: null } }));
+    const result = await getRecommendations(id, refresh);
     if (result.success) {
-      setRecommendations(result.data.recommendations);
-      deduct(5);
+      setRecos((prev) => ({ ...prev, [id]: { items: result.data.recommendations, cached: result.data.cached, at: result.data.generatedAt, loading: false, error: null } }));
+      if (!result.data.cached) setUsed((u) => u + COST.recommendations);
     } else {
-      setRecoError(result.message);
+      setRecos((prev) => ({ ...prev, [id]: { ...(prev[id] ?? EMPTY_RECO), loading: false, error: result.message } }));
     }
   }
 
-  async function handleGenerateDossier() {
-    if (balance < 10) {
+  async function handleDossier() {
+    if (balance < COST.dossier) {
       setRechargeOpen(true);
       return;
     }
-    setDossierLoading(true);
-    setDossierError(null);
-    const result = await generateEnrichedDossier(anneeId);
-    setDossierLoading(false);
+    setDossier((d) => ({ ...d, loading: true, error: null }));
+    const result = await generateEnrichedDossier();
     if (result.success) {
-      setDossierText(result.data.dossier);
-      deduct(10);
+      setDossier({ loading: false, text: result.data.dossier, disclaimer: result.data.disclaimer, error: null });
+      setUsed((u) => u + COST.dossier);
     } else {
-      setDossierError(result.message);
+      setDossier((d) => ({ ...d, loading: false, error: result.message }));
     }
   }
 
@@ -108,14 +123,15 @@ export default function AdvisorClient({ anneeId, creditsTotal, creditsUsed }: { 
     setRechargeStatus(result.success ? `Paiement initié. Référence : ${result.data.orderNumber}` : `Erreur : ${result.message}`);
   }
 
-  const usedPercent = total > 0 ? (used / total) * 100 : 0;
+  const usedPercent = creditsTotal > 0 ? (used / creditsTotal) * 100 : 0;
+  const generatedLabel = reco.at ? new Date(reco.at).toLocaleString("fr-FR", { timeZone: "Africa/Kinshasa", dateStyle: "short", timeStyle: "short" }) : "";
 
   return (
     <div className="flex flex-col gap-5 sm:gap-6">
       <PageHeader
         crumbs={CRUMBS}
         title="Conseiller"
-        subtitle="Posez vos questions commerciales et obtenez des recommandations tirées de vos propres chiffres."
+        subtitle="Marketing, finance et vente : des conseils chiffrés tirés de vos propres données."
         actions={
           <button type="button" onClick={() => setRechargeOpen(true)} className={pillButton.primary}>
             <span className={pillButton.primaryIcon}>
@@ -126,20 +142,64 @@ export default function AdvisorClient({ anneeId, creditsTotal, creditsUsed }: { 
         }
       />
 
-      {/* 1. Résumé */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard index={1} icon={<BoltIcon />} label="Crédits disponibles" value={balance.toLocaleString("fr-FR")} hint={`Sur ${total.toLocaleString("fr-FR")} crédits`} />
-        <StatCard index={2} icon={<ChatIcon />} label="Messages de cette discussion" value={`${messages.length}/20`} hint="2 crédits par message" />
-        <StatCard index={3} icon={<ShootingStarIcon />} iconColor="success" label="Recommandations" value={recommendations.length.toLocaleString("fr-FR")} hint="5 crédits la génération" />
-        <StatCard index={4} icon={<DollarLineIcon />} iconColor="warning" label="Dossier de financement" value={dossierText ? "Prêt" : "—"} hint="10 crédits la génération" />
+      <div className="flex flex-col gap-2">
+        <Segmented value={roleId} options={roles.map((r) => ({ value: r.id, label: r.label }))} onChange={setRoleId} />
+        {role && <p className="text-sm text-gray-500 dark:text-gray-400">{role.description}</p>}
       </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <StatCard index={1} icon={<BoltIcon />} label="Crédits disponibles" value={balance.toLocaleString("fr-FR")} hint={`Sur ${creditsTotal.toLocaleString("fr-FR")} crédits`} />
+        <StatCard index={2} icon={<ShootingStarIcon />} iconColor="success" label="Recommandations" value={reco.items.length.toLocaleString("fr-FR")} hint={reco.cached ? `En mémoire, ${generatedLabel}` : `${COST.recommendations} crédits la génération`} />
+        <StatCard index={3} icon={<ChatIcon />} label="Messages de cette discussion" value={messages.length.toLocaleString("fr-FR")} hint={`${COST.chat} crédits par message`} />
+      </div>
+
+      {/* Recommandations prioritaires */}
+      <Panel
+        index={4}
+        title={`Priorités ${role?.label.toLowerCase() ?? ""}`}
+        subtitle="Chaque conseil cite les chiffres de vos données sur lesquels il s'appuie."
+        action={
+          <button type="button" onClick={() => loadRecommendations(reco.items.length > 0)} disabled={reco.loading} className={pillButton.ghost}>
+            {reco.loading ? "Analyse…" : reco.items.length > 0 ? `Actualiser (${COST.recommendations} crédits)` : "Voir mes priorités"}
+          </button>
+        }
+      >
+        {reco.error && <p role="alert" className="mb-3 text-sm text-error-600 dark:text-error-400">{reco.error}</p>}
+        {reco.items.length > 0 ? (
+          <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+            {reco.items.map((r, i) => (
+              <li key={`${r.titre}-${i}`} className="flex flex-col gap-3 rounded-[20px] bg-brand-25 p-5 dark:bg-white/[0.04]">
+                <div className="flex items-start justify-between gap-3">
+                  <h3 className="text-[15px] font-medium text-gray-900 dark:text-white">{i + 1}. {r.titre}</h3>
+                  <StatusPill tone={PRIORITY_TONE[r.priorite]}>{r.priorite}</StatusPill>
+                </div>
+                {r.chiffres.length > 0 && (
+                  <ul className="flex flex-col gap-1.5">
+                    {r.chiffres.map((c) => (
+                      <li key={c} className="rounded-2xl bg-white px-3 py-2 text-xs text-gray-600 dark:bg-white/[0.06] dark:text-gray-300">{c}</li>
+                    ))}
+                  </ul>
+                )}
+                <p className="text-sm leading-relaxed text-gray-700 dark:text-gray-200"><span className="font-medium">À faire : </span>{r.action}</p>
+                {r.impact && <p className="text-sm leading-relaxed text-gray-500 dark:text-gray-400"><span className="font-medium">Effet attendu : </span>{r.impact}</p>}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <Empty icon={<ShootingStarIcon />} title="Aucune priorité pour l'instant" hint="Lancez l'analyse pour obtenir 3 à 5 recommandations chiffrées pour ce rôle." />
+        )}
+      </Panel>
 
       <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-12">
         {/* Discussion */}
-        <Panel index={5} className="lg:col-span-8" title="Discussion" subtitle="Le conseiller répond à partir des chiffres de votre exercice.">
+        <Panel index={5} className="lg:col-span-8" title="Discussion" subtitle={`Posez une question à votre conseiller ${role?.label.toLowerCase() ?? ""}.`}>
           <div className="flex h-[26rem] flex-col">
             <div className="flex-1 space-y-3 overflow-y-auto rounded-[20px] bg-gray-50 p-4 dark:bg-white/[0.03]">
-              {messages.length === 0 && <Empty icon={<ChatIcon />} title="Posez votre première question" hint="Par exemple : quel produit dois-je réapprovisionner en priorité ?" />}
+              {messages.length === 0 && (
+                <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
+                  <Empty icon={<ChatIcon />} title="Posez votre première question" hint="Ou choisissez une suggestion ci-dessous." />
+                </div>
+              )}
               {messages.map((m, i) => (
                 <div key={i} className={cx("flex", m.role === "user" ? "justify-end" : "justify-start")}>
                   <div
@@ -159,11 +219,26 @@ export default function AdvisorClient({ anneeId, creditsTotal, creditsUsed }: { 
               )}
               <div ref={bottomRef} />
             </div>
+            {role && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {role.suggestions.map((q) => (
+                  <button
+                    key={q}
+                    type="button"
+                    disabled={isPending}
+                    onClick={() => send(q)}
+                    className="rounded-full bg-brand-25 px-3.5 py-1.5 text-left text-xs text-brand-700 transition hover:bg-brand-50 disabled:opacity-50 dark:bg-white/[0.05] dark:text-brand-200"
+                  >
+                    {q}
+                  </button>
+                ))}
+              </div>
+            )}
             <form
               className="mt-3 flex gap-2"
               onSubmit={(e) => {
                 e.preventDefault();
-                handleSend();
+                send(input);
               }}
             >
               <label htmlFor="advisor-question" className="sr-only">
@@ -172,6 +247,7 @@ export default function AdvisorClient({ anneeId, creditsTotal, creditsUsed }: { 
               <input
                 id="advisor-question"
                 value={input}
+                maxLength={1000}
                 onChange={(e) => setInput(e.target.value)}
                 placeholder="Votre question…"
                 className="h-11 min-w-0 flex-1 rounded-full border-0 bg-gray-50 px-5 text-sm text-gray-800 outline-none ring-1 ring-transparent transition placeholder:text-gray-400 focus:bg-white focus:ring-brand-400 dark:bg-white/[0.05] dark:text-white"
@@ -190,14 +266,14 @@ export default function AdvisorClient({ anneeId, creditsTotal, creditsUsed }: { 
           <div className="mt-4">
             <ProgressLine percent={usedPercent} tone={balance < 10 ? "warning" : "brand"} />
             <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-              {used.toLocaleString("fr-FR")} utilisés sur {total.toLocaleString("fr-FR")}
+              {used.toLocaleString("fr-FR")} utilisés sur {creditsTotal.toLocaleString("fr-FR")}
             </p>
           </div>
           <ul className="mt-5 flex flex-col gap-2 text-sm">
             {[
-              ["Un message", "2 crédits"],
-              ["Des recommandations", "5 crédits"],
-              ["Un dossier de financement", "10 crédits"],
+              ["Un message", `${COST.chat} crédits`],
+              ["Des recommandations", `${COST.recommendations} crédits`],
+              ["Un brouillon de dossier", `${COST.dossier} crédits`],
             ].map(([k, v]) => (
               <li key={k} className="flex items-center justify-between rounded-2xl bg-gray-50 px-4 py-2.5 dark:bg-white/[0.03]">
                 <span className="text-gray-700 dark:text-gray-200">{k}</span>
@@ -208,53 +284,30 @@ export default function AdvisorClient({ anneeId, creditsTotal, creditsUsed }: { 
         </Panel>
       </div>
 
-      {/* Résultats détaillés */}
-      <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
+      {roleId === "financier" && (
         <Panel
           index={7}
-          title="Recommandations"
-          subtitle="Tirées de vos ventes, de votre stock et de vos dépenses."
+          title="Brouillon de dossier de financement"
+          subtitle="Argumentaire rédigé à partir du moteur de crédit. Relisez-le avant de le transmettre."
           action={
-            <button type="button" onClick={handleGetRecommendations} disabled={recoLoading || balance < 5} className={pillButton.ghost}>
-              {recoLoading ? "Analyse…" : "Générer (5 crédits)"}
+            <button type="button" onClick={handleDossier} disabled={dossier.loading || balance < COST.dossier} className={pillButton.ghost}>
+              {dossier.loading ? "Rédaction…" : `Rédiger (${COST.dossier} crédits)`}
             </button>
           }
         >
-          {recoError && <p role="alert" className="mb-3 text-sm text-error-600 dark:text-error-400">{recoError}</p>}
-          {recommendations.length > 0 ? (
-            <ul className="flex flex-col gap-2">
-              {recommendations.map((rec, i) => (
-                <li key={i} className="rounded-[18px] bg-brand-25 p-4 text-sm text-gray-700 dark:bg-white/[0.04] dark:text-gray-200">
-                  {rec}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Empty icon={<ShootingStarIcon />} title="Aucune recommandation pour l'instant" hint="Lancez une génération pour obtenir des conseils basés sur vos données." />
-          )}
-        </Panel>
-
-        <Panel
-          index={8}
-          title="Dossier de financement enrichi"
-          subtitle="Texte rédigé à partir de vos données : score indicatif, non contractuel."
-          action={
-            <button type="button" onClick={handleGenerateDossier} disabled={dossierLoading || balance < 10} className={pillButton.ghost}>
-              {dossierLoading ? "Génération…" : "Générer (10 crédits)"}
-            </button>
-          }
-        >
-          {dossierError && <p role="alert" className="mb-3 text-sm text-error-600 dark:text-error-400">{dossierError}</p>}
-          {dossierText ? (
+          {dossier.error && <p role="alert" className="mb-3 text-sm text-error-600 dark:text-error-400">{dossier.error}</p>}
+          {dossier.text ? (
             <div className="whitespace-pre-wrap rounded-[18px] bg-brand-25 p-4 text-sm leading-relaxed text-gray-700 dark:bg-white/[0.04] dark:text-gray-200">
-              {dossierText}
-              <p className="mt-3 text-xs italic text-gray-500 dark:text-gray-400">Ce score est indicatif et calculé de façon déterministe. Il ne constitue pas une décision de crédit.</p>
+              {dossier.text}
+              <p className="mt-3 text-xs italic text-gray-500 dark:text-gray-400">{dossier.disclaimer}</p>
             </div>
           ) : (
-            <Empty icon={<DollarLineIcon />} title="Aucun dossier généré" hint="Utile pour présenter votre activité à une institution de microfinance." />
+            <Empty icon={<DollarLineIcon />} title="Aucun brouillon" hint="Utile pour présenter votre activité à une institution financière. La décision lui appartient." />
           )}
         </Panel>
-      </div>
+      )}
+
+      <p className="text-center text-xs text-gray-500 dark:text-gray-400">Conseils générés par IA à partir de vos données. Ils ne remplacent ni un comptable ni la décision d&apos;une institution financière.</p>
 
       <Drawer
         isOpen={rechargeOpen}
@@ -281,7 +334,7 @@ export default function AdvisorClient({ anneeId, creditsTotal, creditsUsed }: { 
             </li>
           ))}
         </ul>
-        {rechargeStatus && <p className="mt-4 rounded-2xl bg-brand-25 px-4 py-3 text-sm text-brand-700 dark:bg-white/[0.04] dark:text-brand-200">{rechargeStatus}</p>}
+        {rechargeStatus && <p className="mt-4 rounded-2xl bg-brand-50 px-4 py-3 text-sm text-brand-700 dark:bg-white/[0.04] dark:text-brand-200">{rechargeStatus}</p>}
       </Drawer>
     </div>
   );

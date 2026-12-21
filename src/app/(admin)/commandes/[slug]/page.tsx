@@ -5,7 +5,11 @@ import {
   listSales,
 } from "@/actions/workspace.actions";
 import { getSalerSalesInsights } from "@/lib/sales/insights";
+import type { Metadata } from "next";
 import SalesClient from "./SalesClient";
+
+export const metadata: Metadata = { title: "Ventes | ELMES-TEKA" };
+
 export default async function Page({
   params,
   searchParams,

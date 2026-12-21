@@ -1,5 +1,6 @@
 import { redirectIfNoSubscription } from "@/lib/payments/subscription-access";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Types } from "mongoose";
 
@@ -14,15 +15,28 @@ import { benchmarkStores } from "@/lib/mining/store-benchmark";
 import { detectRisks } from "@/lib/mining/risk-detector";
 import { computeSolvabilityScore } from "@/lib/mining/financial-solver";
 import Money from "@/components/common/Money";
+import BarSeriesChart from "@/components/console/BarSeriesChart";
+import RadialStat from "@/components/console/RadialStat";
+import StatCard from "@/components/console/StatCard";
+import { Avatar, Empty, PageHeader, Panel, ProgressLine, StatusPill, cx, list, pillButton } from "@/components/console/ui";
 import { getCurrencyScope } from "@/lib/utils/currency-server";
 import type { Currency } from "@/lib/utils/money";
-import { ArrowUpIcon, ArrowDownIcon } from "@/icons";
+import { AlertIcon, ArrowDownIcon, ArrowUpIcon, BoxCubeIcon, CalenderIcon, CheckCircleIcon, FolderIcon, GroupIcon, LockIcon, PieChartIcon, ShootingStarIcon } from "@/icons";
 
 export const metadata: Metadata = {
   title: "Analyses | ELMES-TEKA",
   description: "Vos ventes, vos clients et vos points de vente, expliqués",
 };
 
+const DATE = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric" });
+
+function exerciseName(debut: Date, fin: Date) {
+  const a = new Date(debut).getFullYear();
+  const b = new Date(fin).getFullYear();
+  return a === b ? `Exercice ${a}` : `Exercice ${a}-${b}`;
+}
+
+const BASE_CRUMBS = [{ label: "Tableau de bord", href: "/dashboard" }, { label: "Bilan" }, { label: "Analyses", href: "/intelligence" }];
 
 export default async function IntelligencePage() {
   await redirectIfNoSubscription();
@@ -36,45 +50,48 @@ export default async function IntelligencePage() {
   const tenantId: string = shell.account.tenantId;
 
   // Résoudre l'exercice actif
-  const tenantDoc = await Tenant.findById(tenantId)
-    .select("activeAnneeId")
-    .lean();
+  const tenantDoc = await Tenant.findById(tenantId).select("activeAnneeId").lean();
 
   type AnneeSlim = { _id: Types.ObjectId; plan: string; debut: Date; fin: Date };
   let anneeDoc: AnneeSlim | null = null;
   if (tenantDoc?.activeAnneeId) {
-    anneeDoc = await Annee.findById(tenantDoc.activeAnneeId)
-      .select("_id plan debut fin")
-      .lean() as AnneeSlim | null;
+    anneeDoc = (await Annee.findById(tenantDoc.activeAnneeId).select("_id plan debut fin").lean()) as AnneeSlim | null;
   }
   if (!anneeDoc) {
-    anneeDoc = await Annee.findOne({
+    anneeDoc = (await Annee.findOne({
       tenantId: new Types.ObjectId(tenantId),
       status: "ACTIVE",
       "provider.status": "PAID",
     })
       .select("_id plan debut fin")
       .sort({ fin: -1 })
-      .lean() as AnneeSlim | null;
+      .lean()) as AnneeSlim | null;
   }
 
   if (!anneeDoc) {
     return (
-      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 text-center">
-        <h2 className="text-section font-bold text-brand-800 dark:text-white">Aucun exercice actif</h2>
-        <p className="text-body text-gray-500">Créez et payez un exercice pour accéder aux analyses.</p>
+      <div className="flex flex-col gap-5 sm:gap-6">
+        <PageHeader crumbs={BASE_CRUMBS} title="Analyses" subtitle="Ce que disent vos ventes, et ce que vous pouvez en faire." />
+        <Panel index={1}>
+          <Empty icon={<CalenderIcon />} title="Aucun exercice actif" hint="Créez et payez un exercice pour accéder aux analyses." action={<Link href="/annees" className={cx(pillButton.primary, "pl-5")}>Voir les exercices</Link>} />
+        </Panel>
       </div>
     );
   }
 
+  // Restriction de plan conservée : Business ou Premium.
   if (anneeDoc.plan === "STARTER") {
     return (
-      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 text-center">
-        <h2 className="text-section font-bold text-brand-800 dark:text-white">Pack Business ou Premium requis</h2>
-        <p className="max-w-md text-body text-gray-500">
-          Cette fonctionnalité nécessite le pack Business ou Premium. Mettez à niveau votre exercice
-          depuis la page Exercices.
-        </p>
+      <div className="flex flex-col gap-5 sm:gap-6">
+        <PageHeader crumbs={[...BASE_CRUMBS, { label: exerciseName(anneeDoc.debut, anneeDoc.fin) }]} title="Analyses" subtitle="Ce que disent vos ventes, et ce que vous pouvez en faire." />
+        <Panel index={1}>
+          <Empty
+            icon={<LockIcon />}
+            title="Pack Business ou Premium requis"
+            hint="Cette fonctionnalité nécessite le pack Business ou Premium. Mettez à niveau votre exercice depuis la page Exercices."
+            action={<Link href="/annees" className={cx(pillButton.primary, "pl-5")}>Voir les exercices</Link>}
+          />
+        </Panel>
       </div>
     );
   }
@@ -112,19 +129,27 @@ export default async function IntelligencePage() {
     }),
   );
 
+  const name = exerciseName(anneeDoc.debut, anneeDoc.fin);
+
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-page font-bold text-brand-800 dark:text-white">Analyses</h1>
-        <p className="mt-1 text-body text-gray-500">
-          Ce que disent vos ventes de l&apos;exercice {new Date(anneeDoc.debut).getFullYear()}–{new Date(anneeDoc.fin).getFullYear()}, et ce que vous pouvez en faire.
-          {currencies.length > 1
-            ? " Les ventes en USD et en CDF sont analysées séparément, sans conversion."
-            : ` Seules les ventes en ${currencies[0]} sont prises en compte.`}
-        </p>
-      </div>
-      {blocks.map(({ currency, analyses }) => (
-        <AnalysisBlock key={currency} currency={currency} analyses={analyses} showTitle={blocks.length > 1} />
+    <div className="flex flex-col gap-5 sm:gap-6">
+      <PageHeader
+        crumbs={[...BASE_CRUMBS, { label: name }]}
+        title="Analyses"
+        subtitle={`Ce que disent vos ventes de l'${name.charAt(0).toLowerCase()}${name.slice(1)}, et ce que vous pouvez en faire.${
+          currencies.length > 1 ? " Les ventes en USD et en CDF sont analysées séparément, sans conversion." : ` Seules les ventes en ${currencies[0]} sont prises en compte.`
+        }`}
+        actions={
+          <Link href="/clients" className={pillButton.primary}>
+            <span className={pillButton.primaryIcon}>
+              <GroupIcon aria-hidden="true" />
+            </span>
+            Voir mes clients
+          </Link>
+        }
+      />
+      {blocks.map(({ currency, analyses }, i) => (
+        <AnalysisBlock key={currency} currency={currency} analyses={analyses} showTitle={blocks.length > 1} offset={i * 12} />
       ))}
     </div>
   );
@@ -138,467 +163,376 @@ type Analyses = [
   Awaited<ReturnType<typeof computeSolvabilityScore>> | null,
 ];
 
-function AnalysisBlock({ currency, analyses, showTitle }: { currency: Currency; analyses: Analyses; showTitle: boolean }) {
+const SEVERITY = {
+  HIGH: { label: "Urgent", tone: "error" as const },
+  MEDIUM: { label: "À surveiller", tone: "warning" as const },
+  LOW: { label: "Pour information", tone: "neutral" as const },
+};
+
+const COMPONENT_LABEL: Record<string, string> = {
+  regularite: "Régularité",
+  croissance: "Croissance",
+  diversification: "Diversification",
+  marge: "Marge",
+};
+
+function pValue(p: number) {
+  return p < 0.0001 ? "< 0,0001" : p.toFixed(4).replace(".", ",");
+}
+
+function AnalysisBlock({ currency, analyses, showTitle, offset }: { currency: Currency; analyses: Analyses; showTitle: boolean; offset: number }) {
   const [velocities, rfmData, stores, risks, solvabilityScore] = analyses;
-
   const segmentAnalysis = compareSegments(rfmData);
-
-
 
   // Présentation seulement : produits triés par ventes des 8 dernières semaines (mêmes séries, aucun nouveau calcul).
   const totalOf = (series: number[]) => series.reduce((sum, value) => sum + value, 0);
-  const topProducts = [...velocities].sort((a, b) => totalOf(b.weeklySeries) - totalOf(a.weeklySeries)).slice(0, 5);
+  const topProducts = [...velocities].sort((a, b) => totalOf(b.weeklySeries) - totalOf(a.weeklySeries)).slice(0, 6);
   const bestProduct = topProducts[0] ?? null;
   const forecast = bestProduct ? forecastNextWeek(bestProduct.weeklySeries) : null;
   const toRelaunch = rfmData
     .filter((entry) => entry.segment === "À risque")
     .sort((a, b) => b.totalRevenue - a.totalRevenue)
-    .slice(0, 5);
+    .slice(0, 6);
+  const atRiskCount = rfmData.filter((entry) => entry.segment === "À risque").length;
+  const urgent = risks.filter((r) => r.severity === "HIGH").length;
+  const short = (s: string) => (s.length > 16 ? `${s.slice(0, 15)}…` : s);
+
+  const posthoc = segmentAnalysis.anova?.posthoc.length ? segmentAnalysis.anova.posthoc : segmentAnalysis.kruskalWallis?.posthoc ?? [];
+  const posthocLabel =
+    segmentAnalysis.anova?.posthocMethod === "bonferroni-t" ? "Bonferroni-t" : segmentAnalysis.anova?.posthocMethod === "games-howell" ? "Games-Howell" : "Dunn-Bonferroni";
 
   return (
-    <div className="space-y-6">
-      {showTitle && (
-        <h2 className="text-page font-bold text-brand-800 dark:text-white">Ventes en {currency}</h2>
-      )}
-      <Section title="Vos produits qui se vendent le mieux" subtitle="Les ventes des 8 dernières semaines, produit par produit.">
-        {!bestProduct ? (
-          <Empty text="Aucune vente sur les 8 dernières semaines. Dès que vous vendez, vos meilleurs produits apparaissent ici." />
-        ) : (
-          <div className="space-y-5">
-            <ol className="divide-y divide-gray-100 rounded-lg border border-gray-100 dark:divide-gray-800 dark:border-gray-800">
-              {topProducts.map((product, index) => (
-                <li key={product.productId} className="flex min-h-11 items-center justify-between gap-3 px-4 py-2 text-body">
-                  <span className="text-gray-800 dark:text-white/90">{index + 1}. {product.name}</span>
-                  <span className="font-semibold tabular-nums text-brand-800 dark:text-white"><Money amount={totalOf(product.weeklySeries)} currency={currency} /></span>
-                </li>
-              ))}
-            </ol>
-            <p className="text-body text-gray-600 dark:text-gray-400">
-              À faire : gardez ces produits en stock en priorité et mettez-les en avant dans vos boutiques.
-              {velocities.length > topProducts.length && ` ${velocities.length} produits ont été vendus au total.`}
-            </p>
-            {forecast && (
-              <div className="rounded-xl border border-gray-100 bg-gray-50 p-4 dark:border-gray-700 dark:bg-white/[0.02]">
-                <p className="text-body text-gray-500">Vente prévue la semaine prochaine pour {bestProduct.name}</p>
-                <p className="mt-1 text-section font-bold tabular-nums text-brand-800 dark:text-white"><Money amount={forecast.forecast} currency={currency} /></p>
-                <p className="mt-1 text-body text-gray-500">
-                  Entre <Money amount={forecast.low} currency={currency} /> et <Money amount={forecast.high} currency={currency} />.
-                  {" "}À faire : préparez assez de stock pour couvrir le haut de cette fourchette.
-                </p>
-              </div>
-            )}
-          </div>
-        )}
-      </Section>
+    <section className="flex flex-col gap-5 sm:gap-6" aria-label={`Analyses des ventes en ${currency}`}>
+      {showTitle && <h2 className="platform-rise text-[22px] font-light text-gray-900 dark:text-white">Ventes en {currency}</h2>}
 
-      <Section
-        title="Vos clients"
-        subtitle="Les clients regroupés selon la date, la fréquence et le montant de leurs achats."
-        badge={segmentAnalysis.hasDifference ? "Les groupes se distinguent nettement" : undefined}
-      >
-        {!segmentAnalysis.segments.length ? (
-          <Empty text="Aucun achat client enregistré. Les groupes de clients apparaissent après les premières ventes." />
-        ) : (
-          <div className="space-y-5">
-            <div>
-              <h3 className="mb-2 text-value font-semibold text-gray-800 dark:text-white/90">Clients à relancer</h3>
-              {!toRelaunch.length ? (
-                <p className="text-body text-gray-600 dark:text-gray-400">Aucun client n&apos;est à relancer pour le moment.</p>
-              ) : (
+      {/* 1. Chiffres clés */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard index={offset + 1} icon={<PieChartIcon />} label="Santé de l'activité" value={solvabilityScore ? `${solvabilityScore.score}/100` : "—"} hint={solvabilityScore ? "Note indicative" : "Pas encore assez de données"} />
+        <StatCard index={offset + 2} icon={<BoxCubeIcon />} iconColor="success" label="Produits vendus" value={velocities.length.toLocaleString("fr-FR")} hint="Sur les 8 dernières semaines" />
+        <StatCard index={offset + 3} icon={<GroupIcon />} label="Clients acheteurs" value={rfmData.length.toLocaleString("fr-FR")} hint={atRiskCount ? `${atRiskCount} à relancer` : "Aucun à relancer"} href="/clients" />
+        <StatCard index={offset + 4} icon={<AlertIcon />} iconColor={urgent ? "error" : "warning"} label="Points d'attention" value={risks.length.toLocaleString("fr-FR")} hint={urgent ? `${urgent} urgent${urgent > 1 ? "s" : ""}` : "Aucun urgent"} />
+      </div>
+
+      {/* 2. Graphiques */}
+      <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-12">
+        <Panel index={offset + 5} className="lg:col-span-8">
+          {bestProduct ? (
+            <BarSeriesChart
+              categories={topProducts.map((p) => short(p.name))}
+              series={[{ id: currency, label: `Ventes ${currency}`, data: topProducts.map((p) => totalOf(p.weeklySeries)), currency }]}
+              highlight={0}
+              title={
                 <>
-                  <ul className="divide-y divide-gray-100 rounded-lg border border-gray-100 dark:divide-gray-800 dark:border-gray-800">
-                    {toRelaunch.map((entry) => (
-                      <li key={entry.clientId} className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 px-4 py-2 text-body">
-                        <span className="text-gray-800 dark:text-white/90">{entry.name}</span>
-                        <span className="tabular-nums text-gray-500">
-                          {entry.orderCount} achat(s), <Money amount={entry.totalRevenue} currency={currency} />, dernier achat le {new Date(entry.lastOrderDate).toLocaleDateString("fr-FR")}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="mt-2 text-body text-gray-600 dark:text-gray-400">
-                    À faire : ces clients achetaient chez vous et ne sont pas revenus depuis longtemps. Envoyez-leur une promotion depuis la page Clients.
+                  <h3 className="text-[17px] font-normal text-gray-900 dark:text-white">Vos produits qui se vendent le mieux</h3>
+                  <p className="mt-0.5 text-sm text-gray-500 dark:text-gray-400">
+                    Ventes des 8 dernières semaines{velocities.length > topProducts.length ? ` · ${velocities.length} produits vendus au total` : ""}
                   </p>
                 </>
-              )}
-            </div>
+              }
+            />
+          ) : (
+            <>
+              <h3 className="mb-4 text-[17px] font-normal text-gray-900 dark:text-white">Vos produits qui se vendent le mieux</h3>
+              <Empty icon={<BoxCubeIcon />} title="Aucune vente sur les 8 dernières semaines" hint="Dès que vous vendez, vos meilleurs produits apparaissent ici." />
+            </>
+          )}
+        </Panel>
 
-            <div>
-              <h3 className="mb-2 text-value font-semibold text-gray-800 dark:text-white/90">Ce que rapporte chaque groupe de clients</h3>
-              <div className="overflow-x-auto">
-                <table className="w-full text-body">
-                  <thead>
-                    <tr className="border-b border-gray-100 text-left text-gray-600 dark:border-gray-800 dark:text-gray-400">
-                      <th scope="col" className="px-4 py-2 font-medium">Groupe</th>
-                      <th scope="col" className="px-4 py-2 text-right font-medium">Clients</th>
-                      <th scope="col" className="px-4 py-2 text-right font-medium">Achats par client (moyenne)</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-                    {segmentAnalysis.segments.map((seg) => (
-                      <tr key={seg.name}>
-                        <td className="px-4 py-2.5 font-medium text-gray-800 dark:text-white/90">{seg.name}</td>
-                        <td className="px-4 py-2.5 text-right tabular-nums text-gray-600 dark:text-gray-400">{seg.count}</td>
-                        <td className="px-4 py-2.5 text-right font-semibold tabular-nums text-brand-800 dark:text-white"><Money amount={seg.avgRevenue} currency={currency} /></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+        <Panel index={offset + 6} className="lg:col-span-4" title="Santé de votre activité" subtitle="Une note sur 100, calculée à partir de vos chiffres.">
+          {!solvabilityScore ? (
+            <Empty icon={<PieChartIcon />} title="Pas encore de note" hint="Elle apparaît après quelques semaines de ventes." />
+          ) : (
+            <div className="flex flex-col">
+              <div className="flex justify-center">
+                <RadialStat gauge percent={solvabilityScore.score} label="Note globale" size={240} />
               </div>
-              <p className="mt-2 text-body text-gray-600 dark:text-gray-400">
-                À faire : récompensez les « Champions » et les « Loyaux », relancez les clients « À risque ».
+              <p className="-mt-2 text-center text-sm text-gray-600 dark:text-gray-300">{solvabilityScore.interpretation}</p>
+              <ul className="mt-5 flex flex-col gap-3">
+                {(Object.entries(solvabilityScore.components) as [string, number][]).map(([key, val]) => (
+                  <li key={key}>
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-gray-700 dark:text-gray-200">{COMPONENT_LABEL[key] ?? key}</span>
+                      <span className="num text-gray-500 dark:text-gray-400">{val}/100</span>
+                    </div>
+                    <div className="mt-1.5">
+                      <ProgressLine percent={val} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-4 text-xs text-gray-500 dark:text-gray-400">Travaillez d&apos;abord le critère le plus bas. Cette note est indicative, elle ne remplace pas l&apos;avis d&apos;un banquier.</p>
+            </div>
+          )}
+        </Panel>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-12">
+        <Panel index={offset + 7} className="lg:col-span-8">
+          {stores.length ? (
+            <BarSeriesChart
+              categories={stores.map((s) => short(s.designation))}
+              series={[{ id: currency, label: `Ventes ${currency}`, data: stores.map((s) => s.caTotal), currency }]}
+              highlight={stores.reduce((best, s, i) => (s.caTotal > stores[best].caTotal ? i : best), 0)}
+              height={240}
+              title={
+                <>
+                  <h3 className="text-[17px] font-normal text-gray-900 dark:text-white">Ventes par point de vente</h3>
+                  <p className="mt-0.5 text-sm text-gray-500 dark:text-gray-400">Sur l&apos;exercice · le premier en bleu</p>
+                </>
+              }
+            />
+          ) : (
+            <>
+              <h3 className="mb-4 text-[17px] font-normal text-gray-900 dark:text-white">Ventes par point de vente</h3>
+              <Empty icon={<FolderIcon />} title="Aucun point de vente avec des ventes" hint="Le graphique se remplit à chaque vente confirmée, payée ou livrée." />
+            </>
+          )}
+        </Panel>
+
+        <Panel index={offset + 8} className="lg:col-span-4" title="Vente prévue la semaine prochaine" subtitle={bestProduct ? bestProduct.name : "Votre meilleur produit"}>
+          {forecast && bestProduct ? (
+            <div className="flex h-full flex-col">
+              <p className="num text-[34px] font-light leading-none text-gray-900 dark:text-white">
+                <Money amount={forecast.forecast} currency={currency} />
+              </p>
+              <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">
+                Entre <Money amount={forecast.low} currency={currency} /> et <Money amount={forecast.high} currency={currency} />.
+              </p>
+              <p className="mt-auto rounded-2xl bg-brand-25 p-4 pt-4 text-sm text-gray-700 dark:bg-white/[0.04] dark:text-gray-200">
+                À faire : préparez assez de stock pour couvrir le haut de cette fourchette, et mettez ce produit en avant en boutique.
               </p>
             </div>
-          </div>
-        )}
-      </Section>
+          ) : (
+            <Empty icon={<ShootingStarIcon />} title="Pas encore de prévision" hint="Elle apparaît dès qu'un produit a été vendu ces 8 dernières semaines." />
+          )}
+        </Panel>
+      </div>
 
-      <Section title="Vos points de vente" subtitle="Quel point de vente vend le plus, et dans quel sens il évolue.">
+      {/* 3. Listes détaillées en cartes */}
+      <Panel index={offset + 9} title="Ce qui demande votre attention" subtitle="Problèmes repérés dans vos ventes, votre stock et votre trésorerie.">
+        {!risks.length ? (
+          <Empty icon={<CheckCircleIcon />} title="Rien à signaler sur cet exercice" hint="Les alertes apparaissent ici dès qu'un risque est repéré." />
+        ) : (
+          <ul className={list.grid}>
+            {risks.map((risk, i) => (
+              <li key={i} className={cx(list.card, risk.severity === "HIGH" && "bg-error-50/70 dark:bg-error-500/[0.07]")}>
+                <div className="flex items-start gap-3">
+                  <span className={cx("flex h-10 w-10 shrink-0 items-center justify-center rounded-full [&_svg]:h-4 [&_svg]:w-4", risk.severity === "HIGH" ? "bg-white text-error-500 dark:bg-white/10" : "bg-white text-warning-600 dark:bg-white/10")}>
+                    <AlertIcon aria-hidden="true" />
+                  </span>
+                  <p className="min-w-0 flex-1 text-sm text-gray-800 dark:text-white/90">{risk.message}</p>
+                </div>
+                {risk.affectedItems.length > 0 && <p className={cx(list.sub, "mt-3 whitespace-normal")}>{risk.affectedItems.join(", ")}</p>}
+                <div className="mt-3">
+                  <StatusPill tone={SEVERITY[risk.severity].tone}>{SEVERITY[risk.severity].label}</StatusPill>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+
+      <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-12">
+        <Panel
+          index={offset + 10}
+          className="lg:col-span-7"
+          title="Clients à relancer"
+          subtitle="Ils achetaient chez vous et ne sont pas revenus depuis longtemps."
+          action={toRelaunch.length ? <Link href="/clients/promotions" className={pillButton.ghost}>Lancer une promotion</Link> : undefined}
+        >
+          {!segmentAnalysis.segments.length ? (
+            <Empty icon={<GroupIcon />} title="Aucun achat client enregistré" hint="Les clients à relancer apparaissent après les premières ventes." />
+          ) : !toRelaunch.length ? (
+            <Empty icon={<CheckCircleIcon />} title="Aucun client à relancer" hint="Vos clients reviennent régulièrement. Continuez ainsi." />
+          ) : (
+            <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              {toRelaunch.map((entry) => (
+                <li key={entry.clientId} className={list.card}>
+                  <div className="flex items-center gap-3">
+                    <Avatar name={entry.name} seed={entry.clientId} />
+                    <div className="min-w-0">
+                      <p className={list.title}>{entry.name}</p>
+                      <p className={list.sub}>
+                        {entry.orderCount} achat{entry.orderCount > 1 ? "s" : ""} · dernier le {DATE.format(new Date(entry.lastOrderDate))}
+                      </p>
+                    </div>
+                  </div>
+                  <p className={cx(list.amount, "mt-4 text-[20px]")}>
+                    <Money amount={entry.totalRevenue} currency={currency} />
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+
+        <Panel index={offset + 11} className="lg:col-span-5" title="Vos groupes de clients" subtitle="Selon la date, la fréquence et le montant de leurs achats.">
+          {!segmentAnalysis.segments.length ? (
+            <Empty icon={<GroupIcon />} title="Pas encore de groupes" hint="Ils apparaissent après les premières ventes à des clients enregistrés." />
+          ) : (
+            <>
+              <ul className="flex flex-col gap-2">
+                {segmentAnalysis.segments.map((seg) => (
+                  <li key={seg.name} className="flex items-center justify-between gap-3 rounded-[18px] bg-gray-50 px-4 py-3 dark:bg-white/[0.03]">
+                    <div className="min-w-0">
+                      <p className="truncate text-[15px] text-gray-900 dark:text-white">{seg.name}</p>
+                      <p className={list.sub}>
+                        {seg.count} client{seg.count > 1 ? "s" : ""}
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="num text-[17px] font-light text-gray-900 dark:text-white">
+                        <Money amount={seg.avgRevenue} currency={currency} />
+                      </p>
+                      <p className={list.meta}>par client, en moyenne</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-4 text-xs text-gray-500 dark:text-gray-400">
+                {segmentAnalysis.hasDifference ? "Les groupes se distinguent nettement. " : ""}Récompensez les « Champions » et les « Loyaux », relancez les clients « À risque ».
+              </p>
+            </>
+          )}
+        </Panel>
+      </div>
+
+      <Panel index={offset + 12} title="Vos points de vente" subtitle="Quel point de vente vend le plus, et dans quel sens il évolue.">
         {!stores.length ? (
-          <Empty text="Aucun point de vente avec des ventes pour l'instant." />
+          <Empty icon={<FolderIcon />} title="Aucun point de vente avec des ventes" hint="Ils apparaîtront ici dès leurs premières ventes." action={<Link href="/stores" className={pillButton.ghost}>Voir les points de vente</Link>} />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full text-body">
-                <thead>
-                  <tr className="border-b border-gray-100 text-left text-gray-600 dark:border-gray-800 dark:text-gray-400">
-                    {["Point de vente", "Ventes de l'exercice", "Ventes par jour (moyenne)", "Évolution par semaine"].map((h, i) => (
-                      <th key={h} scope="col" className={`px-4 py-2 font-medium ${i > 0 ? "text-right" : ""}`}>{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-                  {stores.map((s) => (
-                    <tr key={s.storeId}>
-                      <td className="px-4 py-2.5 font-medium text-gray-800 dark:text-white/90">{s.designation}</td>
-                      <td className="px-4 py-2.5 text-right font-semibold tabular-nums text-brand-800 dark:text-white"><Money amount={s.caTotal} currency={currency} /></td>
-                      <td className="px-4 py-2.5 text-right tabular-nums text-gray-600 dark:text-gray-400"><Money amount={s.caMoyenJour} currency={currency} /></td>
-                      <td className="px-4 py-2.5 text-right">
-                        <span className={`inline-flex items-center gap-1 font-medium tabular-nums ${s.tendance >= 0 ? "text-success-600 dark:text-success-400" : "text-error-600 dark:text-error-400"}`}>
-                          {s.tendance >= 0 ? <ArrowUpIcon className="size-3.5" aria-hidden /> : <ArrowDownIcon className="size-3.5" aria-hidden />}
-                          <span className="sr-only">{s.tendance >= 0 ? "Hausse de " : "Baisse de "}</span>
-                          <Money amount={Math.abs(s.tendance)} currency={currency} />
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <p className="mt-3 text-body text-gray-600 dark:text-gray-400">
+            <ul className={list.grid}>
+              {stores.map((s) => (
+                <li key={s.storeId} className={list.card}>
+                  <div className="flex items-center gap-3">
+                    <Avatar name={s.designation} seed={s.storeId} />
+                    <div className="min-w-0">
+                      <p className={list.title}>{s.designation}</p>
+                      <p className={list.sub}>
+                        <Money amount={s.caMoyenJour} currency={currency} /> par jour en moyenne
+                      </p>
+                    </div>
+                  </div>
+                  <p className={cx(list.amount, "mt-4 text-[20px]")}>
+                    <Money amount={s.caTotal} currency={currency} />
+                  </p>
+                  <div className="mt-3 flex items-center gap-2">
+                    <StatusPill tone={s.tendance >= 0 ? "success" : "error"} dot={false}>
+                      <span className="inline-flex items-center gap-1 [&_svg]:h-3 [&_svg]:w-3">
+                        {s.tendance >= 0 ? <ArrowUpIcon aria-hidden="true" /> : <ArrowDownIcon aria-hidden="true" />}
+                        <span className="sr-only">{s.tendance >= 0 ? "Hausse de " : "Baisse de "}</span>
+                        <Money amount={Math.abs(s.tendance)} currency={currency} />
+                      </span>
+                    </StatusPill>
+                    <span className={list.meta}>par semaine</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-4 text-xs text-gray-500 dark:text-gray-400">
               À faire : regardez ce que fait le point de vente qui progresse et appliquez-le aux autres ; allez voir celui qui recule.
             </p>
           </>
         )}
-      </Section>
+      </Panel>
 
-      <Section title="Ce qui demande votre attention" subtitle="Problèmes repérés dans vos ventes, votre stock et votre trésorerie.">
-        {!risks.length ? (
-          <div className="flex items-center gap-2 text-body text-success-600 dark:text-success-400">
-            <span className="h-2 w-2 rounded-full bg-success-500" aria-hidden />
-            Rien à signaler sur cet exercice.
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {risks.map((risk, i) => (
-              <div
-                key={i}
-                className={`flex items-start gap-3 rounded-xl border p-4 ${
-                  risk.severity === "HIGH"
-                    ? "border-error-200 bg-error-50 dark:border-error-800 dark:bg-error-500/5"
-                    : "border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-white/[0.02]"
-                }`}
-              >
-                <span
-                  className={`mt-0.5 shrink-0 rounded-full px-2 py-0.5 text-body font-semibold ${
-                    risk.severity === "HIGH"
-                      ? "bg-error-100 text-error-700 dark:bg-error-500/20 dark:text-error-400"
-                      : "bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-200"
-                  }`}
-                >
-                  {risk.severity === "HIGH" ? "Urgent" : risk.severity === "MEDIUM" ? "À surveiller" : "Pour information"}
-                </span>
-                <div>
-                  <p className="text-body font-medium text-gray-800 dark:text-white/90">{risk.message}</p>
-                  {risk.affectedItems.length > 0 && (
-                    <p className="mt-0.5 text-body text-gray-500">{risk.affectedItems.join(", ")}</p>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </Section>
-
-      <Section title="Santé de votre activité" subtitle="Une note sur 100, calculée à partir de vos chiffres.">
-        {!solvabilityScore ? (
-          <Empty text="Pas assez de données pour calculer la note. Elle apparaît après quelques semaines de ventes." />
-        ) : (
-          <div className="space-y-4">
-            <div>
-              <div className="flex items-center justify-between">
-                <span className="text-body font-medium text-gray-600 dark:text-gray-400">Note globale</span>
-                <span className="text-section font-bold tabular-nums text-brand-800 dark:text-white">{solvabilityScore.score}/100</span>
-              </div>
-              <div className="mt-2 h-3 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800" role="img" aria-label={`Note globale : ${solvabilityScore.score} sur 100`}>
-                <div className="h-full rounded-full bg-brand-500 transition-all duration-500" style={{ width: `${solvabilityScore.score}%` }} />
-              </div>
-              <p className="mt-2 text-body text-gray-600 dark:text-gray-400">{solvabilityScore.interpretation}</p>
-            </div>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {(Object.entries(solvabilityScore.components) as [string, number][]).map(([key, val]) => (
-                <div key={key} className="rounded-xl border border-gray-200 p-3 dark:border-gray-700">
-                  <p className="text-body capitalize text-gray-500">{key}</p>
-                  <p className="mt-1 text-value font-bold tabular-nums text-gray-800 dark:text-white">{val}</p>
-                  <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
-                    <div className="h-full rounded-full bg-brand-500" style={{ width: `${val}%` }} />
-                  </div>
-                </div>
-              ))}
-            </div>
-            <p className="text-body text-gray-600 dark:text-gray-400">
-              À faire : travaillez d&apos;abord sur le critère le plus bas. Cette note est indicative, elle ne remplace pas l&apos;avis d&apos;un banquier.
-            </p>
-            <p className="text-body italic text-gray-500">{solvabilityScore.disclaimer}</p>
-          </div>
-        )}
-      </Section>
-
-      <details className="rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
-        <summary className="flex min-h-11 cursor-pointer items-center px-6 py-3 text-value font-semibold text-gray-800 dark:text-white/90">
+      {/* Détails techniques (repliés) */}
+      <details className="platform-rise group rounded-[26px] bg-white shadow-[0_1px_2px_rgba(16,43,80,0.04),0_8px_24px_-12px_rgba(16,43,80,0.08)] dark:bg-white/[0.04] dark:shadow-none">
+        <summary className="flex min-h-14 cursor-pointer items-center justify-between gap-3 px-6 py-4 text-[17px] font-normal text-gray-900 dark:text-white">
           Détails techniques
+          <span className="text-sm text-gray-500 group-open:hidden dark:text-gray-400">Afficher</span>
+          <span className="hidden text-sm text-gray-500 group-open:inline dark:text-gray-400">Masquer</span>
         </summary>
-        <div className="space-y-4 border-t border-gray-100 p-6 dark:border-gray-800">
-          <p className="text-body text-gray-600 dark:text-gray-400">
-            Pour les personnes qui veulent vérifier les calculs. Vous n&apos;en avez pas besoin pour utiliser les résultats ci-dessus.
-          </p>
+        <div className="flex flex-col gap-5 px-6 pb-6">
+          <p className="text-sm text-gray-500 dark:text-gray-400">Pour les personnes qui veulent vérifier les calculs. Vous n&apos;en avez pas besoin pour utiliser les résultats ci-dessus.</p>
+
           {forecast && bestProduct && (
             <div>
-              <h3 className="mb-2 text-value font-semibold text-gray-800 dark:text-white/90">Prévision des ventes : régression OLS sur 8 semaines glissantes</h3>
-              <ul className="space-y-1 text-body text-gray-600 dark:text-gray-400">
-                <li>Produit analysé : {bestProduct.name}</li>
-                <li className="tabular-nums">R² : {(forecast.r2 * 100).toFixed(1)} % ({forecast.r2 >= 0.3 ? "modèle OLS retenu" : "moyenne mobile pondérée retenue"})</li>
-                <li>Erreur résiduelle (S) : <Money amount={forecast.rmse} currency={currency} /></li>
-              </ul>
+              <h3 className="mb-2 text-[15px] text-gray-900 dark:text-white">Prévision des ventes : régression OLS sur 8 semaines glissantes</h3>
+              <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <TechItem label="Produit analysé" value={bestProduct.name} />
+                <TechItem label="R²" value={`${(forecast.r2 * 100).toFixed(1).replace(".", ",")} % (${forecast.r2 >= 0.3 ? "modèle OLS retenu" : "moyenne mobile pondérée retenue"})`} />
+                <TechItem label="Erreur résiduelle (S)" value={<Money amount={forecast.rmse} currency={currency} />} />
+              </dl>
             </div>
           )}
+
           {segmentAnalysis.segments.length > 0 && (
-            <div>
-              <h3 className="mb-2 text-value font-semibold text-gray-800 dark:text-white/90">Segmentation RFM (Récence, Fréquence, Montant)</h3>
-            {/* ── Vérification des hypothèses ── */}
-            <div className="mb-3 overflow-x-auto rounded-lg border border-gray-100 dark:border-gray-800">
-              <table className="w-full text-body">
-                <thead>
-                  <tr className="border-b border-gray-100 bg-gray-50 dark:border-gray-800 dark:bg-white/[0.02]">
-                    {["Vérification", "Test", "Valeur", "p", "Résultat"].map((h) => (
-                      <th key={h} className="px-3 py-2 text-left font-medium uppercase tracking-wider text-gray-400">
-                        {h}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-                  <tr>
-                    <td className="px-3 py-2 text-gray-600 dark:text-gray-400">Normalité des résidus</td>
-                    <td className="px-3 py-2 text-gray-500">Jarque-Bera</td>
-                    <td className="px-3 py-2 font-mono">{segmentAnalysis.normality.statistic.toFixed(2)}</td>
-                    <td className="px-3 py-2 font-mono">
-                      {segmentAnalysis.normality.method === "skipped"
-                        ? "—"
-                        : segmentAnalysis.normality.pValue < 0.0001
-                          ? "< 0,0001"
-                          : segmentAnalysis.normality.pValue.toFixed(4)}
-                    </td>
-                    <td className="px-3 py-2">
-                      {segmentAnalysis.normality.method === "skipped" ? (
-                        <span className="text-gray-500">Non testé</span>
-                      ) : segmentAnalysis.normality.reject ? (
-                        <span className="font-medium text-error-600 dark:text-error-400">Rejetée</span>
-                      ) : (
-                        <span className="font-medium text-success-600 dark:text-success-400">Non rejetée</span>
-                      )}
-                      {!segmentAnalysis.normality.reliable && segmentAnalysis.normality.method !== "skipped" && (
-                        <span className="ml-1 text-amber-600">(moins de 20 clients)</span>
-                      )}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="px-3 py-2 text-gray-600 dark:text-gray-400">Homoscédasticité</td>
-                    <td className="px-3 py-2 text-gray-500">Levene-BF</td>
-                    <td className="px-3 py-2 font-mono">{segmentAnalysis.homoscedasticity.statistic.toFixed(2)}</td>
-                    <td className="px-3 py-2 font-mono">
-                      {segmentAnalysis.homoscedasticity.method === "skipped"
-                        ? "—"
-                        : segmentAnalysis.homoscedasticity.pValue < 0.0001
-                          ? "< 0,0001"
-                          : segmentAnalysis.homoscedasticity.pValue.toFixed(4)}
-                    </td>
-                    <td className="px-3 py-2">
-                      {segmentAnalysis.homoscedasticity.method === "skipped" ? (
-                        <span className="text-gray-500">Non testé</span>
-                      ) : segmentAnalysis.homoscedasticity.reject ? (
-                        <span className="font-medium text-error-600 dark:text-error-400">Rejetée</span>
-                      ) : (
-                        <span className="font-medium text-success-600 dark:text-success-400">Non rejetée</span>
-                      )}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-
-            {/* ── Méthode retenue ── */}
-            <p className="mb-2 text-body text-gray-500 dark:text-gray-400">
-              <span className="font-medium text-gray-700 dark:text-gray-200">
-                Méthode :
-              </span>{" "}
-              {segmentAnalysis.methodReason}
-            </p>
-
-            {/* ── Résultat du test principal ── */}
-            {segmentAnalysis.selectedMethod === "anova" && segmentAnalysis.anova && (
-              <p className={`mb-3 text-body font-medium ${segmentAnalysis.anova.significant ? "text-success-600 dark:text-success-400" : "text-gray-500"}`}>
-                ANOVA — F({segmentAnalysis.anova.dfBetween}, {segmentAnalysis.anova.dfWithin}) = {segmentAnalysis.anova.fStat},
-                {" "}p = {segmentAnalysis.anova.pValue < 0.0001 ? "< 0,0001" : segmentAnalysis.anova.pValue.toFixed(4)}
-                {segmentAnalysis.anova.significant
-                  ? " — différence significative à α = 5 %."
-                  : " — pas de différence significative à α = 5 %."}
-              </p>
-            )}
-            {segmentAnalysis.selectedMethod === "kruskal-wallis" && segmentAnalysis.kruskalWallis && (
-              <p className={`mb-3 text-body font-medium ${segmentAnalysis.kruskalWallis.significant ? "text-success-600 dark:text-success-400" : "text-gray-500"}`}>
-                Kruskal-Wallis — H({segmentAnalysis.kruskalWallis.df}) = {segmentAnalysis.kruskalWallis.statistic},
-                {" "}p = {segmentAnalysis.kruskalWallis.pValue < 0.0001 ? "< 0,0001" : segmentAnalysis.kruskalWallis.pValue.toFixed(4)}
-                {segmentAnalysis.kruskalWallis.significant
-                  ? " — différence significative à α = 5 %."
-                  : " — pas de différence significative à α = 5 %."}
-              </p>
-            )}
-
-            {/* ── Post-hoc (si significatif) ── */}
-            {(() => {
-              const posthoc =
-                segmentAnalysis.anova?.posthoc.length
-                  ? segmentAnalysis.anova.posthoc
-                  : segmentAnalysis.kruskalWallis?.posthoc ?? [];
-              const posthocLabel =
-                segmentAnalysis.anova?.posthocMethod === "bonferroni-t"
-                  ? "Bonferroni-t"
-                  : segmentAnalysis.anova?.posthocMethod === "games-howell"
-                    ? "Games-Howell"
-                    : "Dunn-Bonferroni";
-              if (!posthoc.length) return null;
-              return (
-                <div className="mb-3">
-                  <p className="mb-1 text-body font-medium uppercase tracking-wider text-gray-400">
-                    Comparaisons deux à deux ({posthocLabel})
-                  </p>
-                  <div className="overflow-x-auto rounded-lg border border-gray-100 dark:border-gray-800">
-                    <table className="w-full text-body">
-                      <thead>
-                        <tr className="border-b border-gray-100 bg-gray-50 dark:border-gray-800 dark:bg-white/[0.02]">
-                          {["Paire de segments", "Valeur", "p ajusté", "Différence"].map((h) => (
-                            <th key={h} className="px-3 py-2 text-left font-medium uppercase tracking-wider text-gray-400">
-                              {h}
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-                        {posthoc.map((p) => (
-                          <tr key={p.pair.join("-")} className="hover:bg-gray-50 dark:hover:bg-white/[0.02]">
-                            <td className="px-3 py-2 text-gray-700 dark:text-gray-300">
-                              {p.pair[0]} / {p.pair[1]}
-                            </td>
-                            <td className="px-3 py-2 font-mono text-gray-600 dark:text-gray-400">
-                              {p.statLabel} = {p.stat}
-                            </td>
-                            <td className="px-3 py-2 font-mono">
-                              {p.pAdjusted < 0.0001 ? "< 0,0001" : p.pAdjusted.toFixed(4)}
-                            </td>
-                            <td className="px-3 py-2">
-                              {p.significant ? (
-                                <span className="font-bold text-success-600 dark:text-success-400">oui</span>
-                              ) : (
-                                <span className="text-gray-500">non</span>
-                              )}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+            <div className="flex flex-col gap-3">
+              <h3 className="text-[15px] text-gray-900 dark:text-white">Segmentation RFM (Récence, Fréquence, Montant)</h3>
+              <dl className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                {[
+                  { name: "Normalité des résidus", test: "Jarque-Bera", r: segmentAnalysis.normality, extra: !segmentAnalysis.normality.reliable ? " (moins de 20 clients)" : "" },
+                  { name: "Homoscédasticité", test: "Levene-BF", r: segmentAnalysis.homoscedasticity, extra: "" },
+                ].map((t) => (
+                  <div key={t.name} className="rounded-[18px] bg-gray-50 p-4 dark:bg-white/[0.03]">
+                    <dt className="flex items-center justify-between gap-2 text-sm text-gray-700 dark:text-gray-200">
+                      {t.name}
+                      {t.r.method === "skipped" ? <StatusPill tone="neutral">Non testé</StatusPill> : t.r.reject ? <StatusPill tone="error">Rejetée</StatusPill> : <StatusPill tone="success">Non rejetée</StatusPill>}
+                    </dt>
+                    <dd className="mt-2 font-mono text-xs text-gray-500 dark:text-gray-400">
+                      {t.test} = {t.r.statistic.toFixed(2)} · p = {t.r.method === "skipped" ? "—" : pValue(t.r.pValue)}
+                      {t.r.method !== "skipped" && t.extra}
+                    </dd>
                   </div>
-                </div>
-              );
-            })()}
-
-            {/* ── Avertissement de circularité ── */}
-            <p className="mb-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-body text-amber-700 dark:border-amber-700/40 dark:bg-amber-500/10 dark:text-amber-300">
-              Analyse exploratoire : la dimension monétaire (M) du segment est construite à partir du CA,
-              qui est aussi la variable comparée. Ces résultats ne constituent pas une preuve prédictive
-              sans séparation temporelle t0/t1.
-            </p>
-              <div className="overflow-x-auto">
-                <table className="w-full text-body">
-                  <thead>
-                    <tr className="border-b border-gray-100 text-left text-gray-600 dark:border-gray-800 dark:text-gray-400">
-                      <th scope="col" className="px-4 py-2 font-medium">Segment</th>
-                      <th scope="col" className="px-4 py-2 text-right font-medium">Écart-type du chiffre d&apos;affaires</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-                    {segmentAnalysis.segments.map((seg) => (
-                      <tr key={seg.name}>
-                        <td className="px-4 py-2.5 text-gray-800 dark:text-white/90">{seg.name}</td>
-                        <td className="px-4 py-2.5 text-right tabular-nums text-gray-600 dark:text-gray-400"><Money amount={seg.stdDevRevenue} currency={currency} /></td>
-                      </tr>
+                ))}
+              </dl>
+              <p className="text-sm text-gray-500 dark:text-gray-400">
+                <span className="text-gray-700 dark:text-gray-200">Méthode :</span> {segmentAnalysis.methodReason}
+              </p>
+              {segmentAnalysis.selectedMethod === "anova" && segmentAnalysis.anova && (
+                <p className={cx("text-sm", segmentAnalysis.anova.significant ? "text-success-600 dark:text-success-400" : "text-gray-500")}>
+                  ANOVA : F({segmentAnalysis.anova.dfBetween}, {segmentAnalysis.anova.dfWithin}) = {segmentAnalysis.anova.fStat}, p = {pValue(segmentAnalysis.anova.pValue)}
+                  {segmentAnalysis.anova.significant ? ", différence significative à α = 5 %." : ", pas de différence significative à α = 5 %."}
+                </p>
+              )}
+              {segmentAnalysis.selectedMethod === "kruskal-wallis" && segmentAnalysis.kruskalWallis && (
+                <p className={cx("text-sm", segmentAnalysis.kruskalWallis.significant ? "text-success-600 dark:text-success-400" : "text-gray-500")}>
+                  Kruskal-Wallis : H({segmentAnalysis.kruskalWallis.df}) = {segmentAnalysis.kruskalWallis.statistic}, p = {pValue(segmentAnalysis.kruskalWallis.pValue)}
+                  {segmentAnalysis.kruskalWallis.significant ? ", différence significative à α = 5 %." : ", pas de différence significative à α = 5 %."}
+                </p>
+              )}
+              {posthoc.length > 0 && (
+                <div>
+                  <p className="mb-2 text-xs uppercase tracking-wider text-gray-400">Comparaisons deux à deux ({posthocLabel})</p>
+                  <ul className={list.grid}>
+                    {posthoc.map((p) => (
+                      <li key={p.pair.join("-")} className="rounded-[18px] bg-gray-50 p-4 dark:bg-white/[0.03]">
+                        <p className="flex items-center justify-between gap-2 text-sm text-gray-800 dark:text-gray-200">
+                          {p.pair[0]} / {p.pair[1]}
+                          {p.significant ? <StatusPill tone="success">Différence</StatusPill> : <StatusPill tone="neutral">Pas de différence</StatusPill>}
+                        </p>
+                        <p className="mt-2 font-mono text-xs text-gray-500 dark:text-gray-400">
+                          {p.statLabel} = {p.stat} · p ajusté = {pValue(p.pAdjusted)}
+                        </p>
+                      </li>
                     ))}
-                  </tbody>
-                </table>
-              </div>
+                  </ul>
+                </div>
+              )}
+              <p className="rounded-2xl bg-warning-50 px-4 py-3 text-sm text-warning-700 dark:bg-warning-500/10 dark:text-warning-300">
+                Analyse exploratoire : la dimension monétaire (M) du segment est construite à partir du chiffre d&apos;affaires, qui est aussi la variable comparée. Ces résultats ne constituent pas une preuve prédictive sans séparation temporelle t0/t1.
+              </p>
+              <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {segmentAnalysis.segments.map((seg) => (
+                  <TechItem key={seg.name} label={`Écart-type du chiffre d'affaires · ${seg.name}`} value={<Money amount={seg.stdDevRevenue} currency={currency} />} />
+                ))}
+              </dl>
             </div>
           )}
+          {solvabilityScore && <p className="text-xs italic text-gray-500 dark:text-gray-400">{solvabilityScore.disclaimer}</p>}
         </div>
       </details>
-    </div>
+    </section>
   );
 }
 
-/* ── Sub-components ───────────────────────────────────────── */
-
-function Section({
-  title,
-  subtitle,
-  badge,
-  children,
-}: {
-  title: string;
-  subtitle?: string;
-  badge?: string;
-  children: React.ReactNode;
-}) {
+function TechItem({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
-      <div className="border-b border-gray-100 px-6 py-4 dark:border-gray-800">
-        <div className="flex flex-wrap items-center gap-3">
-          <div>
-            <h2 className="text-section font-semibold text-brand-800 dark:text-white/90">{title}</h2>
-            {subtitle && <p className="mt-0.5 text-body text-gray-500">{subtitle}</p>}
-          </div>
-          {badge && (
-            <span className="ml-auto rounded-full bg-success-50 px-2.5 py-0.5 text-body font-medium text-success-700 dark:bg-success-500/10 dark:text-success-400">
-              {badge}
-            </span>
-          )}
-        </div>
-      </div>
-      <div className="p-6">{children}</div>
+    <div className="rounded-[18px] bg-gray-50 p-4 dark:bg-white/[0.03]">
+      <dt className="text-xs text-gray-500 dark:text-gray-400">{label}</dt>
+      <dd className="mt-1 text-sm text-gray-900 dark:text-white">{value}</dd>
     </div>
-  );
-}
-
-function Empty({ text }: { text: string }) {
-  return (
-    <p className="py-6 text-center text-body text-gray-500">{text}</p>
   );
 }

@@ -6,7 +6,9 @@ import { getTenantSession } from "@/lib/auth/require-tenant";
 import connectToDb from "@/lib/utils/db";
 import Annee from "@/lib/models/Annee";
 import { Tenant } from "@/lib/models/User";
-import EmptyState from "@/components/common/EmptyState";
+import Link from "next/link";
+import { Empty, PageHeader, Panel, cx, pillButton } from "@/components/console/ui";
+import { ChatIcon, LockIcon } from "@/icons";
 import AdvisorClient from "./AdvisorClient";
 
 /**
@@ -15,6 +17,9 @@ import AdvisorClient from "./AdvisorClient";
  * true : réactive la page complète (AdvisorClient et les actions serveur sont conservés).
  */
 const ADVISOR_ENABLED = false;
+
+const CRUMBS = [{ label: "Tableau de bord", href: "/dashboard" }, { label: "Bilan" }, { label: "Conseiller" }];
+const SUBTITLE = "Posez vos questions commerciales et obtenez des recommandations tirées de vos propres chiffres.";
 
 export const metadata: Metadata = {
   title: "Conseiller | ELMES-TEKA",
@@ -28,12 +33,16 @@ export default async function AdvisorPage() {
 
   if (!ADVISOR_ENABLED) {
     return (
-      <div className="mx-auto flex min-h-[60vh] max-w-xl items-center justify-center">
-        <EmptyState
-          title="Bientôt disponible"
-          description="Le Conseiller n'est pas encore ouvert. Vos analyses restent disponibles dans la page Analyses."
-          action={{ label: "Voir les analyses", href: "/intelligence" }}
-        />
+      <div className="flex flex-col gap-5 sm:gap-6">
+        <PageHeader crumbs={CRUMBS} title="Conseiller" subtitle={SUBTITLE} />
+        <Panel index={1}>
+          <Empty
+            icon={<ChatIcon />}
+            title="Bientôt disponible"
+            hint="Le Conseiller n'est pas encore ouvert. Vos analyses restent disponibles dans la page Analyses."
+            action={<Link href="/intelligence" className={cx(pillButton.primary, "pl-5")}>Voir les analyses</Link>}
+          />
+        </Panel>
       </div>
     );
   }
@@ -73,15 +82,16 @@ export default async function AdvisorPage() {
 
   if (!activeAnnee) {
     return (
-      <div className="flex min-h-[60vh] flex-col items-center justify-center text-center">
-        <div className="rounded-2xl border border-gray-200 bg-white p-10 dark:border-gray-800 dark:bg-white/[0.03]">
-          <h2 className="text-xl font-bold text-gray-800 dark:text-white/90">
-            Fonctionnalité Premium
-          </h2>
-          <p className="mt-2 text-gray-500">
-            Le Conseiller IA est disponible avec le pack Premium. Activez un exercice Premium pour y accéder.
-          </p>
-        </div>
+      <div className="flex flex-col gap-5 sm:gap-6">
+        <PageHeader crumbs={CRUMBS} title="Conseiller" subtitle={SUBTITLE} />
+        <Panel index={1}>
+          <Empty
+            icon={<LockIcon />}
+            title="Fonctionnalité Premium"
+            hint="Le Conseiller IA est disponible avec le pack Premium. Activez un exercice Premium pour y accéder."
+            action={<Link href="/annees" className={cx(pillButton.primary, "pl-5")}>Voir les exercices</Link>}
+          />
+        </Panel>
       </div>
     );
   }

@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import type { ComponentProps } from "react";
 import { redirectIfNoSubscription } from "@/lib/payments/subscription-access";
 import { redirect } from "next/navigation";
 import { Types } from "mongoose";
@@ -7,8 +9,11 @@ import connectToDb from "@/lib/utils/db";
 import Annee from "@/lib/models/Annee";
 import Store from "@/lib/models/Store";
 import LiquiditesClient from "./LiquiditesClient";
+import { exerciceMonths, monthlyByCurrency } from "@/lib/argent/aggregate";
 
 import { getLiquidites } from "@/actions/liquidites.actions";
+
+export const metadata: Metadata = { title: "Liquidités | ELMES-TEKA" };
 
 export default async function LiquiditesPage({
   params,
@@ -28,7 +33,7 @@ export default async function LiquiditesPage({
     tenantId: new Types.ObjectId(tenantId),
     slug,
   })
-    .select("_id slug")
+    .select("_id slug debut fin")
     .lean();
 
   if (!annee) redirect("/");
@@ -55,12 +60,12 @@ export default async function LiquiditesPage({
   }
 
 
-  let initialData: any = null;
+  let initialData: ComponentProps<typeof LiquiditesClient>["initialData"] = null;
   try {
     const result = await getLiquidites(anneeId, shopId);
     if (result.success) {
       initialData = {
-        items: (result.data ?? []).map((item: any) => ({
+        items: (result.data ?? []).map((item) => ({
           _id: item.id,
           shopId: item.shopId,
           anneeId: item.anneeId,
@@ -78,6 +83,13 @@ export default async function LiquiditesPage({
         anneeLabel: slug,
         storeDesignation,
       };
+      /* Graphique : entrées et sorties VALIDÉES, par mois de l'exercice et par devise
+         (mêmes lignes que les totaux affichés ; une opération annulée ne compte nulle part). */
+      const valid = (result.data ?? []).filter((i) => i.status === "VALIDE");
+      initialData.chart = monthlyByCurrency(exerciceMonths(annee.debut, annee.fin), [
+        { id: "ENTREE", label: "Entrées", lines: valid.filter((i) => i.type === "ENTREE").map((i) => ({ date: i.dateOperation, amount: i.montant, currency: i.currency })) },
+        { id: "SORTIE", label: "Sorties", lines: valid.filter((i) => i.type === "SORTIE").map((i) => ({ date: i.dateOperation, amount: i.montant, currency: i.currency })) },
+      ]);
     }
   } catch {
     /* actions pas encore disponibles – sera résolu après merge Agent 2 */

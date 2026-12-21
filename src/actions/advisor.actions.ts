@@ -1,145 +1,184 @@
 "use server";
 
-import { Types } from "mongoose";
-
-import { getTenantSession } from "@/lib/auth/require-tenant";
-import { getSubscriptionState, SUBSCRIPTION_REQUIRED_MESSAGE } from "@/lib/payments/subscription-access";
-import connectToDb from "@/lib/utils/db";
-import Annee from "@/lib/models/Annee";
-import { callLLM } from "@/lib/ai/llm-client";
-import { buildBusinessContext, formatContextForPrompt } from "@/lib/ai/context-builder";
+import { checkAdvisorAccess, type AdvisorAccess } from "@/lib/advisor/access";
+import { CONTEXT_TTL_MS, RECOMMENDATIONS_TTL_MS, TtlCache, dailyLimit, takeDailyCall, tenantKey } from "@/lib/advisor/cache";
+import { buildAdvisorContext } from "@/lib/advisor/context";
+import { buildFormattedContext, type FormattedContext } from "@/lib/advisor/format";
+import { loadPlaybook } from "@/lib/advisor/playbooks";
+import { NOT_CONFIGURED_MESSAGE, UNAVAILABLE_MESSAGE, advisorComplete, isAdvisorConfigured, type LlmResult } from "@/lib/advisor/llm";
+import {
+  RECOMMENDATIONS_FORMAT_INSTRUCTION,
+  RECOMMENDATIONS_SCHEMA,
+  parseRecommendations,
+  type Recommendation,
+} from "@/lib/advisor/recommendations";
+import { BASE_INSTRUCTION, MAX_HISTORY_MESSAGES, MAX_MESSAGE_CHARS, getAdvisorRole, type AdvisorRoleDef } from "@/lib/advisor/roles";
 import { deductCredits } from "./credits.actions";
 import type { ActionResponse } from "./annees.actions";
 
-const SYSTEM_CONSEILLER = `Tu es ELMES Conseiller, un assistant expert en gestion commerciale pour entrepreneurs africains.
-Tu aides à analyser les performances de leur entreprise et donnes des conseils pratiques.
-Sois concis, direct et pragmatique. Réponds en français. Maximum 300 mots.`;
-
-async function verifyPremiumAnnee(anneeId: string, tenantId: string) {
-  if (!Types.ObjectId.isValid(anneeId)) return null;
-  return Annee.findOne({
-    _id: anneeId,
-    tenantId,
-    plan: "PREMIUM",
-    status: "ACTIVE",
-  })
-    .select("aiCredits plan")
-    .lean();
-}
-
-export async function getRecommendations(
-  anneeId: string,
-): Promise<ActionResponse<{ recommendations: string[] }>> {
-  const session = await getTenantSession();
-  if (!session) return { success: false, message: "Non autorisé." };
-  if (!(await getSubscriptionState(session.tenantId)).active) return { success: false, message: SUBSCRIPTION_REQUIRED_MESSAGE };
-
-  await connectToDb();
-
-  const annee = await verifyPremiumAnnee(anneeId, session.tenantId);
-  if (!annee) return { success: false, message: "Exercice Premium actif requis." };
-
-  const deductResult = await deductCredits(anneeId, 5);
-  if (!deductResult.success) return deductResult as ActionResponse<{ recommendations: string[] }>;
-
-  const ctx = await buildBusinessContext(session.tenantId, anneeId);
-  const prompt = formatContextForPrompt(ctx);
-
-  const raw = await callLLM(
-    "analysis",
-    SYSTEM_CONSEILLER,
-    `Voici les données de l'exercice :\n${prompt}\n\nDonne 5 recommandations concrètes et prioritaires pour améliorer les performances.`,
-  );
-
-  const recommendations = raw
-    .split(/\n+/)
-    .map((l) => l.replace(/^[\d\-\*\.\s]+/, "").trim())
-    .filter((l) => l.length > 10)
-    .slice(0, 5);
-
-  return { success: true, message: "Recommandations générées.", data: { recommendations } };
-}
+/*
+ * Actions du Conseiller. Chaque action : (1) vérifie session patron + Premium côté serveur, (2) construit le
+ * contexte côté serveur avec le tenant de la session, (3) appelle le modèle sans jamais lever d'exception,
+ * (4) ne facture les crédits qu'après une réponse réussie. Le conseiller ne fait aucune écriture métier.
+ * Économie de crédit OpenRouter : contexte en cache 10 min, recommandations en cache 6 h, plafond d'appels par jour.
+ */
 
 export interface ChatMessage {
   role: "user" | "assistant";
   content: string;
 }
 
+const COST = { recommendations: 5, chat: 2, dossier: 10 } as const;
+const MAX_TOKENS = { recommendations: 1600, chat: 1000, dossier: 2000 } as const;
+const FAIL = (message: string) => ({ success: false as const, message });
+
+const contextCache = new TtlCache<FormattedContext>(CONTEXT_TTL_MS);
+const recommendationsCache = new TtlCache<Recommendation[]>(RECOMMENDATIONS_TTL_MS);
+
+function failureMessage(r: Extract<LlmResult, { ok: false }>): string {
+  return r.reason === "not_configured" ? NOT_CONFIGURED_MESSAGE : UNAVAILABLE_MESSAGE;
+}
+
+/** Accès, rôle, clé : tout est contrôlé avant de construire le contexte (qui coûte des requêtes). */
+type Prepared =
+  | { error: string; access?: undefined; role?: undefined }
+  | { error?: undefined; access: Extract<AdvisorAccess, { ok: true }>; role: AdvisorRoleDef };
+
+async function prepare(roleId: string, cost: number): Promise<Prepared> {
+  const access = await checkAdvisorAccess();
+  if (!access.ok) return { error: access.message };
+  const role = getAdvisorRole(roleId);
+  if (!role) return { error: "Rôle inconnu." };
+  if (!isAdvisorConfigured()) return { error: NOT_CONFIGURED_MESSAGE };
+  if (access.credits.remaining < cost) return { error: `Crédits insuffisants (${access.credits.remaining} restants, ${cost} requis).` };
+  return { access, role };
+}
+
+async function contextFor(tenantId: string, role: NonNullable<ReturnType<typeof getAdvisorRole>>): Promise<FormattedContext> {
+  const key = tenantKey(tenantId, role.id);
+  const hit = contextCache.get(key);
+  if (hit) return hit.value;
+  const formatted = buildFormattedContext(await buildAdvisorContext(tenantId), role);
+  contextCache.set(key, formatted);
+  return formatted;
+}
+
+/** Consigne du rôle : consigne courte + playbook commun + playbook du rôle (procédures, glossaire, seuils, exemples). */
+function systemFor(role: NonNullable<ReturnType<typeof getAdvisorRole>>, task: string): string {
+  return `${BASE_INSTRUCTION}\n\nRÔLE : ${role.label}\n${role.instruction}\n\n${loadPlaybook(role.id)}\n\n${task}`;
+}
+
+/** Appel du modèle sous le plafond quotidien du tenant. */
+async function callModel(tenantId: string, req: Parameters<typeof advisorComplete>[0]): Promise<LlmResult | "limit"> {
+  if (!takeDailyCall(tenantId)) return "limit";
+  return advisorComplete(req);
+}
+
+const LIMIT_MESSAGE = () => `Limite quotidienne atteinte (${dailyLimit()} demandes par jour). Le conseiller sera de nouveau disponible demain.`;
+
+async function charge(anneeId: string, cost: number) {
+  try { await deductCredits(anneeId, cost); } catch { /* la réponse est déjà donnée : on ne la perd pas */ }
+}
+
+export async function getRecommendations(
+  roleId: string,
+  refresh = false,
+): Promise<ActionResponse<{ recommendations: Recommendation[]; cached: boolean; generatedAt: string }>> {
+  try {
+    const access = await checkAdvisorAccess();
+    if (!access.ok) return FAIL(access.message);
+    const role = getAdvisorRole(roleId);
+    if (!role) return FAIL("Rôle inconnu.");
+
+    const key = tenantKey(access.tenantId, role.id);
+    if (!refresh) {
+      const hit = recommendationsCache.get(key);
+      if (hit) return { success: true, message: "Recommandations en mémoire.", data: { recommendations: hit.value, cached: true, generatedAt: new Date(hit.at).toISOString() } };
+    }
+
+    const p = await prepare(roleId, COST.recommendations);
+    if (p.error !== undefined) return FAIL(p.error);
+    const context = await contextFor(p.access.tenantId, p.role);
+    const system = systemFor(p.role, `TÂCHE : ${p.role.recommendationFocus}.\n${RECOMMENDATIONS_FORMAT_INSTRUCTION}`);
+    const messages = [{ role: "user" as const, content: "Quelles sont mes recommandations prioritaires, d'après mes chiffres ?" }];
+
+    let parsed: Recommendation[] | null = null;
+    for (let attempt = 0; attempt < 2 && !parsed; attempt++) {
+      // Un seul nouvel essai si le JSON est invalide ou si les chiffres cités n'existent pas dans le contexte.
+      const r = await callModel(p.access.tenantId, { kind: "analysis", system, context: context.text, messages, maxTokens: MAX_TOKENS.recommendations, jsonSchema: RECOMMENDATIONS_SCHEMA });
+      if (r === "limit") return FAIL(LIMIT_MESSAGE());
+      if (!r.ok) return FAIL(failureMessage(r));
+      parsed = parseRecommendations(r.text, context.texts)?.recommendations ?? null;
+    }
+    if (!parsed) return FAIL("Le conseiller n'a pas pu formuler de recommandations exploitables. Réessayez dans un instant.");
+    recommendationsCache.set(key, parsed);
+    await charge(p.access.anneeId, COST.recommendations);
+    return { success: true, message: "Recommandations générées.", data: { recommendations: parsed, cached: false, generatedAt: new Date().toISOString() } };
+  } catch {
+    return FAIL(UNAVAILABLE_MESSAGE);
+  }
+}
+
 export async function sendChatMessage(
-  anneeId: string,
+  roleId: string,
   message: string,
   history: ChatMessage[],
 ): Promise<ActionResponse<{ reply: string }>> {
-  const session = await getTenantSession();
-  if (!session) return { success: false, message: "Non autorisé." };
-  if (!(await getSubscriptionState(session.tenantId)).active) return { success: false, message: SUBSCRIPTION_REQUIRED_MESSAGE };
+  try {
+    const text = typeof message === "string" ? message.trim() : "";
+    if (!text) return FAIL("Message vide.");
+    if (text.length > MAX_MESSAGE_CHARS) return FAIL(`Message trop long (${MAX_MESSAGE_CHARS} caractères maximum).`);
+    const p = await prepare(roleId, COST.chat);
+    if (p.error !== undefined) return FAIL(p.error);
+    const context = await contextFor(p.access.tenantId, p.role);
 
-  if (!message.trim()) return { success: false, message: "Message vide." };
+    // Historique venu du client : rôles et tailles revalidés, il n'a aucune autorité (pas de rôle « system »).
+    const past = (Array.isArray(history) ? history : [])
+      .filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.trim())
+      .slice(-MAX_HISTORY_MESSAGES)
+      .map((m) => ({ role: m.role, content: m.content.slice(0, 1200) }));
+    while (past.length && past[0].role !== "user") past.shift();
+    const messages: Array<{ role: "user" | "assistant"; content: string }> = [];
+    for (const m of [...past, { role: "user" as const, content: text }]) {
+      const prev = messages[messages.length - 1];
+      if (prev && prev.role === m.role) prev.content += `\n${m.content}`;
+      else messages.push({ ...m });
+    }
 
-  await connectToDb();
-
-  const annee = await verifyPremiumAnnee(anneeId, session.tenantId);
-  if (!annee) return { success: false, message: "Exercice Premium actif requis." };
-
-  const deductResult = await deductCredits(anneeId, 2);
-  if (!deductResult.success) return deductResult as ActionResponse<{ reply: string }>;
-
-  const ctx = await buildBusinessContext(session.tenantId, anneeId);
-  const contextLine = `Contexte exercice : ${formatContextForPrompt(ctx)}`;
-
-  // Historique limité aux 10 derniers échanges
-  const recentHistory = history.slice(-10);
-  const historyText = recentHistory
-    .map((m) => `${m.role === "user" ? "Client" : "Conseiller"}: ${m.content}`)
-    .join("\n");
-
-  const userPrompt = historyText
-    ? `${contextLine}\n\nHistorique récent:\n${historyText}\n\nClient: ${message}`
-    : `${contextLine}\n\nClient: ${message}`;
-
-  const reply = await callLLM("chat", SYSTEM_CONSEILLER, userPrompt);
-
-  return { success: true, message: "Réponse générée.", data: { reply } };
+    const system = systemFor(p.role, "TÂCHE : réponds à la question du tenant en 200 mots maximum. Pour chaque recommandation numérotée, cite le chiffre du contexte (valeur telle qu'écrite) qui la justifie, l'action concrète et l'impact attendu. N'écris pas la liste JSON : réponds en texte.");
+    const r = await callModel(p.access.tenantId, { kind: "chat", system, context: context.text, messages, maxTokens: MAX_TOKENS.chat });
+    if (r === "limit") return FAIL(LIMIT_MESSAGE());
+    if (!r.ok) return FAIL(failureMessage(r));
+    await charge(p.access.anneeId, COST.chat);
+    return { success: true, message: "Réponse générée.", data: { reply: r.text } };
+  } catch {
+    return FAIL(UNAVAILABLE_MESSAGE);
+  }
 }
 
-export async function generateEnrichedDossier(
-  anneeId: string,
-): Promise<ActionResponse<{ dossier: string; score: number; disclaimer: string }>> {
-  const session = await getTenantSession();
-  if (!session) return { success: false, message: "Non autorisé." };
-  if (!(await getSubscriptionState(session.tenantId)).active) return { success: false, message: SUBSCRIPTION_REQUIRED_MESSAGE };
-
-  await connectToDb();
-
-  const annee = await verifyPremiumAnnee(anneeId, session.tenantId);
-  if (!annee) return { success: false, message: "Exercice Premium actif requis." };
-
-  const deductResult = await deductCredits(anneeId, 10);
-  if (!deductResult.success) return deductResult as ActionResponse<{ dossier: string; score: number; disclaimer: string }>;
-
-  const ctx = await buildBusinessContext(session.tenantId, anneeId);
-  const prompt = formatContextForPrompt(ctx);
-
-  const raw = await callLLM(
-    "dossier",
-    `Tu es un expert en financement d'entreprises africaines.
-Rédige un dossier de présentation synthétique et professionnel pour accompagner une demande de financement.
-Inclus une évaluation de la viabilité (score indicatif /100). Réponds en français. Structure ton analyse clairement.`,
-    `Données de l'entreprise :\n${prompt}\n\nRédige le dossier de financement enrichi.`,
-  );
-
-  // Extrait un score si présent dans la réponse
-  const scoreMatch = raw.match(/(\d{1,3})\s*\/\s*100/);
-  const score = scoreMatch ? Math.min(100, parseInt(scoreMatch[1], 10)) : 60;
-
-  return {
-    success: true,
-    message: "Dossier généré.",
-    data: {
-      dossier: raw,
-      score,
-      disclaimer:
-        "Ce dossier est généré automatiquement à titre indicatif. Il ne constitue pas une décision de financement ou de crédit.",
-    },
-  };
+/** Argumentaire du dossier de financement (rôle Financier), à partir du moteur de crédit. Aucun score inventé. */
+export async function generateEnrichedDossier(): Promise<ActionResponse<{ dossier: string; disclaimer: string }>> {
+  try {
+    const p = await prepare("financier", COST.dossier);
+    if (p.error !== undefined) return FAIL(p.error);
+    const context = await contextFor(p.access.tenantId, p.role);
+    const system = systemFor(p.role, `TÂCHE : rédige un brouillon d'argumentaire de dossier de financement, que le tenant relira avant de le transmettre. Structure : 1) Présentation de l'activité ; 2) Chiffres clés (par devise) ; 3) Capacité de remboursement et montant raisonnable à demander, tels que calculés par le moteur ; 4) Garanties à proposer ; 5) Points à renforcer avant dépôt. N'invente aucun score et aucune donnée absente du contexte. Maximum 400 mots. Réponds en texte, pas en JSON.`);
+    const r = await callModel(p.access.tenantId, {
+      kind: "dossier", system, context: context.text, maxTokens: MAX_TOKENS.dossier,
+      messages: [{ role: "user", content: "Prépare le brouillon de mon dossier de financement." }],
+    });
+    if (r === "limit") return FAIL(LIMIT_MESSAGE());
+    if (!r.ok) return FAIL(failureMessage(r));
+    await charge(p.access.anneeId, COST.dossier);
+    return {
+      success: true,
+      message: "Dossier généré.",
+      data: {
+        dossier: r.text,
+        disclaimer: "Brouillon généré à titre indicatif. Il ne constitue pas une décision de crédit : la décision appartient à l'institution financière.",
+      },
+    };
+  } catch {
+    return FAIL(UNAVAILABLE_MESSAGE);
+  }
 }

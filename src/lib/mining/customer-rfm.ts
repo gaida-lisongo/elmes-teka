@@ -2,30 +2,12 @@ import { Types } from "mongoose";
 import type { Currency } from "@/lib/utils/money";
 import connectToDb from "@/lib/utils/db";
 import Commande from "@/lib/models/Commande";
-import { revenueOrderMatch } from "@/lib/business/rules";
+import { BUSINESS_UTC_OFFSET_MINUTES, revenueOrderMatch } from "@/lib/business/rules";
 import Customer from "@/lib/models/Customer";
+import { scoreRFMRows, type RFMEntry } from "@/lib/mining/rfm-score";
 
-/* ═══════════════════════════════════════════════════════════════════
-   BLOC 1 — Helpers RFM
-   ═══════════════════════════════════════════════════════════════════ */
-
-function tercile(values: number[]): [number, number] {
-  const sorted = [...values].sort((a, b) => a - b);
-  const n = sorted.length;
-  return [sorted[Math.floor(n / 3)] ?? 0, sorted[Math.floor((2 * n) / 3)] ?? 0];
-}
-
-function scoreAsc(value: number, t1: number, t2: number): 1 | 2 | 3 {
-  if (value <= t1) return 1;
-  if (value <= t2) return 2;
-  return 3;
-}
-
-function scoreDesc(value: number, t1: number, t2: number): 1 | 2 | 3 {
-  if (value >= t2) return 1;
-  if (value >= t1) return 2;
-  return 3;
-}
+export type { RFMEntry } from "@/lib/mining/rfm-score";
+export { RFM_SEGMENTS } from "@/lib/mining/rfm-score";
 
 /* ═══════════════════════════════════════════════════════════════════
    BLOC 2 — Fonctions mathématiques spéciales
@@ -377,18 +359,6 @@ function gamesHowellPosthoc(segments: SegmentStats[]): PosthocPair[] {
    BLOC 4 — Types publics
    ═══════════════════════════════════════════════════════════════════ */
 
-export interface RFMEntry {
-  clientId: string;
-  name: string;
-  scoreR: 1 | 2 | 3;
-  scoreF: 1 | 2 | 3;
-  scoreM: 1 | 2 | 3;
-  segment: string;
-  totalRevenue: number;
-  orderCount: number;
-  lastOrderDate: string;
-}
-
 export interface SegmentStats {
   name: string;
   count: number;
@@ -474,23 +444,36 @@ export interface SegmentComparisonResult {
    BLOC 5 — Fonctions exportées
    ═══════════════════════════════════════════════════════════════════ */
 
+/** Fenêtre d'analyse par défaut quand aucun exercice n'est donné : 12 mois glissants. */
+export const RFM_DEFAULT_WINDOW_DAYS = 365;
+
+/**
+ * RFM d'un tenant, dans UNE devise.
+ * - Recettes seulement (CONFIRMED / PAID / DELIVERED, via rules.ts) ; jamais de somme USD + CDF.
+ * - Filtre toujours par `tenantId` (aussi sur la fiche client).
+ * - `anneeId` fourni : ventes de cet exercice. `null` : les 12 derniers mois, à l'heure de Kinshasa.
+ * - La récence est comptée en jours calendaires de Kinshasa.
+ */
 export async function computeRFM(
   tenantId: string,
-  anneeId: string,
+  anneeId: string | null,
   currency: Currency,
+  now: Date = new Date(),
 ): Promise<RFMEntry[]> {
   await connectToDb();
-  const now = new Date();
+  const tid = new Types.ObjectId(tenantId);
 
-  const agg = await Commande.aggregate([
-    {
-      $match: {
-        tenantId: new Types.ObjectId(tenantId),
-        anneeId: new Types.ObjectId(anneeId),
-        currency,
-        ...revenueOrderMatch(),
-      },
-    },
+  const scope: Record<string, unknown> = { tenantId: tid, currency, ...revenueOrderMatch() };
+  if (anneeId) scope.anneeId = new Types.ObjectId(anneeId);
+  else {
+    // Début du jour de Kinshasa il y a 365 jours, exprimé en UTC.
+    const offset = BUSINESS_UTC_OFFSET_MINUTES * 60_000;
+    const localDay = Math.floor((now.getTime() + offset) / 86_400_000) * 86_400_000;
+    scope.createdAt = { $gte: new Date(localDay - RFM_DEFAULT_WINDOW_DAYS * 86_400_000 - offset) };
+  }
+
+  const agg = await Commande.aggregate<{ _id: Types.ObjectId; totalRevenue: number; orderCount: number; lastOrderDate: Date }>([
+    { $match: scope },
     {
       $group: {
         _id: "$clientId",
@@ -499,44 +482,26 @@ export async function computeRFM(
         lastOrderDate: { $max: "$createdAt" },
       },
     },
+    { $sort: { _id: 1 } },
   ]).exec();
 
   if (!agg.length) return [];
 
-  const clientIds = agg.map((r: { _id: Types.ObjectId }) => r._id);
-  const customers = await Customer.find({ _id: { $in: clientIds } })
+  const customers = await Customer.find({ tenantId: tid, _id: { $in: agg.map((r) => r._id) } })
     .select("_id name").lean();
   const customerMap = new Map(customers.map((c) => [c._id.toString(), c.name]));
 
-  const recencies = agg.map((r: { lastOrderDate: Date }) =>
-    Math.floor((now.getTime() - new Date(r.lastOrderDate).getTime()) / 86400000));
-  const frequencies = agg.map((r: { orderCount: number }) => r.orderCount);
-  const monetaries = agg.map((r: { totalRevenue: number }) => r.totalRevenue);
-
-  const [rT1, rT2] = tercile(recencies);
-  const [fT1, fT2] = tercile(frequencies);
-  const [mT1, mT2] = tercile(monetaries);
-
-  return agg.map((r: { _id: Types.ObjectId; totalRevenue: number; orderCount: number; lastOrderDate: Date }, i: number) => {
-    const scoreR = scoreDesc(recencies[i], rT1, rT2);
-    const scoreF = scoreAsc(frequencies[i], fT1, fT2);
-    const scoreM = scoreAsc(monetaries[i], mT1, mT2);
-    const rfmKey = `${scoreR}${scoreF}${scoreM}`;
-    let segment: string;
-    if (rfmKey === "333") segment = "Champions";
-    else if (scoreR + scoreF >= 5) segment = "Loyaux";
-    else if (scoreR === 1) segment = "À risque";
-    else if (scoreM === 1) segment = "Petits acheteurs";
-    else segment = "Potentiels";
-    return {
+  return scoreRFMRows(
+    agg.map((r) => ({
       clientId: r._id.toString(),
       name: customerMap.get(r._id.toString()) ?? "Client inconnu",
-      scoreR, scoreF, scoreM, segment,
-      totalRevenue: Math.round(r.totalRevenue * 100) / 100,
+      totalRevenue: r.totalRevenue,
       orderCount: r.orderCount,
-      lastOrderDate: new Date(r.lastOrderDate).toISOString(),
-    };
-  });
+      lastOrderDate: r.lastOrderDate,
+    })),
+    currency,
+    now,
+  );
 }
 
 /**

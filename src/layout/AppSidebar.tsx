@@ -51,6 +51,8 @@ export type NavItem = {
   name: string;
   icon: MenuIconName;
   path?: string;
+  /** Petit badge discret après le nom (ex. « Business » : fonction d'un plan supérieur). */
+  badge?: string;
   /** Le lien reste actif sur les sous-adresses (ex. « /clients » pour « /clients/ABC »). */
   activePrefix?: string;
   /**
@@ -226,6 +228,9 @@ export function SidebarNav({ menuApp, collapsed = false }: { menuApp: MenuAppSec
                   >
                     <IconBubble name={nav.icon} active={active} />
                     {!collapsed && <span className="truncate">{nav.name}</span>}
+                    {!collapsed && nav.badge && (
+                      <span className={cx("ml-auto shrink-0 rounded-full px-2 py-0.5 pr-2 text-[10px] font-medium", active ? "bg-white/20 text-white" : "bg-brand-50 text-brand-600 dark:bg-brand-400/15 dark:text-brand-300")}>{nav.badge}</span>
+                    )}
                   </Link>
                 </li>
               );

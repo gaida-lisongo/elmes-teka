@@ -24,7 +24,11 @@ export async function publishTenantEvent(tenantId: string, resource: "commandes"
   const pusher = getPusher();
   if (!pusher) return;
   try {
-    await pusher.trigger(`private-tenant-${tenantId}-${resource}`, event, payload);
+    // Le patron écoute le canal du tenant ; le vendeur n'écoute que le canal de SA boutique
+    // (private-store-{storeId}). L'événement part sur les deux, jamais avant l'écriture en base.
+    const channels = [`private-tenant-${tenantId}-${resource}`];
+    if (typeof payload.storeId === "string" && payload.storeId) channels.push(`private-store-${payload.storeId}`);
+    await pusher.trigger(channels, event, payload);
   } catch (error) {
     console.error("PUSHER_EVENT_ERROR", { resource, event, error });
   }
@@ -49,5 +53,27 @@ export async function publishTicketEvent(ticketId: string, event: string, payloa
     await pusher.trigger(`private-ticket-${ticketId}`, event, payload);
   } catch (error) {
     console.error("PUSHER_EVENT_ERROR", { channel: `private-ticket-${ticketId}`, event, error });
+  }
+}
+
+/** Notifie un partenaire (canal privé `private-partner-{id}`) : nouvelle demande d'accompagnement, révocation… */
+export async function publishPartnerEvent(partnerId: string, event: string, payload: Record<string, unknown>) {
+  const pusher = getPusher();
+  if (!pusher) return;
+  try {
+    await pusher.trigger(`private-partner-${partnerId}`, event, payload);
+  } catch (error) {
+    console.error("PUSHER_EVENT_ERROR", { channel: "partner", event, error });
+  }
+}
+
+/** Notifie le tenant d'une réponse du partenaire (acceptation, refus). Canal autorisé par le préfixe `private-tenant-{id}-`. */
+export async function publishTenantPartnerEvent(tenantId: string, event: string, payload: Record<string, unknown>) {
+  const pusher = getPusher();
+  if (!pusher) return;
+  try {
+    await pusher.trigger(`private-tenant-${tenantId}-partenaires`, event, payload);
+  } catch (error) {
+    console.error("PUSHER_EVENT_ERROR", { channel: "tenant-partenaires", event, error });
   }
 }

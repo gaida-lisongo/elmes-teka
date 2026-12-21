@@ -8,6 +8,7 @@ import TextArea from "@/components/form/input/TextArea";
 import Label from "@/components/form/Label";
 import Button from "@/components/ui/button/Button";
 import { Drawer } from "@/components/ui/drawer";
+import PartnerAccountSection from "./PartnerAccountSection";
 import { PARTNER_STATUS_LABELS, PARTNER_TYPE_LABELS } from "@/lib/partners/constants";
 import { PARTNER_STATUSES, PARTNER_TYPES, type IPartner } from "@/lib/partners/constants";
 
@@ -130,6 +131,8 @@ export default function PartnerDetailDrawer({ partner, onClose }: { partner: Par
           </div>
 
           {message && <p className="text-sm text-error-500">{message}</p>}
+
+          <PartnerAccountSection partner={partner} />
 
           <div className="flex justify-end gap-3 pt-2">
             <Button variant="outline" onClick={onClose}>Annuler</Button>

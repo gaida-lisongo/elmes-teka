@@ -13,12 +13,6 @@ import type { Plan } from "@/lib/payments/plans";
 import { getSubscriptionState } from "@/lib/payments/subscription-access";
 import { getPreferredCurrency } from "@/lib/utils/currency-server";
 
-function formatAnneeLabel(debut: Date, fin: Date): string {
-  const from = debut.getFullYear();
-  const to = fin.getFullYear();
-  return from === to ? `Exercice ${from}` : `${from} - ${to}`;
-}
-
 /** Libellé de l'en-tête : « Exercice 2026 », jamais « 2026 - 2026 ». */
 function exerciceLabel(debut: Date, fin: Date): string {
   const from = debut.getFullYear();
@@ -155,6 +149,13 @@ export default async function AdminLayout({
       path: "/comptabilite/cloture",
       activePrefix: "/comptabilite/cloture",
     },
+    {
+      icon: "dollar",
+      name: "Financement",
+      badge: activePlan === "BUSINESS" || activePlan === "PREMIUM" ? undefined : "Business",
+      path: "/financement",
+      activePrefix: "/financement",
+    },
   ];
   if (activePlan === "BUSINESS" || activePlan === "PREMIUM") {
     bilanItems.push({
@@ -220,77 +221,46 @@ export default async function AdminLayout({
       }))
     : tenantMenuSections;
 
-  const salerMenu: MenuAppSection = {
-    menuType: "VENDEUR",
-    navItems: [
-      {
-        icon: "grid",
-        name: "Espace de travail",
-        path: "/dashboard",
-      },
-      {
-        icon: "dollar",
-        name: "Ventes",
-        subItems: annees.map((annee) => ({
-          name: formatAnneeLabel(annee.debut, annee.fin),
-          path: `/commandes/${annee.slug}`,
-        })),
-      },
-      {
-        icon: "dollar",
-        name: "Dépenses",
-        subItems: annees.map((annee) => ({
-          name: formatAnneeLabel(annee.debut, annee.fin),
-          path: `/depenses/${annee.slug}`,
-        })),
-      },
-      {
-        icon: "box",
-        name: "Stocks",
-        subItems: annees.map((annee) => ({
-          name: formatAnneeLabel(annee.debut, annee.fin),
-          path: `/stocks/${annee.slug}`,
-        })),
-      },
-    ],
-  };
+  // Menu vendeur : même rail que le patron (une rubrique par page, sans sous-menu par exercice).
+  // Chaque rubrique mène à l'exercice de travail (le même que le tableau de bord vendeur) ;
+  // le sélecteur de la page permet d'en changer, et l'adresse courante prime dans la barre.
+  const salerPage = (icon: NavItem["icon"], name: string, base: string): NavItem => ({
+    icon,
+    name,
+    path: activeSlug ? `${base}/${activeSlug}` : "/dashboard",
+    exerciceBase: activeSlug ? base : undefined,
+    activePrefix: base,
+  });
+  const salerMenuSections: MenuAppSection[] = [
+    {
+      menuType: "Aujourd’hui",
+      plainTitle: true,
+      navItems: [{ icon: "grid", name: "Tableau de bord", path: "/dashboard", activePrefix: "/dashboard" }],
+    },
+    {
+      menuType: "Activité",
+      plainTitle: true,
+      navItems: [
+        salerPage("dollar", "Ventes", "/commandes"),
+        salerPage("task", "Dépenses", "/depenses"),
+        salerPage("boxCube", "Stocks", "/stocks"),
+      ],
+    },
+    {
+      menuType: "Comptabilité",
+      plainTitle: true,
+      navItems: [
+        salerPage("pie", "Liquidités", "/liquidites"),
+        salerPage("list", "Créances", "/creances"),
+        salerPage("table", "Dettes", "/dettes"),
+      ],
+    },
+  ];
 
-  const salerComptaMenu: MenuAppSection = {
-    menuType: "COMPTABILITÉ",
-    navItems: [
-      {
-        icon: "dollar",
-        name: "Liquidités",
-        subItems: annees.map((annee) => ({
-          name: formatAnneeLabel(annee.debut, annee.fin),
-          path: `/liquidites/${annee.slug}`,
-        })),
-      },
-      {
-        icon: "list",
-        name: "Créances",
-        subItems: annees.map((annee) => ({
-          name: formatAnneeLabel(annee.debut, annee.fin),
-          path: `/creances/${annee.slug}`,
-        })),
-      },
-      {
-        icon: "table",
-        name: "Dettes",
-        subItems: annees.map((annee) => ({
-          name: formatAnneeLabel(annee.debut, annee.fin),
-          path: `/dettes/${annee.slug}`,
-        })),
-      },
-    ],
-  };
-
-  const lockedSalerMenu: MenuAppSection[] = [salerMenu, salerComptaMenu].map((section) => ({
+  const lockedSalerMenu: MenuAppSection[] = salerMenuSections.map((section) => ({
     ...section,
     navItems: section.navItems.map((nav) =>
-      nav.path === "/dashboard"
-        ? nav
-        : lockNav({ ...nav, path: "/dashboard", subItems: undefined }, "/dashboard"),
+      nav.path === "/dashboard" ? nav : lockNav({ ...nav, path: "/dashboard", exerciceBase: undefined }, "/dashboard"),
     ),
   }));
 
@@ -299,7 +269,7 @@ export default async function AdminLayout({
       ? lockedTenantMenu
       : locked
         ? lockedSalerMenu
-        : [salerMenu, salerComptaMenu];
+        : salerMenuSections;
 
   const preferredCurrency = await getPreferredCurrency();
 
@@ -310,7 +280,7 @@ export default async function AdminLayout({
           <AdminLayoutClient
             menuApp={menuApp}
             exercices={shell.account.type === "TENANT" ? exercices : []}
-            activeSlug={shell.account.type === "TENANT" ? activeSlug : null}
+            activeSlug={activeSlug}
           >
             {children}
           </AdminLayoutClient>

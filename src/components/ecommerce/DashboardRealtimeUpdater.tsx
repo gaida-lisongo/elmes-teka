@@ -25,7 +25,16 @@ export default function DashboardRealtimeUpdater({
   useEffect(() => {
     const key = process.env.NEXT_PUBLIC_PUSHER_KEY;
     const cluster = process.env.NEXT_PUBLIC_PUSHER_CLUSTER;
-    if (!key || !cluster || !account.tenantId) return;
+    // Le vendeur n'écoute que le canal de sa boutique ; le patron, celui du tenant.
+    const channelName =
+      account.type === "SALER"
+        ? account.storeId
+          ? "private-store-" + account.storeId
+          : null
+        : account.tenantId
+          ? "private-tenant-" + account.tenantId + "-" + resource
+          : null;
+    if (!key || !cluster || !channelName) return;
 
     const p = new Pusher(key, {
       cluster,
@@ -35,7 +44,7 @@ export default function DashboardRealtimeUpdater({
       },
     });
 
-    const channel = p.subscribe("private-tenant-" + account.tenantId + "-" + resource);
+    const channel = p.subscribe(channelName);
     channel.bind(event, () => {
       if (onEventRef.current) onEventRef.current();
       else router.refresh();
@@ -44,7 +53,7 @@ export default function DashboardRealtimeUpdater({
     return () => {
       p.disconnect();
     };
-  }, [account.tenantId, router, resource, event]);
+  }, [account.type, account.tenantId, account.storeId, router, resource, event]);
 
   return null;
 }

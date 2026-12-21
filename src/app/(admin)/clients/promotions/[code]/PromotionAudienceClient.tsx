@@ -90,7 +90,7 @@ export default function PromotionAudienceClient({ initialData, insights, search 
   const [rechargeMessage, setRechargeMessage] = useState("");
 
   // Diffusion
-  const [selected, setSelected] = useState<string[]>([]);
+  const [selected, setSelected] = useState<string[]>(initialData.targetedIds ?? []);
   const [sendOpen, setSendOpen] = useState(false);
   const [template, setTemplate] = useState(DEFAULT_TEMPLATE);
   const [report, setReport] = useState<{ totalRequested: number; sent: number; failed: number; skipped: number; results: LogLine[] } | null>(null);
@@ -293,7 +293,7 @@ export default function PromotionAudienceClient({ initialData, insights, search 
             </div>
             <p className="num mt-6 text-[48px] font-light leading-none">−{promotion.reduction}%</p>
             <p className="mt-2 text-sm text-white/75">
-              Dès {promotion.commandes} {plural(promotion.commandes, "produit acheté", "produits achetés")} au total
+              Dès {promotion.commandes} {plural(promotion.commandes, "vente", "ventes")} en {promotion.currency ?? "USD"}
             </p>
             {promotion.description && <p className="mt-3 line-clamp-3 whitespace-pre-line text-sm text-white/80">{promotion.description}</p>}
             <div className="mt-auto pt-6">

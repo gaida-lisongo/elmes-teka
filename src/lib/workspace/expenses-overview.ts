@@ -12,7 +12,7 @@ import { BUSINESS_TIMEZONE, ENGAGED_EXPENSE_STATUSES } from "@/lib/business/rule
  * Montants : un total par devise, jamais d'addition USD + CDF.
  */
 
-export type ExpenseCategory = "RENT" | "SALARY" | "UTILITIES" | "TRANSPORT" | "TAX" | "OTHER";
+export type ExpenseCategory = "RENT" | "SALARY" | "UTILITIES" | "TRANSPORT" | "TAX" | "PURCHASE" | "OTHER";
 export type ExpenseStatus = "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED";
 
 export interface ExpensesOverview {
@@ -35,7 +35,7 @@ export interface ExpensesOverview {
 
 const TZ = BUSINESS_TIMEZONE;
 const MONTHS = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Août", "Sep", "Oct", "Nov", "Déc"];
-const CATEGORIES: ExpenseCategory[] = ["RENT", "SALARY", "UTILITIES", "TRANSPORT", "TAX", "OTHER"];
+const CATEGORIES: ExpenseCategory[] = ["RENT", "SALARY", "UTILITIES", "TRANSPORT", "TAX", "PURCHASE", "OTHER"];
 
 function monthKey(year: number, month: number) {
   return year * 12 + (month - 1);

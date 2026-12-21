@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { randomBytes } from "crypto";
-import { Types } from "mongoose";
+import { Types, type PipelineStage } from "mongoose";
 
 import { requireTenantSession } from "@/lib/auth/require-tenant";
 import { requirePaidSubscription } from "@/lib/payments/subscription-access";
@@ -16,10 +16,14 @@ import { checkStatus, initiateCollection } from "@/lib/utils/payment.service";
 import connectToDb from "@/lib/utils/db";
 import { getCurrencyScope } from "@/lib/utils/currency-server";
 import { revenueOrderMatch } from "@/lib/business/rules";
+import { isCurrency, type Currency } from "@/lib/utils/money";
 import { smsNotifier } from "@/lib/utils/sms";
 
 const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const objectId = (value: string) => new Types.ObjectId(value);
+/** Devise d'une promotion (les anciennes, sans champ, sont en USD). */
+interface AudienceRow { customer: { _id: Types.ObjectId; name: string; phone: string; email?: string; matricule: string; promotions?: Types.ObjectId[] }; commandes: number; ventes: number; chiffreAffaires: Array<{ currency: string; amount: number }>; derniereCommande: Date }
+const promotionCurrency = (value: unknown): Currency => (isCurrency(value) ? value : "USD");
 
 export async function getTenantPromotionWorkspace(page = 1, search = "") {
   const { tenantId } = await requireTenantSession();
@@ -53,7 +57,7 @@ export async function getTenantPromotionWorkspace(page = 1, search = "") {
     items: items.map((promotion) => ({
       id: promotion._id.toString(), designation: promotion.designation, description: promotion.description,
       code: promotion.code, reduction: promotion.reduction, commandes: promotion.commandes ?? 1,
-      credits: promotion.credits, status: promotion.status, photo: promotion.photo ?? null,
+      currency: promotionCurrency(promotion.currency), credits: promotion.credits, status: promotion.status, photo: promotion.photo ?? null,
       recharges: promotion.recharges?.length ?? 0, createdAt: promotion.createdAt.toISOString(),
     })),
     total, page: Math.max(1, page), totalPages: Math.max(1, Math.ceil(total / limit)),
@@ -61,32 +65,34 @@ export async function getTenantPromotionWorkspace(page = 1, search = "") {
   };
 }
 
-export async function createPromotion(input: { designation: string; description: string; code: string; reduction: number; commandes: number }) {
+export async function createPromotion(input: { designation: string; description: string; code: string; reduction: number; commandes: number; currency?: Currency }) {
   try {
     const { tenantId } = await requireTenantSession();
     await requirePaidSubscription(tenantId);
     const code = input.code.trim().toUpperCase();
     if (!input.designation.trim() || !input.description.trim() || !code) return { success: false, message: "Tous les champs obligatoires doivent être renseignés." } as const;
-    if (!Number.isInteger(input.commandes) || input.commandes < 1) return { success: false, message: "Le critère de commandes doit être un entier positif." } as const;
+    if (!Number.isInteger(input.commandes) || input.commandes < 1) return { success: false, message: "Le seuil de ventes doit être un entier positif." } as const;
     if (!Number.isFinite(input.reduction) || input.reduction < 0 || input.reduction > 100) return { success: false, message: "Réduction invalide." } as const;
-    const promotion = await Promotion.create({ tenantId, designation: input.designation.trim(), description: input.description.trim(), code, reduction: input.reduction, commandes: input.commandes, credits: 0, recharges: [] });
+    if (input.currency !== undefined && !isCurrency(input.currency)) return { success: false, message: "Devise invalide." } as const;
+    const promotion = await Promotion.create({ tenantId, designation: input.designation.trim(), description: input.description.trim(), code, reduction: input.reduction, commandes: input.commandes, currency: promotionCurrency(input.currency), credits: 0, recharges: [] });
     revalidatePath("/clients"); revalidatePath("/clients/promotions");
     return { success: true, message: "Promotion créée.", data: { id: promotion._id.toString(), code: promotion.code } } as const;
-  } catch (error: any) {
-    return { success: false, message: error?.code === 11000 ? "Ce code de promotion existe déjà." : error.message || "Création impossible." } as const;
+  } catch (error: unknown) {
+    const e = error as { code?: number; message?: string };
+    return { success: false, message: e?.code === 11000 ? "Ce code de promotion existe déjà." : e?.message || "Création impossible." } as const;
   }
 }
 
-export async function updatePromotion(id: string, input: { designation: string; description: string; reduction: number; commandes: number; status: "ACTIVE" | "INACTIVE" }) {
+export async function updatePromotion(id: string, input: { designation: string; description: string; reduction: number; commandes: number; status: "ACTIVE" | "INACTIVE"; currency?: Currency }) {
   try {
     const { tenantId } = await requireTenantSession();
     await requirePaidSubscription(tenantId);
-    if (!Types.ObjectId.isValid(id) || !Number.isInteger(input.commandes) || input.commandes < 1 || input.reduction < 0 || input.reduction > 100) return { success: false, message: "Données invalides." } as const;
-    const result = await Promotion.updateOne({ _id: id, tenantId }, { $set: { designation: input.designation.trim(), description: input.description.trim(), reduction: input.reduction, commandes: input.commandes, status: input.status } });
+    if (!Types.ObjectId.isValid(id) || !Number.isInteger(input.commandes) || input.commandes < 1 || input.reduction < 0 || input.reduction > 100 || (input.currency !== undefined && !isCurrency(input.currency))) return { success: false, message: "Données invalides." } as const;
+    const result = await Promotion.updateOne({ _id: id, tenantId }, { $set: { designation: input.designation.trim(), description: input.description.trim(), reduction: input.reduction, commandes: input.commandes, status: input.status, ...(input.currency ? { currency: input.currency } : {}) } });
     if (!result.matchedCount) return { success: false, message: "Promotion introuvable." } as const;
     revalidatePath("/clients"); revalidatePath("/clients", "layout");
     return { success: true, message: "Promotion modifiée.", data: null } as const;
-  } catch (error: any) { return { success: false, message: error.message || "Modification impossible." } as const; }
+  } catch (error: unknown) { return { success: false, message: (error as Error).message || "Modification impossible." } as const; }
 }
 
 export async function archivePromotion(id: string) {
@@ -98,28 +104,30 @@ export async function archivePromotion(id: string) {
     try { await session.withTransaction(async () => { const result = await Promotion.updateOne({ _id: id, tenantId }, { $set: { status: "ARCHIVED" } }, { session }); if (!result.matchedCount) throw new Error("Promotion introuvable."); const cleanup = await Customer.updateMany({ tenantId, promotions: objectId(id) }, { $pull: { promotions: objectId(id) } }, { session }); removed = cleanup.modifiedCount; }); } finally { await session.endSession(); }
     revalidatePath("/clients"); revalidatePath("/clients", "layout");
     return { success: true, message: "Promotion archivée et associations retirées.", data: { removed } } as const;
-  } catch (error: any) { return { success: false, message: error.message || "Archivage impossible." } as const; }
+  } catch (error: unknown) { return { success: false, message: (error as Error).message || "Archivage impossible." } as const; }
 }
 
-export async function getPromotionAudience(code: string, page = 1, search = "") {
+export async function getPromotionAudience(code: string, page = 1, search = "", targetIds: string[] = []) {
   const { tenantId } = await requireTenantSession();
     await requirePaidSubscription(tenantId);
   const { match: currencyFilter } = await getCurrencyScope();
   const promotion = await Promotion.findOne({ tenantId, code: code.toUpperCase(), status: { $ne: "ARCHIVED" } }).lean();
   if (!promotion) return null;
-  /* Seules les commandes de la devise choisie comptent (jamais de conversion) ; en « Toutes », les montants restent séparés par devise. */
-  const match: Record<string, unknown> = { tenantId: objectId(tenantId), ...revenueOrderMatch(), ...currencyFilter };
-  const pipeline: any[] = [
+  /* Éligibilité : nombre de VENTES (documents de recette) du client, dans la devise DE LA PROMOTION — jamais celle de l'affichage, jamais de conversion. */
+  const currency = promotionCurrency(promotion.currency);
+  const targets = [...new Set(targetIds)].filter((id) => Types.ObjectId.isValid(id)).slice(0, 50).map(objectId);
+  const match: Record<string, unknown> = { tenantId: objectId(tenantId), currency, ...revenueOrderMatch() };
+  const pipeline: PipelineStage[] = [
     { $match: match },
-    { $project: { clientId: 1, lines: { $size: "$commandes" }, totalAmount: 1, currency: 1, createdAt: 1 } },
-    { $group: { _id: { clientId: "$clientId", currency: "$currency" }, commandes: { $sum: "$lines" }, ventes: { $sum: 1 }, amount: { $sum: "$totalAmount" }, derniereCommande: { $max: "$createdAt" } } },
-    { $group: { _id: "$_id.clientId", commandes: { $sum: "$commandes" }, ventes: { $sum: "$ventes" }, chiffreAffaires: { $push: { currency: "$_id.currency", amount: "$amount" } }, derniereCommande: { $max: "$derniereCommande" } } },
-    { $match: { commandes: { $gte: promotion.commandes ?? 1 } } },
+    { $project: { clientId: 1, lines: { $size: "$commandes" }, totalAmount: 1, createdAt: 1 } },
+    { $group: { _id: "$clientId", commandes: { $sum: "$lines" }, ventes: { $sum: 1 }, amount: { $sum: "$totalAmount" }, derniereCommande: { $max: "$createdAt" } } },
+    { $set: { chiffreAffaires: [{ currency, amount: "$amount" }] } },
+    { $match: { ventes: { $gte: promotion.commandes ?? 1 } } },
     { $lookup: { from: "customers", localField: "_id", foreignField: "_id", as: "customer" } },
     { $unwind: "$customer" },
     { $match: { "customer.tenantId": objectId(tenantId), ...(search.trim() ? { $or: [{ "customer.name": { $regex: escapeRegex(search.trim()), $options: "i" } }, { "customer.phone": { $regex: escapeRegex(search.trim()), $options: "i" } }, { "customer.matricule": { $regex: escapeRegex(search.trim()), $options: "i" } }] } : {}) } },
-    { $sort: { commandes: -1, derniereCommande: -1 } },
-    { $facet: { items: [{ $skip: (Math.max(1, page) - 1) * 20 }, { $limit: 20 }], selection: [{ $limit: 50 }, { $project: { _id: 1 } }], meta: [{ $count: "total" }] } },
+    { $sort: { ventes: -1, derniereCommande: -1 } },
+    { $facet: { items: [{ $skip: (Math.max(1, page) - 1) * 20 }, { $limit: 20 }], selection: [{ $limit: 50 }, { $project: { _id: 1 } }], targeted: targets.length ? [{ $match: { _id: { $in: targets }, "customer.promotions": { $ne: promotion._id } } }, { $limit: 50 }, { $project: { _id: 1 } }] : [{ $limit: 0 }], meta: [{ $count: "total" }] } },
   ];
   const [[audience], associatedClients, usage] = await Promise.all([
     Commande.aggregate(pipeline),
@@ -128,9 +136,11 @@ export async function getPromotionAudience(code: string, page = 1, search = "") 
   ]);
   const total = audience?.meta?.[0]?.total ?? 0;
   return {
-    promotion: { id: promotion._id.toString(), designation: promotion.designation, description: promotion.description, code: promotion.code, reduction: promotion.reduction, commandes: promotion.commandes ?? 1, credits: promotion.credits ?? 0, status: promotion.status, photo: promotion.photo ?? null, smsStats: promotion.smsStats ?? { sent: 0, failed: 0, skipped: 0, lastSentAt: null }, recharges: (promotion.recharges ?? []).map((r) => ({ orderNumber: r.orderNumber, credits: r.credits, amount: r.amount, status: r.status, message: r.message, createdAt: r.createdAt.toISOString() })) },
-    items: (audience?.items ?? []).map((item: any) => ({ id: item.customer._id.toString(), name: item.customer.name, phone: item.customer.phone, email: item.customer.email ?? "", matricule: item.customer.matricule, commandes: item.commandes, ventes: item.ventes, chiffreAffaires: item.chiffreAffaires, derniereCommande: item.derniereCommande.toISOString(), associated: (item.customer.promotions ?? []).some((id: Types.ObjectId) => id.toString() === promotion._id.toString()) })),
+    promotion: { id: promotion._id.toString(), designation: promotion.designation, description: promotion.description, code: promotion.code, reduction: promotion.reduction, commandes: promotion.commandes ?? 1, currency, credits: promotion.credits ?? 0, status: promotion.status, photo: promotion.photo ?? null, smsStats: promotion.smsStats ?? { sent: 0, failed: 0, skipped: 0, lastSentAt: null }, recharges: (promotion.recharges ?? []).map((r) => ({ orderNumber: r.orderNumber, credits: r.credits, amount: r.amount, status: r.status, message: r.message, createdAt: r.createdAt.toISOString() })) },
+    items: (audience?.items ?? []).map((item: AudienceRow) => ({ id: item.customer._id.toString(), name: item.customer.name, phone: item.customer.phone, email: item.customer.email ?? "", matricule: item.customer.matricule, commandes: item.commandes, ventes: item.ventes, chiffreAffaires: item.chiffreAffaires, derniereCommande: item.derniereCommande.toISOString(), associated: (item.customer.promotions ?? []).some((id: Types.ObjectId) => id.toString() === promotion._id.toString()) })),
     selectionIds: (audience?.selection ?? []).map((item: { _id: Types.ObjectId }) => item._id.toString()),
+    /* Clients de la recommandation encore éligibles et non associés : présélectionnés, jamais envoyés sans clic du tenant. */
+    targetedIds: (audience?.targeted ?? []).map((item: { _id: Types.ObjectId }) => item._id.toString()),
     metrics: { associatedClients, usage: usage.map((item) => ({ currency: item._id, orders: item.orders, revenue: item.revenue, discounts: item.discounts })) },
     total, page: Math.max(1, page), totalPages: Math.max(1, Math.ceil(total / 20)),
   };
@@ -153,7 +163,7 @@ export async function initiatePromotionRecharge(input: { promotionId: string; cr
     scheduleAdminNotification(`Paiement initié - ${tenant?.designation ?? tenantId}`, "Recharge de crédits SMS initiée", [["Entreprise", tenant?.designation], ["Contact", tenant?.email], ["Promotion", promotion.code], ["Credits", input.credits], ["Montant", `${amount} USD`], ["Commande FlexPay", payment.orderNumber]]);
     revalidatePath(`/clients/promotions/${promotion.code}`);
     return { success: true, message: "Paiement initié.", data: { orderNumber: payment.orderNumber, credits: input.credits, amount } } as const;
-  } catch (error: any) { return { success: false, message: error.message || "Recharge impossible." } as const; }
+  } catch (error: unknown) { return { success: false, message: (error as Error).message || "Recharge impossible." } as const; }
 }
 
 export async function verifyPromotionRecharge(promotionId: string, orderNumber: string) {
@@ -167,19 +177,18 @@ export async function verifyPromotionRecharge(promotionId: string, orderNumber: 
     const applied = await applyPromotionRecharge(orderNumber, status, tenantId);
     if (applied.state !== "PAID" || !applied.credits) return { success: false, message: applied.message } as const;
     return { success: true, message: applied.message, data: { credits: applied.credits } } as const;
-  } catch (error: any) { return { success: false, message: error.message || "Vérification impossible." } as const; }
+  } catch (error: unknown) { return { success: false, message: (error as Error).message || "Vérification impossible." } as const; }
 }
 
 export async function removePromotionFromAllCustomers(promotionId: string) {
   try { const { tenantId } = await requireTenantSession();
-    await requirePaidSubscription(tenantId); if (!Types.ObjectId.isValid(promotionId)) return { success: false, message: "Promotion invalide." } as const; const promotion = await Promotion.findOne({ _id: promotionId, tenantId }).select("_id code").lean(); if (!promotion) return { success: false, message: "Promotion introuvable." } as const; const result = await Customer.updateMany({ tenantId, promotions: promotion._id }, { $pull: { promotions: promotion._id } }); revalidatePath(`/clients/promotions/${promotion.code}`); return { success: true, message: `${result.modifiedCount} association(s) retirée(s).`, data: { removed: result.modifiedCount } } as const; } catch (error: any) { return { success: false, message: error.message || "Nettoyage impossible." } as const; }
+    await requirePaidSubscription(tenantId); if (!Types.ObjectId.isValid(promotionId)) return { success: false, message: "Promotion invalide." } as const; const promotion = await Promotion.findOne({ _id: promotionId, tenantId }).select("_id code").lean(); if (!promotion) return { success: false, message: "Promotion introuvable." } as const; const result = await Customer.updateMany({ tenantId, promotions: promotion._id }, { $pull: { promotions: promotion._id } }); revalidatePath(`/clients/promotions/${promotion.code}`); return { success: true, message: `${result.modifiedCount} association(s) retirée(s).`, data: { removed: result.modifiedCount } } as const; } catch (error: unknown) { return { success: false, message: (error as Error).message || "Nettoyage impossible." } as const; }
 }
 
 export async function sendPromotionSmsToCustomers(input: { promotionId: string; customerIds: string[]; message: string }) {
   try {
     const { tenantId } = await requireTenantSession();
     await requirePaidSubscription(tenantId);
-    const { match: currencyFilter } = await getCurrencyScope();
     const ids = [...new Set(input.customerIds)].filter((id) => Types.ObjectId.isValid(id));
     if (!Types.ObjectId.isValid(input.promotionId) || !ids.length || ids.length > 50) return { success: false, message: "Sélection invalide ou supérieure à 50 clients." } as const;
     const template = input.message.trim();
@@ -187,7 +196,8 @@ export async function sendPromotionSmsToCustomers(input: { promotionId: string; 
     const [promotion, tenant] = await Promise.all([Promotion.findOne({ _id: input.promotionId, tenantId, status: "ACTIVE" }).lean(), Tenant.findById(tenantId).select("slug").lean()]);
     if (!promotion || !tenant?.slug) return { success: false, message: "Promotion active introuvable." } as const;
     const requestedIds = ids.map(objectId);
-    const eligibleRows = await Commande.aggregate([{ $match: { tenantId: objectId(tenantId), clientId: { $in: requestedIds }, ...revenueOrderMatch(), ...currencyFilter } }, { $project: { clientId: 1, lines: { $size: "$commandes" } } }, { $group: { _id: "$clientId", lines: { $sum: "$lines" } } }, { $match: { lines: { $gte: promotion.commandes ?? 1 } } }]);
+    /* Éligible = au moins N VENTES de recette dans la devise de la promotion (pas l'affichage, pas les lignes). */
+    const eligibleRows = await Commande.aggregate([{ $match: { tenantId: objectId(tenantId), clientId: { $in: requestedIds }, currency: promotionCurrency(promotion.currency), ...revenueOrderMatch() } }, { $group: { _id: "$clientId", ventes: { $sum: 1 } } }, { $match: { ventes: { $gte: promotion.commandes ?? 1 } } }]);
     const customers = await Customer.find({ _id: { $in: eligibleRows.map((row) => row._id) }, tenantId }).select("name phone promotions").lean();
     const eligible = customers.filter((customer) => !(customer.promotions ?? []).some((id) => id.toString() === promotion._id.toString()));
     const alreadyAssociated = customers.length - eligible.length;
@@ -217,13 +227,13 @@ export async function sendPromotionSmsToCustomers(input: { promotionId: string; 
             phone: normalizedPhone, 
             message: delivered ? "SMS envoyé." : accepted ? "SMS accepté, livraison non confirmée." : response.error ?? "Échec SMS." 
           }; 
-          } catch (error: any) { 
+          } catch (error: unknown) { 
             return { 
               customerId: customer._id.toString(), 
               delivered: false, 
               accepted: false, 
               phone: "00000000000", 
-              message: error.message || "Numéro invalide." 
+              message: (error as Error).message || "Numéro invalide." 
             }; 
           }
       }));
@@ -236,5 +246,5 @@ export async function sendPromotionSmsToCustomers(input: { promotionId: string; 
     const sent = results.filter((item) => item.success).length; const failed = results.filter((item) => !item.success).length;
     revalidatePath(`/clients/promotions/${promotion.code}`);
     return { success: true, message: sent ? "Diffusion terminée." : "Aucune livraison n'a été confirmée.", data: { totalRequested: ids.length, sent, failed, skipped: alreadyAssociated, results } } as const;
-  } catch (error: any) { return { success: false, message: error.message || "Envoi SMS impossible." } as const; }
+  } catch (error: unknown) { return { success: false, message: (error as Error).message || "Envoi SMS impossible." } as const; }
 }

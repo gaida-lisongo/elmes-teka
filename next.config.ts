@@ -20,6 +20,8 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["pdfmake", "pdfkit"],
   outputFileTracingIncludes: {
     "/comptabilite/journal": ["./node_modules/.pnpm/pdfkit@*/node_modules/pdfkit/js/**/*"],
+    // Playbooks du Conseiller : lus au démarrage par fs, donc à embarquer dans la fonction serveur.
+    "/advisor": ["./src/lib/advisor/playbooks/*.md"],
   },
   experimental: { useTypeScriptCli: false, workerThreads: true, cpus: 2, agentUpgrade: "security" },
   // Le cluster Pusher n'est pas un secret : on réutilise PUSHER_CLUSTER côté navigateur.

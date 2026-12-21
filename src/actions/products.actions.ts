@@ -27,6 +27,7 @@ export interface ProductListItem {
   status: string;
   photos: Array<{ title: string; url: string }>;
   price: Array<{ amount: number; currency: string }>;
+  purchasePrice: Array<{ amount: number; currency: string }>;
   description: Array<{ title: string; content: string }>;
   createdAt: string;
   totalVendu: number;
@@ -215,6 +216,7 @@ export async function getProducts(
           status: product.status,
           photos: product.photos ?? [],
           price: product.price ?? [],
+          purchasePrice: product.purchasePrice ?? [],
           description: product.description ?? [],
           createdAt: product.createdAt.toISOString(),
           totalVendu: ventesAgg?.total ?? 0,
@@ -250,6 +252,27 @@ function validatePrices(prices: Array<{ amount: number; currency: string }> | un
   return "";
 }
 
+/** Prix d'achat facultatif : vide accepté ; sinon montant ≥ 0, USD ou CDF, une seule ligne par devise. */
+function validatePurchasePrices(prices: Array<{ amount: number; currency: string }> | undefined): string {
+  if (prices === undefined) return "";
+  if (!Array.isArray(prices)) return "Prix d'achat invalide.";
+  const seen = new Set<string>();
+  for (const price of prices) {
+    if (typeof price?.amount !== "number" || !Number.isFinite(price.amount) || price.amount < 0) {
+      return "Le prix d'achat ne peut pas être négatif.";
+    }
+    if (price.currency !== "USD" && price.currency !== "CDF") return "La devise du prix d'achat doit être USD ou CDF.";
+    if (seen.has(price.currency)) return "Une seule ligne de prix d'achat par devise.";
+    seen.add(price.currency);
+  }
+  return "";
+}
+
+/** Garde les lignes de prix d'achat renseignées (montant > 0). */
+function cleanPurchasePrices(prices: Array<{ amount: number; currency: string }> | undefined) {
+  return (prices ?? []).filter((p) => p.amount > 0).map((p) => ({ amount: p.amount, currency: p.currency }));
+}
+
 /* ───── Création ───── */
 
 export async function createProduct(input: {
@@ -257,6 +280,7 @@ export async function createProduct(input: {
   categorie: string;
   code?: string;
   price: Array<{ amount: number; currency: string }>;
+  purchasePrice?: Array<{ amount: number; currency: string }>;
   photos?: Array<{ title: string; url: string }>;
   description?: Array<{ title: string; content: string }>;
   status?: string;
@@ -275,6 +299,8 @@ export async function createProduct(input: {
     }
     const priceError = validatePrices(input.price);
     if (priceError) errors.price = priceError;
+    const purchaseError = validatePurchasePrices(input.purchasePrice);
+    if (purchaseError) errors.purchasePrice = purchaseError;
 
     if (Object.keys(errors).length > 0) {
       return { success: false, message: "Champs invalides.", errors };
@@ -288,6 +314,7 @@ export async function createProduct(input: {
       categorie: input.categorie.trim(),
       code,
       price: input.price,
+      purchasePrice: cleanPurchasePrices(input.purchasePrice),
       photos: input.photos ?? [],
       description: input.description ?? [],
       status: input.status as "ACTIVE",
@@ -314,6 +341,7 @@ export async function updateProduct(
     categorie?: string;
     code?: string;
     price?: Array<{ amount: number; currency: string }>;
+    purchasePrice?: Array<{ amount: number; currency: string }>;
     photos?: Array<{ title: string; url: string }>;
     description?: Array<{ title: string; content: string }>;
     status?: string;
@@ -339,10 +367,16 @@ export async function updateProduct(
       }
     }
 
+    const purchaseError = validatePurchasePrices(input.purchasePrice);
+    if (purchaseError) {
+      return { success: false, message: "Champs invalides.", errors: { purchasePrice: purchaseError } };
+    }
+
     const update: Record<string, unknown> = {};
     if (input.designation) update.designation = input.designation.trim();
     if (input.categorie) update.categorie = input.categorie.trim();
     if (input.price) update.price = input.price;
+    if (input.purchasePrice) update.purchasePrice = cleanPurchasePrices(input.purchasePrice);
     if (input.photos) update.photos = input.photos;
     if (input.description) update.description = input.description;
     if (input.status) update.status = input.status;

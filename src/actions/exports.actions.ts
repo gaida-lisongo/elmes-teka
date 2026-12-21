@@ -1,6 +1,7 @@
 "use server";
 
 import { requireSubscriptionFeature } from "@/lib/payments/entitlements";
+import path from "node:path";
 import { Types } from "mongoose";
 import ExcelJS from "exceljs";
 
@@ -18,6 +19,9 @@ import type { TDocumentDefinitions } from "pdfmake/interfaces";
 import { Tenant } from "@/lib/models/User";
 import { getCurrencyScope } from "@/lib/utils/currency-server";
 import { formatAmount, isCurrency } from "@/lib/utils/money";
+import { getPreferredCurrency } from "@/lib/utils/currency-server";
+import { buildTenantDossier, parseRate } from "@/lib/credit/dossier";
+import { buildDossierPdfContent } from "@/lib/credit/pdf";
 import {
   BUSINESS_TIMEZONE,
   chargeExpenseMatch,
@@ -401,7 +405,8 @@ export async function exportProductSales(
 /* ───── Export dossier financement PDF ───── */
 
 export async function exportDossierFinancement(
-  anneeId: string
+  anneeId: string,
+  options?: { usdCdfRate?: number; currency?: string }
 ): Promise<ActionResponse<{ buffer: number[]; filename: string }>> {
   try {
     const { tenantId } = await requireTenantSession();
@@ -421,6 +426,13 @@ export async function exportDossierFinancement(
 
     const tenant = await Tenant.findById(tenantOid).select("designation logo").lean();
     const { match: dossierFilter, currencies: dossierCurrencies } = await getCurrencyScope();
+
+    /* Dossier structuré comme celui d'une IMF : mêmes calculs que la page /financement. */
+    const analysisCurrency =
+      options?.currency === "CDF" || options?.currency === "USD"
+        ? options.currency
+        : (await getPreferredCurrency()) === "CDF" ? "CDF" : "USD";
+    const { dossier } = await buildTenantDossier(tenantId, { currency: analysisCurrency, usdCdfRate: parseRate(options?.usdCdfRate) });
 
     const [commandesByMonth, depensesByMonth, top10Commandes, creancesTotal, dettesTotal] =
       await Promise.all([
@@ -466,28 +478,31 @@ export async function exportDossierFinancement(
     });
 
     const pdfmake = (await import("pdfmake")).default;
-    const fonts = {
-      Helvetica: {
-        normal: "Helvetica",
-        bold: "Helvetica-Bold",
-        italics: "Helvetica-Oblique",
-        bolditalics: "Helvetica-BoldOblique",
-      },
+    // Roboto (fournie avec pdfmake, aucune dépendance en plus) : police Unicode, accents et symboles corrects à l'extraction.
+    const fontDir = path.join(process.cwd(), "node_modules", "pdfmake", "fonts", "Roboto");
+    const fontFiles = {
+      normal: path.join(fontDir, "Roboto-Regular.ttf"),
+      bold: path.join(fontDir, "Roboto-Medium.ttf"),
+      italics: path.join(fontDir, "Roboto-Italic.ttf"),
+      bolditalics: path.join(fontDir, "Roboto-MediumItalic.ttf"),
     };
-    pdfmake.addFonts(fonts);
+    pdfmake.addFonts({ Roboto: fontFiles });
     pdfmake.setUrlAccessPolicy(() => false);
-    pdfmake.setLocalAccessPolicy(path => ["Helvetica", "Helvetica-Bold", "Helvetica-Oblique", "Helvetica-BoldOblique"].includes(path));
+    const allowedFonts = Object.values(fontFiles).map((f) => path.normalize(f));
+    pdfmake.setLocalAccessPolicy((p: string) => allowedFonts.includes(path.normalize(p)));
 
     const docDefinition: TDocumentDefinitions = {
-      defaultStyle: { font: "Helvetica", fontSize: 10 },
+      defaultStyle: { font: "Roboto", fontSize: 10 },
       pageMargins: [40, 60, 40, 60],
       content: [
         { text: tenant?.designation ?? "ELMES-TEKA", style: "title" },
         { text: "Dossier de Financement", style: "subtitle" },
         { text: `Exercice : ${formatDate(annee.debut)} — ${formatDate(annee.fin)}`, style: "meta" },
         { text: `Généré le ${formatDate(new Date())}`, style: "meta" },
-        { text: " " },
-        { text: "1. Opérations mensuelles par devise (sans conversion)", style: "sectionTitle" },
+        ...buildDossierPdfContent(dossier),
+        { text: "", pageBreak: "after" },
+        { text: "Annexe : opérations de l'exercice", style: "subtitle" },
+        { text: "A. Opérations mensuelles par devise (sans conversion)", style: "sectionTitle" },
         {
           table: {
             headerRows: 1,
@@ -516,7 +531,7 @@ export async function exportDossierFinancement(
           layout: "lightHorizontalLines",
         },
         { text: " " },
-        { text: "2. Dix dernières ventes de l’exercice", style: "sectionTitle" },
+        { text: "B. Dix dernières ventes de l’exercice", style: "sectionTitle" },
         {
           table: {
             headerRows: 1,
@@ -539,7 +554,7 @@ export async function exportDossierFinancement(
           layout: "lightHorizontalLines",
         },
         { text: " " },
-        { text: "3. Créances et dettes en cours", style: "sectionTitle" },
+        { text: "C. Créances et dettes en cours", style: "sectionTitle" },
         {
           ul: [
             ...creancesTotal.map((r: { _id: string; total: number; count: number }) => `Créances (${r._id}) : ${formatCurrency(r.total, r._id)} — ${r.count} dossier(s)`),
@@ -549,7 +564,7 @@ export async function exportDossierFinancement(
           ],
         },
         { text: " " },
-        { text: "Récapitulatif des opérations enregistrées. Le solde présenté n’est ni un bénéfice net, ni une capacité de remboursement. Aucun score ou accord de crédit n’est calculé par ce document.", style: "footer" },
+        { text: "Récapitulatif des opérations enregistrées. Dans cette annexe, le solde présenté n’est ni un bénéfice net, ni une capacité de remboursement : la capacité est calculée dans le dossier ci-dessus. Estimation indicative : la décision de crédit appartient à l’institution financière.", style: "footer" },
       ],
       styles: {
         title: { fontSize: 18, bold: true, margin: [0, 0, 0, 4] },
@@ -557,10 +572,18 @@ export async function exportDossierFinancement(
         meta: { fontSize: 9, color: "#6b7280", margin: [0, 0, 0, 2] },
         sectionTitle: { fontSize: 12, bold: true, margin: [0, 10, 0, 6], color: "#374151" },
         footer: { fontSize: 8, color: "#9ca3af", italics: true },
+        note: { fontSize: 8, color: "#6b7280", italics: true, margin: [0, 2, 0, 4] },
       },
     };
 
-    const buffer = await pdfmake.createPdf(docDefinition).getBuffer();
+    // Espaces fines (U+202F) et insécables (U+00A0) d'Intl : remplacées par une espace normale dans tout le texte du PDF.
+    const cleanSpaces = (node: unknown): unknown => {
+      if (typeof node === "string") return node.replace(/[\u202f\u00a0]/g, " ");
+      if (Array.isArray(node)) return node.map(cleanSpaces);
+      if (node && typeof node === "object") return Object.fromEntries(Object.entries(node).map(([k, v]) => [k, cleanSpaces(v)]));
+      return node;
+    };
+    const buffer = await pdfmake.createPdf(cleanSpaces(docDefinition) as TDocumentDefinitions).getBuffer();
     const filename = `dossier-financement-${annee.slug}-elmes-teka.pdf`;
 
     return {

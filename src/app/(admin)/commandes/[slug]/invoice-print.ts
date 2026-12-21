@@ -89,8 +89,10 @@ export function printInvoice(d: InvoiceData) {
 </html>`;
 
   const popup = window.open("", "_blank", "width=900,height=700");
-  if (popup) {
-    popup.document.write(html);
-    popup.document.close();
+  if (!popup) {
+    window.alert("Votre navigateur a bloqué la fenêtre de la facture. Autorisez les fenêtres surgissantes pour ce site, puis réessayez.");
+    return;
   }
+  popup.document.write(html);
+  popup.document.close();
 }

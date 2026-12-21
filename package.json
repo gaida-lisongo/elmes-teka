@@ -7,7 +7,7 @@
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint .",
-    "test": "node --test --test-isolation=none tests/payments/*.test.mjs tests/security/*.test.mjs tests/business/*.test.mjs"
+    "test": "node --test --test-isolation=none tests/payments/*.test.mjs tests/security/*.test.mjs tests/business/*.test.mjs tests/credit/*.test.mjs tests/partners/*.test.mjs tests/advisor/*.test.mjs tests/promotions/*.test.mjs"
   },
   "dependencies": {
     "@fullcalendar/core": "^6.1.19",

@@ -2,7 +2,10 @@ import { redirectIfNoSubscription } from "@/lib/payments/subscription-access";
 import { redirect } from "next/navigation";
 import { getWorkspaceHeader, listExpenses } from "@/actions/workspace.actions";
 import { getExpensesOverview } from "@/lib/workspace/expenses-overview";
+import type { Metadata } from "next";
 import ExpensesClient from "./ExpensesClient";
+
+export const metadata: Metadata = { title: "Dépenses | ELMES-TEKA" };
 
 /*
  * Dépenses d'un exercice : espace vendeur (requireSubscribedSalerSession dans

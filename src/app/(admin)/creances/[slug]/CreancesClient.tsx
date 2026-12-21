@@ -93,6 +93,7 @@ export default function CreancesClient({
   anneeId,
   slug,
   initialData,
+  role,
 }: {
   shopId: string;
   anneeId: string;
@@ -363,7 +364,7 @@ export default function CreancesClient({
                             label={`Actions pour la créance ${item.reference}`}
                             items={[
                               { label: "Voir le détail", onClick: () => setDetail(item) },
-                              { label: "Marquer comme recouvrée", onClick: () => askRecover(item), hidden: item.status !== "EN_COURS" },
+                              { label: "Marquer comme recouvrée", onClick: () => askRecover(item), hidden: role !== "TENANT" || item.status !== "EN_COURS" },
                             ]}
                           />
                         </div>
@@ -412,7 +413,7 @@ export default function CreancesClient({
                 { label: "Description", value: detail.description, hidden: !detail.description },
               ]}
             />
-            {detail.status === "EN_COURS" && (
+            {role === "TENANT" && detail.status === "EN_COURS" && (
               <button type="button" onClick={() => askRecover(detail)} className={cx(pillButton.primary, "w-full justify-center px-5")}>
                 <span className={pillButton.primaryIcon}>
                   <CheckLineIcon aria-hidden="true" />

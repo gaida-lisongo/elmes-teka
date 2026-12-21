@@ -23,6 +23,8 @@ export interface IProduct {
   categorie: string;
   photos?: IProductPhoto[];
   price: IProductPrice[];
+  /** Coût d'achat unitaire (facultatif, sert au dossier de financement). */
+  purchasePrice?: IProductPrice[];
   code: string;
   description?: IProductDescription[];
   status: ProductStatus;
@@ -116,6 +118,10 @@ const ProductSchema = new Schema<IProduct>(
         validator: (prices: IProductPrice[]) => prices.length > 0,
         message: "Un produit doit avoir au moins un prix.",
       },
+    },
+    purchasePrice: {
+      type: [ProductPriceSchema],
+      default: [],
     },
     code: {
       type: String,

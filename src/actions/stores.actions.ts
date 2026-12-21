@@ -17,6 +17,7 @@ import Commande from "@/lib/models/Commande";
 import Depense from "@/lib/models/Depense";
 import { Saler } from "@/lib/models/User";
 import { getCurrencyScope } from "@/lib/utils/currency-server";
+import { chargeExpenseMatch, revenueOrderMatch, roundMoney } from "@/lib/business/rules";
 import {
   initiateCollection,
   checkStatus,
@@ -166,12 +167,8 @@ export async function getStores(
       ];
     }
 
-    const [totalResult] = await Store.aggregate([
-      { $match: { tenantId: tenantOid } },
-      { $count: "total" },
-    ]);
-
-    const total = totalResult?.total ?? 0;
+    // Pagination sur le même filtre que la liste (recherche et statut compris).
+    const total = await Store.countDocuments(match);
     const totalPages = Math.ceil(total / safeLimit) || 1;
 
     const stores = await Store.find(match)
@@ -197,54 +194,28 @@ export async function getStores(
           { $group: { _id: null, products: { $addToSet: "$stocks.product" } } },
         ]);
 
-        /* Chiffre d'affaires */
-        const [ca] = await Commande.aggregate([
-          {
-            $match: {
-              shopId: storeOid,
-              ...currencyMatch,
-              status: { $nin: ["CANCELLED", "DRAFT"] },
-            },
-          },
-          {
-            $group: {
-              _id: null,
-              total: { $sum: { $sum: "$commandes.qte" } },
-            },
-          },
-        ]);
-
-        /* Dépenses */
-        const [depAgg] = await Depense.aggregate([
-          { $match: { shopId: storeOid, ...currencyMatch } },
-          { $unwind: "$depenses" },
-          { $match: { "depenses.status": { $nin: ["REJECTED"] } } },
-          { $group: { _id: null, total: { $sum: "$depenses.amount" } } },
-        ]);
-
-        /* Ventes et dépenses par devise (une ligne par devise, sans conversion) */
+        /* Ventes (recettes) et charges par devise, une ligne par devise, sans conversion.
+           Règles de src/lib/business/rules.ts : vente CONFIRMED/PAID/DELIVERED, dépense
+           APPROVED (statut du document, montant du document). Tous exercices confondus. */
         const [ventesDevises, depensesDevises] = await Promise.all([
           Commande.aggregate([
-            {
-              $match: {
-                shopId: storeOid,
-                ...currencyMatch,
-                status: { $nin: ["CANCELLED", "DRAFT"] },
-              },
-            },
+            { $match: { tenantId: tenantOid, shopId: storeOid, ...currencyMatch, ...revenueOrderMatch() } },
             { $group: { _id: "$currency", amount: { $sum: "$totalAmount" } } },
           ]),
           Depense.aggregate([
-            { $match: { shopId: storeOid, ...currencyMatch } },
-            { $unwind: "$depenses" },
-            { $match: { "depenses.status": { $nin: ["REJECTED"] } } },
-            { $group: { _id: "$currency", amount: { $sum: "$depenses.amount" } } },
+            { $match: { tenantId: tenantOid, shopId: storeOid, ...currencyMatch, ...chargeExpenseMatch() } },
+            { $group: { _id: "$currency", amount: { $sum: "$totalAmount" } } },
           ]),
         ]);
         const toLines = (lines: Array<{ _id: string; amount: number }>) =>
           lines
             .filter((line) => line._id === "USD" || line._id === "CDF")
-            .map((line) => ({ currency: line._id, amount: line.amount }));
+            .map((line) => ({ currency: line._id, amount: roundMoney(line.amount, line._id) }));
+        // Montant unique seulement si une seule devise est choisie (jamais USD + CDF).
+        const single = (lines: Array<{ currency: string; amount: number }>) =>
+          preference === "ALL" ? 0 : lines.find((line) => line.currency === preference)?.amount ?? 0;
+        const ventesLines = toLines(ventesDevises);
+        const depensesLines = toLines(depensesDevises);
 
         return {
           id: store._id.toString(),
@@ -273,11 +244,12 @@ export async function getStores(
             : null,
           nbAgents: agentsAgg?.total ?? 0,
           nbProducts: stocksAgg?.products?.length ?? 0,
-          chiffreAffaires: ca?.total ?? 0,
-          // Jamais de somme entre devises : le détail est dans depensesParDevise.
-          depenses: preference === "ALL" ? 0 : depAgg?.total ?? 0,
-          ventesParDevise: toLines(ventesDevises),
-          depensesParDevise: toLines(depensesDevises),
+          // Jamais de somme entre devises : le détail est dans ventesParDevise / depensesParDevise.
+          // (chiffreAffaires additionnait auparavant des QUANTITÉS vendues, PENDING compris.)
+          chiffreAffaires: single(ventesLines),
+          depenses: single(depensesLines),
+          ventesParDevise: ventesLines,
+          depensesParDevise: depensesLines,
         };
       })
     );

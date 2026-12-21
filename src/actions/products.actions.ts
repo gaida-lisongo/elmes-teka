@@ -11,6 +11,7 @@ import Commande from "@/lib/models/Commande";
 import Stock from "@/lib/models/Stock";
 import { Tenant } from "@/lib/models/User";
 import { getCurrencyScope } from "@/lib/utils/currency-server";
+import { revenueOrderMatch } from "@/lib/business/rules";
 
 export type ActionResponse<T = undefined> =
   | { success: true; message: string; data: T }
@@ -93,15 +94,10 @@ export async function getProductMetrics(): Promise<ActionResponse<ProductMetrics
     ]);
 
     /* Produit le plus vendu via les commandes du tenant */
+    // Filtre tenant + statuts AVANT tout $lookup (auparavant : toute la collection, tous tenants).
+    // Quantités des ventes qui font une recette (src/lib/business/rules.ts).
     const [topProduct] = await Commande.aggregate([
-      {
-        $lookup: {
-          from: "products",
-          localField: "commandes.product",
-          foreignField: "_id",
-          as: "_products",
-        },
-      },
+      { $match: { tenantId: tenantOid, ...currencyMatch, ...revenueOrderMatch() } },
       { $unwind: "$commandes" },
       {
         $lookup: {
@@ -112,7 +108,7 @@ export async function getProductMetrics(): Promise<ActionResponse<ProductMetrics
         },
       },
       { $unwind: "$_product" },
-      { $match: { "_product.tenantId": tenantOid, ...currencyMatch, status: { $nin: ["CANCELLED", "DRAFT"] } } },
+      { $match: { "_product.tenantId": tenantOid } },
       {
         $group: {
           _id: "$_product._id",
@@ -193,14 +189,9 @@ export async function getProducts(
         const productOid = product._id;
 
         const [ventesAgg] = await Commande.aggregate([
+          { $match: { tenantId: tenantOid, "commandes.product": productOid, ...currencyMatch, ...revenueOrderMatch() } },
           { $unwind: "$commandes" },
-          {
-            $match: {
-              "commandes.product": productOid,
-              ...currencyMatch,
-              status: { $nin: ["CANCELLED", "DRAFT"] },
-            },
-          },
+          { $match: { "commandes.product": productOid } },
           {
             $group: {
               _id: null,
@@ -210,6 +201,7 @@ export async function getProducts(
         ]);
 
         const [stockCount] = await Stock.aggregate([
+          { $match: { "stocks.product": productOid } },
           { $unwind: "$stocks" },
           { $match: { "stocks.product": productOid } },
           { $count: "count" },

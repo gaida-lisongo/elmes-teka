@@ -12,6 +12,8 @@ import connectToDb from "@/lib/utils/db";
 import Annee from "@/lib/models/Annee";
 import Commande from "@/lib/models/Commande";
 import Depense from "@/lib/models/Depense";
+import { chargeExpenseMatch, revenueOrderMatch, roundMoney } from "@/lib/business/rules";
+import { closureRefusal, getClosureBlockers } from "@/lib/business/closure";
 import { scheduleAdminNotification } from "@/lib/admin/notify";
 import { Tenant } from "@/lib/models/User";
 import {
@@ -213,52 +215,20 @@ export async function getAnneeMetrics(): Promise<ActionResponse<AnneeMetrics>> {
       .sort({ debut: -1 })
       .lean();
 
-    /* Recettes globales */
-    const recettesAgg = await Commande.aggregate([
-      {
-        $lookup: {
-          from: "annees",
-          localField: "anneeId",
-          foreignField: "_id",
-          as: "_annee",
-        },
-      },
-      { $unwind: "$_annee" },
-      { $match: { "_annee.tenantId": tenantOid, status: { $nin: ["CANCELLED", "DRAFT"] } } },
-      {
-        $group: {
-          _id: "$currency",
-          total: { $sum: "$totalAmount" },
-        },
-      },
+    /* Recettes et charges de tous les exercices du tenant (règles de src/lib/business/rules.ts) */
+    const tenantAnneeIds = (await Annee.find({ tenantId: tenantOid }).select("_id").lean()).map((a) => a._id);
+    const [recettesAgg, depensesAgg] = await Promise.all([
+      Commande.aggregate<{ _id: string; total: number }>([
+        { $match: { tenantId: tenantOid, anneeId: { $in: tenantAnneeIds }, ...revenueOrderMatch() } },
+        { $group: { _id: "$currency", total: { $sum: "$totalAmount" } } },
+      ]),
+      Depense.aggregate<{ _id: string; total: number }>([
+        { $match: { tenantId: tenantOid, anneeId: { $in: tenantAnneeIds }, ...chargeExpenseMatch() } },
+        { $group: { _id: "$currency", total: { $sum: "$totalAmount" } } },
+      ]),
     ]);
-
-    /* Dépenses globales */
-    const [depensesAgg] = await Depense.aggregate([
-      {
-        $lookup: {
-          from: "annees",
-          localField: "anneeId",
-          foreignField: "_id",
-          as: "_annee",
-        },
-      },
-      { $unwind: "$_annee" },
-      { $match: { "_annee.tenantId": tenantOid } },
-      { $unwind: "$depenses" },
-      { $match: { "depenses.status": { $nin: ["REJECTED"] } } },
-      {
-        $group: {
-          _id: null,
-          totalUSD: {
-            $sum: { $cond: [{ $eq: ["$currency", "USD"] }, "$depenses.amount", 0] },
-          },
-          totalCDF: {
-            $sum: { $cond: [{ $eq: ["$currency", "CDF"] }, "$depenses.amount", 0] },
-          },
-        },
-      },
-    ]);
+    const pick = (rows: Array<{ _id: string; total: number }>, currency: "USD" | "CDF") =>
+      roundMoney(rows.find((row) => row._id === currency)?.total ?? 0, currency);
 
     return {
       success: true,
@@ -266,10 +236,10 @@ export async function getAnneeMetrics(): Promise<ActionResponse<AnneeMetrics>> {
       data: {
         total: anneeCount?.total ?? 0,
         courant: courant?.slug ?? null,
-        totalRecettesUSD: recettesAgg.find(row => row._id === "USD")?.total ?? 0,
-        totalRecettesCDF: recettesAgg.find(row => row._id === "CDF")?.total ?? 0,
-        totalDepensesUSD: depensesAgg?.totalUSD ?? 0,
-        totalDepensesCDF: depensesAgg?.totalCDF ?? 0,
+        totalRecettesUSD: pick(recettesAgg, "USD"),
+        totalRecettesCDF: pick(recettesAgg, "CDF"),
+        totalDepensesUSD: pick(depensesAgg, "USD"),
+        totalDepensesCDF: pick(depensesAgg, "CDF"),
       },
     };
   } catch (error: unknown) {
@@ -311,12 +281,13 @@ export async function getAnnees(
       annees.map(async (annee) => {
         const anneeOid = annee._id;
 
-        /* Recettes de l'exercice */
+        /* Recettes de l'exercice : ventes CONFIRMED/PAID/DELIVERED (PENDING exclue) */
         const [recettesAgg] = await Commande.aggregate([
           {
             $match: {
+              tenantId: tenantOid,
               anneeId: anneeOid,
-              status: { $nin: ["CANCELLED", "DRAFT"] },
+              ...revenueOrderMatch(),
             },
           },
           {
@@ -329,23 +300,27 @@ export async function getAnnees(
           },
         ]);
 
-        /* Dépenses de l'exercice */
+        /* Charges de l'exercice : dépenses dont le DOCUMENT est APPROVED, montant du document
+           (le statut des lignes reste « PENDING » à vie et ne doit pas servir de filtre). */
         const [depensesAgg] = await Depense.aggregate([
-          { $match: { anneeId: anneeOid } },
-          { $unwind: "$depenses" },
-          { $match: { "depenses.status": { $nin: ["REJECTED"] } } },
+          { $match: { tenantId: tenantOid, anneeId: anneeOid, ...chargeExpenseMatch() } },
           {
             $group: {
               _id: null,
-              totalUSD: { $sum: { $cond: [{ $eq: ["$currency", "USD"] }, "$depenses.amount", 0] } },
-              totalCDF: { $sum: { $cond: [{ $eq: ["$currency", "CDF"] }, "$depenses.amount", 0] } },
+              totalUSD: { $sum: { $cond: [{ $eq: ["$currency", "USD"] }, "$totalAmount", 0] } },
+              totalCDF: { $sum: { $cond: [{ $eq: ["$currency", "CDF"] }, "$totalAmount", 0] } },
               nbDepenses: { $sum: 1 },
             },
           },
         ]);
 
-        const totalRecettes = recettesAgg?.totalUSD ?? 0;
-        const totalDepenses = depensesAgg?.totalUSD ?? 0;
+        const recettesUSD = roundMoney(recettesAgg?.totalUSD ?? 0, "USD");
+        const recettesCDF = roundMoney(recettesAgg?.totalCDF ?? 0, "CDF");
+        const depensesUSD = roundMoney(depensesAgg?.totalUSD ?? 0, "USD");
+        const depensesCDF = roundMoney(depensesAgg?.totalCDF ?? 0, "CDF");
+        // Champs historiques « sans devise » : ce sont les montants USD (jamais USD + CDF).
+        const totalRecettes = recettesUSD;
+        const totalDepenses = depensesUSD;
 
         return {
           plan: annee.plan ?? "STARTER",
@@ -364,13 +339,13 @@ export async function getAnnees(
             paidAt: annee.provider?.paidAt?.toISOString() ?? null,
           },
           createdAt: annee.createdAt.toISOString(),
-          totalRecettesUSD: recettesAgg?.totalUSD ?? 0,
-          totalRecettesCDF: recettesAgg?.totalCDF ?? 0,
-          totalDepensesUSD: depensesAgg?.totalUSD ?? 0,
-          totalDepensesCDF: depensesAgg?.totalCDF ?? 0,
+          totalRecettesUSD: recettesUSD,
+          totalRecettesCDF: recettesCDF,
+          totalDepensesUSD: depensesUSD,
+          totalDepensesCDF: depensesCDF,
           totalRecettes,
           totalDepenses,
-          resultat: totalRecettes - totalDepenses,
+          resultat: roundMoney(totalRecettes - totalDepenses, "USD"),
           nbCommandes: recettesAgg?.nbCommandes ?? 0,
           nbDepenses: depensesAgg?.nbDepenses ?? 0,
         };
@@ -703,18 +678,25 @@ export async function completeAnnee(anneeId: string): Promise<ActionResponse<nul
     if (!Types.ObjectId.isValid(anneeId)) {
       return { success: false, message: "Exercice invalide." };
     }
+    const annee = await Annee.findOne({ _id: anneeId, tenantId, status: "ACTIVE" }).select("_id").lean();
+    if (!annee) {
+      return { success: false, message: "Seul un exercice actif peut être clôturé." };
+    }
+    // Même règle que la page Clôture, vérifiée côté serveur et toutes devises confondues.
+    const refusal = closureRefusal(await getClosureBlockers(tenantId, anneeId));
+    if (refusal) return { success: false, message: refusal };
     const result = await Annee.updateOne(
       { _id: anneeId, tenantId, status: "ACTIVE" },
       { $set: { status: "COMPLETED" } }
     );
     if (result.modifiedCount !== 1) {
-      return { success: false, message: "Seul un exercice actif peut etre cloture." };
+      return { success: false, message: "Seul un exercice actif peut être clôturé." };
     }
     revalidatePath("/annees");
     revalidatePath("/", "layout");
-    return { success: true, message: "Exercice cloture.", data: null };
+    return { success: true, message: "Exercice clôturé.", data: null };
   } catch (error: unknown) {
-    return { success: false, message: (error instanceof Error ? error.message : "Erreur cloture.") };
+    return { success: false, message: (error instanceof Error ? error.message : "Erreur de clôture.") };
   }
 }
 

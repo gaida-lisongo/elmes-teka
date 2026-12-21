@@ -3,6 +3,7 @@ import { Types, type PipelineStage } from "mongoose";
 
 import { verifyAgentKey } from "@/lib/agent/auth";
 import { TZ } from "@/lib/events/constants";
+import { chargeExpenseMatch, netLineRevenueExpr, netRatioStage, pendingOrderMatch, revenueOrderMatch } from "@/lib/business/rules";
 import Annee from "@/lib/models/Annee";
 import Commande from "@/lib/models/Commande";
 import Depense from "@/lib/models/Depense";
@@ -27,15 +28,25 @@ const DAY = 24 * 60 * 60 * 1000;
 const VIEWS = ["overview", "tenants", "sales", "products", "stock", "expenses", "ai"] as const;
 type View = (typeof VIEWS)[number];
 
-/** Ventes comptées : tout sauf brouillon et annulée. */
-const SOLD = { status: { $nin: ["DRAFT", "CANCELLED"] } };
+/**
+ * Ventes comptées : mêmes règles que l'application (src/lib/business/rules.ts) —
+ * CONFIRMED, PAID, DELIVERED. Les ventes PENDING sont remontées à part (pendingInRange).
+ */
+const SOLD = revenueOrderMatch();
+/** Dépenses comptées : document APPROVED (montant du document). */
+const CHARGED = chargeExpenseMatch();
 
 type Range = { from: Date; to: Date };
 type Filters = Range & { tenantId: Types.ObjectId | null; limit: number };
 
 function parseFilters(params: URLSearchParams): Filters | string {
-  const to = params.get("to") ? new Date(params.get("to") as string) : new Date();
-  const from = params.get("from") ? new Date(params.get("from") as string) : new Date(to.getTime() - 30 * DAY);
+  // Dates AAAA-MM-JJ lues à l'heure de Kinshasa (UTC+1) ; `to` inclut toute la journée.
+  const day = (v: string, end: boolean) =>
+    /^\d{4}-\d{2}-\d{2}$/.test(v) ? new Date(`${v}T${end ? "23:59:59.999" : "00:00:00.000"}+01:00`) : new Date(v);
+  const rawTo = params.get("to");
+  const rawFrom = params.get("from");
+  const to = rawTo ? day(rawTo, true) : new Date();
+  const from = rawFrom ? day(rawFrom, false) : new Date(to.getTime() - 30 * DAY);
   if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || from > to) return "Dates invalides (from, to au format AAAA-MM-JJ).";
   if (to.getTime() - from.getTime() > 400 * DAY) return "Periode maximale : 400 jours.";
   const rawTenant = params.get("tenantId");
@@ -50,7 +61,7 @@ const countBy = (field: string): PipelineStage[] => [{ $group: { _id: `$${field}
 const asMap = (rows: { _id: string | null; count: number }[]) => Object.fromEntries(rows.map((r) => [r._id ?? "NONE", r.count]));
 
 async function overview(f: Filters) {
-  const [users, tenants, salers, stores, annees, products, orders, ordersInRange, events, requests, newTenants] = await Promise.all([
+  const [users, tenants, salers, stores, annees, products, orders, ordersInRange, pendingInRange, events, requests, newTenants] = await Promise.all([
     User.aggregate(countBy("status")),
     Tenant.aggregate(countBy("status")),
     Saler.aggregate(countBy("status")),
@@ -59,6 +70,7 @@ async function overview(f: Filters) {
     Product.aggregate(countBy("status")),
     Commande.aggregate(countBy("status")),
     Commande.aggregate([{ $match: { ...inRange(f), ...SOLD } }, { $group: { _id: "$currency", count: { $sum: 1 }, amount: { $sum: "$totalAmount" } } }]),
+    Commande.aggregate([{ $match: { ...inRange(f), ...pendingOrderMatch() } }, { $group: { _id: "$currency", count: { $sum: 1 }, amount: { $sum: "$totalAmount" } } }]),
     Event.aggregate(countBy("status")),
     EventRequest.aggregate(countBy("status")),
     Tenant.countDocuments(inRange(f)),
@@ -68,7 +80,7 @@ async function overview(f: Filters) {
     stores: asMap(stores),
     annees: annees.map((a) => ({ plan: a._id.plan, status: a._id.status, count: a.count })),
     products: asMap(products),
-    orders: { allTimeByStatus: asMap(orders), soldInRange: ordersInRange.map((o) => ({ currency: o._id, count: o.count, amount: o.amount })) },
+    orders: { allTimeByStatus: asMap(orders), soldInRange: ordersInRange.map((o) => ({ currency: o._id, count: o.count, amount: o.amount })), pendingInRange: pendingInRange.map((o) => ({ currency: o._id, count: o.count, amount: o.amount })) },
     events: { byStatus: asMap(events), requestsByStatus: asMap(requests) },
   };
 }
@@ -91,7 +103,7 @@ async function tenants(f: Filters) {
     Commande.aggregate([{ $match: { ...match, ...SOLD } }, { $group: { _id: "$tenantId", at: { $max: "$createdAt" } } }]),
     SupplyRequest.aggregate([{ $match: { ...match, ...inRange(f) } }, { $group: { _id: "$tenantId", count: { $sum: 1 } } }]),
     Depense.aggregate([
-      { $match: { ...match, ...inRange(f), status: { $ne: "CANCELLED" } } },
+      { $match: { ...match, ...inRange(f), ...CHARGED } },
       { $group: { _id: { tenantId: "$tenantId", currency: "$currency" }, amount: { $sum: "$totalAmount" } } },
     ]),
     Annee.find({ _id: { $in: list.map((t) => t.activeAnneeId).filter(Boolean) } }).select("plan status debut fin aiCredits").lean(),
@@ -157,8 +169,10 @@ async function sales(f: Filters) {
 async function products(f: Filters) {
   const top = await Commande.aggregate([
     { $match: { ...inRange(f), ...forTenant(f), ...SOLD } },
+    netRatioStage(),
     { $unwind: "$commandes" },
-    { $group: { _id: { product: "$commandes.product", currency: "$commandes.currency" }, designation: { $first: "$commandes.designation" }, tenantId: { $first: "$tenantId" }, qty: { $sum: "$commandes.qte" }, amount: { $sum: "$commandes.total" }, orders: { $sum: 1 } } },
+    // Montant net de la remise de la vente (somme des produits = CA des ventes).
+    { $group: { _id: { product: "$commandes.product", currency: "$commandes.currency" }, designation: { $first: "$commandes.designation" }, tenantId: { $first: "$tenantId" }, qty: { $sum: "$commandes.qte" }, amount: { $sum: netLineRevenueExpr() }, orders: { $sum: 1 } } },
     { $sort: { qty: -1 } },
     { $limit: f.limit },
   ]);
@@ -189,7 +203,7 @@ async function stock(f: Filters) {
 
 async function expenses(f: Filters) {
   const rows = await Depense.aggregate([
-    { $match: { ...inRange(f), ...forTenant(f), status: { $ne: "CANCELLED" } } },
+    { $match: { ...inRange(f), ...forTenant(f), ...CHARGED } },
     { $unwind: "$depenses" },
     { $group: { _id: { category: "$depenses.category", nature: "$depenses.nature", currency: "$currency" }, amount: { $sum: "$depenses.amount" }, count: { $sum: 1 } } },
     { $sort: { amount: -1 } },

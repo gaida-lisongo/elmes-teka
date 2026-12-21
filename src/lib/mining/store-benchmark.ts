@@ -2,6 +2,7 @@ import { Types } from "mongoose";
 import type { Currency } from "@/lib/utils/money";
 import connectToDb from "@/lib/utils/db";
 import Commande from "@/lib/models/Commande";
+import { revenueOrderMatch } from "@/lib/business/rules";
 import Store from "@/lib/models/Store";
 import Annee from "@/lib/models/Annee";
 
@@ -55,7 +56,7 @@ export async function benchmarkStores(
         tenantId: new Types.ObjectId(tenantId),
         anneeId: new Types.ObjectId(anneeId),
         currency,
-        status: { $in: ["CONFIRMED", "PAID", "DELIVERED"] },
+        ...revenueOrderMatch(),
       },
     },
     { $unwind: "$commandes" },
@@ -90,7 +91,7 @@ export async function benchmarkStores(
         tenantId: new Types.ObjectId(tenantId),
         anneeId: new Types.ObjectId(anneeId),
         currency,
-        status: { $in: ["CONFIRMED", "PAID", "DELIVERED"] },
+        ...revenueOrderMatch(),
         createdAt: { $gte: eightWeeksAgo },
       },
     },

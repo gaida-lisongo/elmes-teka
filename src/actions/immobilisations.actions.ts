@@ -11,6 +11,7 @@ import connectToDb from "@/lib/utils/db";
 import Immobilisation from "@/lib/models/Immobilisation";
 import Store from "@/lib/models/Store";
 import Annee from "@/lib/models/Annee";
+import { straightLineNetValue } from "@/lib/business/rules";
 import type {
   ImmobilisationCategorie,
   ImmobilisationStatus,
@@ -91,34 +92,45 @@ export async function getImmobilisations(
       tenantId: new Types.ObjectId(tenantId),
       anneeId: new Types.ObjectId(anneeId),
     };
+    // Anciens biens sans devise : lus comme CDF, ils doivent aussi apparaître en préférence CDF.
+    if (scope.match.currency === "CDF") match.currency = { $in: ["CDF", null] };
     if (shopId && Types.ObjectId.isValid(shopId)) {
       match.shopId = new Types.ObjectId(shopId);
     }
 
-    const items = await Immobilisation.find(match)
-      .sort({ createdAt: -1 })
-      .lean();
+    const [items, annee] = await Promise.all([
+      Immobilisation.find(match).sort({ createdAt: -1 }).lean(),
+      Annee.findOne({ _id: new Types.ObjectId(anneeId), tenantId: new Types.ObjectId(tenantId) }).select("fin").lean(),
+    ]);
 
-    const now = new Date();
+    // Valeur arrêtée à la fin de l'exercice affiché s'il est terminé (un exercice clôturé ne
+    // change plus de valeur chaque jour), sinon à aujourd'hui.
+    const today = new Date();
+    const now = annee?.fin && new Date(annee.fin) < today ? new Date(annee.fin) : today;
 
     return {
       success: true,
       message: "Liste récupérée.",
       data: items.map((immo) => {
-        const anneeEcoulees =
-          (now.getTime() - new Date(immo.dateAcquisition).getTime()) /
-          (1000 * 60 * 60 * 24 * 365.25);
-        const amortissement =
-          (immo.valeurAchat / immo.dureeVieAns) * anneeEcoulees;
-        const valeurNette = Math.max(0, immo.valeurAchat - amortissement);
+        const currency = immo.currency === "USD" ? "USD" : "CDF";
+        // Amortissement linéaire (src/lib/business/rules.ts) : pas de « plus-value » avant
+        // l'acquisition, 0 pour un bien amorti ou cédé, arrondi dans la devise.
+        const valeurNette = straightLineNetValue({
+          valeurAchat: immo.valeurAchat,
+          dureeVieAns: immo.dureeVieAns,
+          dateAcquisition: immo.dateAcquisition,
+          status: immo.status,
+          currency,
+          now,
+        });
 
         return {
           id: immo._id.toString(),
           designation: immo.designation,
           categorie: immo.categorie,
           valeurAchat: immo.valeurAchat,
-          valeurNette: Math.round(valeurNette * 100) / 100,
-          currency: immo.currency === "USD" ? "USD" : "CDF",
+          valeurNette,
+          currency,
           dureeVieAns: immo.dureeVieAns,
           dateAcquisition: immo.dateAcquisition.toISOString(),
           reference: immo.reference,

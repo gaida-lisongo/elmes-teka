@@ -5,6 +5,7 @@ import { randomBytes } from "node:crypto";
 import { Types } from "mongoose";
 
 import { requireTenantSession } from "@/lib/auth/require-tenant";
+import { requireFinanceScope } from "@/lib/auth/require-finance-scope";
 import { requirePaidSubscription } from "@/lib/payments/subscription-access";
 import { getCurrencyScope } from "@/lib/utils/currency-server";
 import { isCurrency } from "@/lib/utils/money";
@@ -13,6 +14,7 @@ import Creance from "@/lib/models/Creance";
 import Store from "@/lib/models/Store";
 import Annee from "@/lib/models/Annee";
 import Customer from "@/lib/models/Customer";
+import Commande from "@/lib/models/Commande";
 import { checkAndIncrementQuota } from "@/lib/utils/transaction-quota";
 import type { CreanceStatus } from "@/lib/models/Creance";
 
@@ -69,7 +71,8 @@ export async function getCreances(
   shopId?: string
 ): Promise<ActionResponse<CreanceListItem[]>> {
   try {
-    const { tenantId } = await requireTenantSession();
+    // Patron (toutes ses boutiques) ou vendeur (sa boutique seulement) : périmètre de la session.
+    const { tenantId, storeId: forcedStore } = await requireFinanceScope();
     await requirePaidSubscription(tenantId);
     await connectToDb();
 
@@ -83,7 +86,9 @@ export async function getCreances(
       tenantId: new Types.ObjectId(tenantId),
       anneeId: new Types.ObjectId(anneeId),
     };
-    if (shopId && Types.ObjectId.isValid(shopId)) {
+    if (forcedStore) {
+      match.shopId = new Types.ObjectId(forcedStore);
+    } else if (shopId && Types.ObjectId.isValid(shopId)) {
       match.shopId = new Types.ObjectId(shopId);
     }
 
@@ -95,10 +100,13 @@ export async function getCreances(
     return {
       success: true,
       message: "Liste récupérée.",
-      data: items.map((c) => ({
+      data: items.map((c) => {
+        // Après populate, clientId est le document client (ou null si le client a été supprimé).
+        const client = c.clientId as unknown as { _id?: Types.ObjectId; name?: string } | null;
+        return {
         id: c._id.toString(),
-        clientId: c.clientId.toString(),
-        clientNom: (c.clientId as any)?.name ?? "",
+        clientId: client?._id?.toString() ?? "",
+        clientNom: client?.name ?? "",
         commandeId: c.commandeId?.toString() ?? null,
         montant: c.montant,
         currency: c.currency,
@@ -110,7 +118,8 @@ export async function getCreances(
         shopId: c.shopId.toString(),
         anneeId: c.anneeId.toString(),
         createdAt: c.createdAt.toISOString(),
-      })),
+        };
+      }),
     };
   } catch (error: any) {
     return { success: false, message: error.message || "Erreur lors du chargement de la liste." };
@@ -130,11 +139,13 @@ export async function createCreance(data: {
   description?: string;
 }): Promise<ActionResponse<{ id: string; reference: string }>> {
   try {
-    const { tenantId } = await requireTenantSession();
+    // Le vendeur n'écrit que dans SA boutique : la boutique envoyée par le client est ignorée.
+    const { tenantId, storeId: forcedStore } = await requireFinanceScope();
     await requirePaidSubscription(tenantId);
     await connectToDb();
 
-    const scope = await resolveScope(tenantId, data.shopId, data.anneeId);
+    const shopId = forcedStore ?? data.shopId;
+    const scope = await resolveScope(tenantId, shopId, data.anneeId);
     if (!scope.success) return scope;
 
     const errors: Record<string, string> = {};
@@ -160,8 +171,14 @@ export async function createCreance(data: {
       .lean();
     if (!customer) return { success: false, message: "Client introuvable." };
 
+    /* La vente liée (facultative) doit appartenir au même tenant et à la même boutique */
+    if (data.commandeId && Types.ObjectId.isValid(data.commandeId)) {
+      const commande = await Commande.exists({ _id: new Types.ObjectId(data.commandeId), tenantId: new Types.ObjectId(tenantId), shopId: scope.data.storeOid });
+      if (!commande) return { success: false, message: "Vente introuvable." };
+    }
+
     /* Vérification et incrément du quota */
-    await checkAndIncrementQuota(data.shopId, data.anneeId);
+    await checkAndIncrementQuota(shopId, data.anneeId);
 
     const reference = ref("CRE");
 

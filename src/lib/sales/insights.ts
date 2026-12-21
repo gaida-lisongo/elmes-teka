@@ -4,6 +4,7 @@ import Commande from "@/lib/models/Commande";
 import { requireActiveAnnee, requireSubscribedSalerSession } from "@/lib/auth/require-saler";
 import { getCurrencyScope } from "@/lib/utils/currency-server";
 import { isCurrency, type Currency } from "@/lib/utils/money";
+import { BUSINESS_TIMEZONE, netLineRevenueExpr, netRatioStage, revenueOrderMatch, roundMoney } from "@/lib/business/rules";
 
 /*
  * Agrégations de la page Ventes d'un exercice (espace vendeur).
@@ -11,7 +12,7 @@ import { isCurrency, type Currency } from "@/lib/utils/money";
  * jamais du client. Les montants restent groupés par devise d'origine : aucune somme USD + CDF.
  */
 
-const TZ = "Africa/Kinshasa";
+const TZ = BUSINESS_TIMEZONE;
 const MONTHS = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Août", "Sep", "Oct", "Nov", "Déc"];
 
 export interface SalesScope {
@@ -68,7 +69,8 @@ export async function getSalesInsightsFor(scope: SalesScope): Promise<SalesInsig
     anneeId: new Types.ObjectId(scope.anneeId),
     ...currencyFilter,
   };
-  const valid = { ...base, status: { $ne: "CANCELLED" } };
+  // Recette = CONFIRMED/PAID/DELIVERED (src/lib/business/rules.ts) : DRAFT et PENDING exclues.
+  const valid = { ...base, ...revenueOrderMatch() };
 
   const [byMonth, products, pendingCancellations] = await Promise.all([
     Commande.aggregate<{ _id: { month: string; day: string; currency: string }; count: number; amount: number }>([
@@ -87,6 +89,7 @@ export async function getSalesInsightsFor(scope: SalesScope): Promise<SalesInsig
     ]),
     Commande.aggregate<{ _id: { product: Types.ObjectId; currency: string }; designation: string; code: string; quantity: number; revenue: number; orders: number }>([
       { $match: valid },
+      netRatioStage(),
       { $unwind: "$commandes" },
       {
         $group: {
@@ -94,7 +97,8 @@ export async function getSalesInsightsFor(scope: SalesScope): Promise<SalesInsig
           designation: { $first: "$commandes.designation" },
           code: { $first: "$commandes.code" },
           quantity: { $sum: "$commandes.qte" },
-          revenue: { $sum: "$commandes.total" },
+          // CA net de la remise promotionnelle, réparti au prorata des lignes.
+          revenue: { $sum: netLineRevenueExpr() },
           orders: { $sum: 1 },
         },
       },
@@ -137,9 +141,9 @@ export async function getSalesInsightsFor(scope: SalesScope): Promise<SalesInsig
   return {
     months: labels,
     currentMonth,
-    monthly: (["USD", "CDF"] as Currency[]).filter((c) => series.has(c)).map((c) => ({ currency: c, data: series.get(c)! })),
+    monthly: (["USD", "CDF"] as Currency[]).filter((c) => series.has(c)).map((c) => ({ currency: c, data: series.get(c)!.map((v) => roundMoney(v, c)) })),
     monthlyCount,
-    today: { count: todayCount, revenue: [...todayRevenue].map(([currency, amount]) => ({ currency, amount })) },
+    today: { count: todayCount, revenue: [...todayRevenue].map(([currency, amount]) => ({ currency, amount: roundMoney(amount, currency) })) },
     topProducts: products
       .filter((p) => isCurrency(p._id.currency))
       .map((p) => ({
@@ -148,7 +152,7 @@ export async function getSalesInsightsFor(scope: SalesScope): Promise<SalesInsig
         code: p.code ?? "",
         currency: p._id.currency as Currency,
         quantity: p.quantity,
-        revenue: p.revenue,
+        revenue: roundMoney(p.revenue, p._id.currency),
         orders: p.orders,
       })),
     pendingCancellations,

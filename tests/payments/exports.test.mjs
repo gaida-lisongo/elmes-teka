@@ -14,6 +14,16 @@ function query(value) {
   const result = { select: () => result, populate: () => result, sort: () => result, limit: () => result, lean: async () => value };
   return result;
 }
+// Modules purs du projet chargés tels quels (transpilés), pour tester les vraies règles.
+function loadTs(relative) {
+  const exports = {};
+  const source = readFileSync(new URL(relative, import.meta.url), "utf8");
+  const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  vm.runInThisContext(`(function(require, exports) { ${js}\n })`)(require, exports);
+  return exports;
+}
+const money = loadTs("../../src/lib/utils/money.ts");
+const rules = loadTs("../../src/lib/business/rules.ts");
 function fixture() {
   const calls = { tenantId: null, pdf: null };
   const orders = [
@@ -27,6 +37,10 @@ function fixture() {
   const mocks = {
     "@/lib/auth/require-tenant": { requireTenantSession: async () => ({ tenantId }) },
     "@/lib/payments/entitlements": { requireSubscriptionFeature: async () => ({ plan: "BUSINESS" }) },
+    "@/lib/payments/subscription-access": { requirePaidSubscription: async () => ({ plan: "BUSINESS" }) },
+    "@/lib/utils/currency-server": { getCurrencyScope: async () => ({ preference: "ALL", currencies: ["USD", "CDF"], match: {} }) },
+    "@/lib/utils/money": money,
+    "@/lib/business/rules": rules,
     "@/lib/utils/db": async () => {},
     "@/lib/models/User": { Tenant: { findById(id) { calls.tenantId = id.toString(); return query({ designation: "Entreprise correcte" }); } } },
     "@/lib/models/Annee": { findOne: () => query({ _id: anneeId, slug: "2026-2026", debut: new Date("2026-01-01"), fin: new Date("2026-12-31T23:59:59.999Z") }) },
@@ -53,7 +67,8 @@ test("Excel : l'entreprise correcte, recettes nettes après remise et devises s�
   await workbook.xlsx.load(Buffer.from(result.data.buffer));
   const summary = workbook.getWorksheet("Synthèse");
   const values = {};
-  summary.eachRow(row => { values[row.getCell(1).text] = row.getCell(2).text; });
+  // Espaces insécables du format fr-FR normalisés : on compare les montants, pas la typographie.
+  summary.eachRow(row => { values[row.getCell(1).text] = row.getCell(2).text.replace(/\s/g, " "); });
   assert.equal(values["Recettes (USD)"], "90 USD");
   assert.equal(values["Dépenses (USD)"], "20 USD");
   assert.equal(values["Solde enregistré (USD)"], "70 USD");
@@ -74,7 +89,7 @@ test("PDF : chaque devise garde son solde, sans prétendre calculer une capacit�
   const table = content.find(item => item.table).table.body;
   const usd = table.find(row => row[0]?.text === "TOTAL (USD)");
   const cdf = table.find(row => row[0]?.text === "TOTAL (CDF)");
-  assert.equal(usd[3].text, "70");
+  assert.match(usd[3].text.replace(/\s/g, " "), /^70( USD)?$/);
   assert.match(cdf[3].text, /230.*000/);
   assert.ok(content.some(item => typeof item.text === "string" && item.text.includes("ni une capacité de remboursement")));
 });

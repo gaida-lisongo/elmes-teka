@@ -14,6 +14,7 @@ import { getSubscriptionState } from "@/lib/payments/subscription-access";
 import { isCurrency } from "@/lib/utils/money";
 import { AlertIcon, BoxCubeIcon, CalenderIcon, DollarLineIcon, FolderIcon, ListIcon, PieChartIcon, PlusIcon, TaskIcon } from "@/icons";
 import { exerciseLabel } from "./labels";
+import { businessYearMonth } from "@/lib/business/rules";
 import { ExerciseSelect, StoresPanel, TopProductsPanel } from "./DashboardPanels";
 
 export const metadata: Metadata = {
@@ -73,7 +74,8 @@ export default async function DashboardPage({
   const chartExercise = data.exercises.find((y) => y.id === data.selectedChartExercise);
   const now = new Date();
   const inExercise = chartExercise && now >= new Date(chartExercise.startDate) && now <= new Date(chartExercise.endDate);
-  const highlight = inExercise ? now.getMonth() : -1;
+  // Mois courant à l'heure de Kinshasa (le serveur tourne en UTC).
+  const highlight = inExercise ? businessYearMonth(now).month - 1 : -1;
   const series = data.chart
     .filter((s) => isCurrency(s.currency))
     .map((s) => ({ id: s.currency, label: `Ventes ${s.currency}`, data: s.data, currency: s.currency as "USD" | "CDF" }));

@@ -3,6 +3,7 @@ import type { Currency } from "@/lib/utils/money";
 import connectToDb from "@/lib/utils/db";
 import Commande from "@/lib/models/Commande";
 import Depense from "@/lib/models/Depense";
+import { chargeExpenseMatch, revenueOrderMatch } from "@/lib/business/rules";
 
 function clamp(value: number, min = 0, max = 100): number {
   return Math.max(min, Math.min(max, value));
@@ -56,7 +57,7 @@ export async function computeSolvabilityScore(
         tenantId: tid,
         anneeId: aid,
         currency,
-        status: { $in: ["CONFIRMED", "PAID", "DELIVERED"] },
+        ...revenueOrderMatch(),
         createdAt: { $gte: eightWeeksAgo },
       },
     },
@@ -98,7 +99,7 @@ export async function computeSolvabilityScore(
           tenantId: tid,
           anneeId: aid,
           currency,
-          status: { $in: ["CONFIRMED", "PAID", "DELIVERED"] },
+          ...revenueOrderMatch(),
         },
       },
       { $group: { _id: null, ca: { $sum: "$totalAmount" } } },
@@ -109,7 +110,7 @@ export async function computeSolvabilityScore(
           tenantId: tid,
           anneeId: aid,
           currency,
-          status: { $in: ["CONFIRMED", "PAID", "DELIVERED"] },
+          ...revenueOrderMatch(),
         },
       },
       { $group: { _id: "$clientId", ca: { $sum: "$totalAmount" } } },
@@ -122,7 +123,7 @@ export async function computeSolvabilityScore(
           tenantId: tid,
           anneeId: aid,
           currency,
-          status: { $in: ["APPROVED", "PAID"] },
+          ...chargeExpenseMatch(), // statut du document (PAID n'existe pas pour une dépense)
         },
       },
       { $group: { _id: null, total: { $sum: "$totalAmount" } } },

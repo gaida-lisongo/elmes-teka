@@ -8,6 +8,7 @@ import connectToDb from "@/lib/utils/db";
 import { getCurrencyScope } from "@/lib/utils/currency-server";
 import { PLAN_STORE_LIMITS, type Plan } from "@/lib/payments/plans";
 import { getSubscriptionState } from "@/lib/payments/subscription-access";
+import { chargeExpenseMatch, revenueOrderMatch, roundMoney } from "@/lib/business/rules";
 
 /*
  * Agrégations des pages Organisation de l'espace Tenant (points de vente, vendeurs, exercices).
@@ -20,7 +21,7 @@ export type MoneyLine = { currency: "USD" | "CDF"; amount: number };
 const toLines = (rows: Array<{ _id: unknown; amount: number }>): MoneyLine[] =>
   rows
     .filter((r) => r._id === "USD" || r._id === "CDF")
-    .map((r) => ({ currency: r._id as "USD" | "CDF", amount: r.amount }));
+    .map((r) => ({ currency: r._id as "USD" | "CDF", amount: roundMoney(r.amount, r._id as string) }));
 
 export interface StoresOverview {
   plan: Plan | null;
@@ -50,16 +51,16 @@ export async function getStoresOverview(tenantId: string): Promise<StoresOvervie
   const [ventes, depenses, staffed] = await Promise.all([
     ids.length
       ? Commande.aggregate([
-          { $match: { shopId: { $in: ids }, ...currencyMatch, status: { $nin: ["CANCELLED", "DRAFT"] } } },
+          // Règles de src/lib/business/rules.ts : recette = vente CONFIRMED/PAID/DELIVERED.
+          { $match: { tenantId: tenantOid, shopId: { $in: ids }, ...currencyMatch, ...revenueOrderMatch() } },
           { $group: { _id: "$currency", amount: { $sum: "$totalAmount" } } },
         ])
       : [],
     ids.length
       ? Depense.aggregate([
-          { $match: { shopId: { $in: ids }, ...currencyMatch } },
-          { $unwind: "$depenses" },
-          { $match: { "depenses.status": { $nin: ["REJECTED"] } } },
-          { $group: { _id: "$currency", amount: { $sum: "$depenses.amount" } } },
+          // Charge = dépense APPROVED (statut du document), montant du document.
+          { $match: { tenantId: tenantOid, shopId: { $in: ids }, ...currencyMatch, ...chargeExpenseMatch() } },
+          { $group: { _id: "$currency", amount: { $sum: "$totalAmount" } } },
         ])
       : [],
     Saler.distinct("storeId", { tenantId: tenantOid, storeId: { $ne: null } }),
@@ -112,11 +113,20 @@ export async function getAnneesOverview(tenantId: string): Promise<AnneesOvervie
   await connectToDb();
   const tenantOid = new Types.ObjectId(tenantId);
   const subscription = await getSubscriptionState(tenantId);
-  const [statusRows, paidRows, current] = await Promise.all([
+  const [statusRows, paidRows, upgradeRows, current] = await Promise.all([
     Annee.aggregate([{ $match: { tenantId: tenantOid } }, { $group: { _id: { $ifNull: ["$status", "ACTIVE"] }, n: { $sum: 1 } } }]),
     Annee.aggregate([
       { $match: { tenantId: tenantOid, "provider.status": "PAID", "provider.amount": { $gt: 0 } } },
       { $group: { _id: "$provider.currency", amount: { $sum: "$provider.amount" } } },
+    ]),
+    // Les changements de formule payés font aussi partie des abonnements réglés.
+    Annee.aggregate([
+      // Demande en cours (`upgrade`) et demandes archivées (`upgradeHistory`), chacune une seule fois.
+      { $match: { tenantId: tenantOid } },
+      { $project: { items: { $concatArrays: [{ $cond: [{ $ifNull: ["$upgrade", false] }, ["$upgrade"], []] }, { $ifNull: ["$upgradeHistory", []] }] } } },
+      { $unwind: "$items" },
+      { $match: { "items.status": "PAID", "items.amount": { $gt: 0 } } },
+      { $group: { _id: { $ifNull: ["$items.currency", "USD"] }, amount: { $sum: "$items.amount" } } },
     ]),
     subscription.anneeId ? Annee.findById(subscription.anneeId).select("fin").lean() : null,
   ]);
@@ -126,6 +136,13 @@ export async function getAnneesOverview(tenantId: string): Promise<AnneesOvervie
     subscriptionAnneeId: subscription.anneeId,
     subscriptionEnd: current?.fin ? new Date(current.fin).toISOString() : null,
     byStatus: { PENDING: n("PENDING"), ACTIVE: n("ACTIVE"), COMPLETED: n("COMPLETED") },
-    paid: toLines(paidRows),
+    paid: toLines(
+      [...paidRows, ...upgradeRows].reduce<Array<{ _id: unknown; amount: number }>>((acc, row) => {
+        const found = acc.find((r) => r._id === row._id);
+        if (found) found.amount += row.amount;
+        else acc.push({ _id: row._id, amount: row.amount });
+        return acc;
+      }, []),
+    ),
   };
 }

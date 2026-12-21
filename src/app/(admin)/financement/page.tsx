@@ -47,16 +47,18 @@ export default async function FinancementPage({ searchParams }: { searchParams: 
         household={household}
         canExport
         anneeId={annee?._id.toString() ?? null}
+        demandes={
+          showcase.success && tenantShares.success ? (
+            <PartnersSection
+              tenantId={tenantId}
+              partners={showcase.data.partners}
+              annees={showcase.data.annees}
+              shares={tenantShares.data.shares}
+              log={tenantShares.data.log}
+            />
+          ) : null
+        }
       />
-      {showcase.success && tenantShares.success && (
-        <PartnersSection
-          tenantId={tenantId}
-          partners={showcase.data.partners}
-          annees={showcase.data.annees}
-          shares={tenantShares.data.shares}
-          log={tenantShares.data.log}
-        />
-      )}
     </>
   );
 }

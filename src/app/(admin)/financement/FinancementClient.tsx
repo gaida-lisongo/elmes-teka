@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Money from "@/components/common/Money";
 import BarSeriesChart from "@/components/console/BarSeriesChart";
 import StatCard from "@/components/console/StatCard";
@@ -47,10 +47,21 @@ interface Props {
   /** Export PDF : plans Business et Premium seulement. */
   canExport: boolean;
   anneeId: string | null;
+  /** Vue « Mes demandes » (rendue côté serveur). */
+  demandes?: React.ReactNode;
 }
 
-export default function FinancementClient({ dossier, household, canExport, anneeId }: Props) {
+export default function FinancementClient({ dossier, household, canExport, anneeId, demandes }: Props) {
   const router = useRouter();
+  const pathname = usePathname();
+  const sp = useSearchParams();
+  const vue = sp.get("vue") === "simulation" ? "simulation" : sp.get("vue") === "demandes" ? "demandes" : "dossier";
+  const goVue = (v: string | null) => {
+    const q = new URLSearchParams(sp.toString());
+    if (v) q.set("vue", v); else q.delete("vue");
+    const qs = q.toString();
+    router.push(qs ? `${pathname}?${qs}` : pathname);
+  };
   const cur = dossier.currency;
   const s = dossier.summary;
   const t = dossier.results.table;
@@ -67,7 +78,7 @@ export default function FinancementClient({ dossier, household, canExport, annee
   const applyRate = (e: React.FormEvent) => {
     e.preventDefault();
     const n = Number(rateInput.replace(",", "."));
-    if (Number.isFinite(n) && n >= 100 && n <= 100000) router.push(`/financement?rate=${Math.round(n * 100) / 100}`);
+    if (Number.isFinite(n) && n >= 100 && n <= 100000) { const q = new URLSearchParams(sp.toString()); q.set("rate", String(Math.round(n * 100) / 100)); router.push(`/financement?${q.toString()}`); }
     else setRateInput(String(dossier.usdCdfRate));
   };
 
@@ -151,6 +162,8 @@ export default function FinancementClient({ dossier, household, canExport, annee
               <span className="text-sm text-gray-600 dark:text-gray-300">CDF</span>
               <button type="submit" className="h-9 rounded-full bg-brand-500 px-4 text-sm text-white transition hover:bg-brand-600">Appliquer</button>
             </form>
+            <button type="button" onClick={() => goVue("simulation")} className={ghostBtn}>Simulation</button>
+            <button type="button" onClick={() => goVue("demandes")} className={ghostBtn}>Mes demandes</button>
             {canExport ? (
               <button type="button" onClick={exportPdf} disabled={pdfLoading || !anneeId} className={pillButton.primary}>
                 <span className={pillButton.primaryIcon}><DownloadIcon aria-hidden="true" /></span>
@@ -162,6 +175,101 @@ export default function FinancementClient({ dossier, household, canExport, annee
           </>
         }
       />
+      {vue === "simulation" ? (
+        <>
+      <div className="space-y-5">
+      <button type="button" onClick={() => goVue(null)} className={ghostBtn}>← Retour au dossier</button>
+      {/* Garanties */}
+      <Panel
+        index={12}
+        title="Garanties que vous pouvez proposer"
+        subtitle={`Valeur retenue = valeur moins la décote. Le crédit doit être couvert à ${pct(dossier.params.collateralCoverage, 0)}.`}
+        action={<button type="button" onClick={() => setGOpen(true)} className={cx(ghostBtn, "h-10 px-4")}><PlusIcon aria-hidden="true" className="h-4 w-4" />Déclarer</button>}
+      >
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          <div className="lg:col-span-8">
+            {dossier.guarantees.items.length === 0 ? (
+              <Empty
+                icon={<CheckCircleIcon aria-hidden="true" />}
+                title="Aucune garantie pour l'instant"
+                hint="Vos immobilisations, votre stock et vos liquidités comptent automatiquement. Vous pouvez aussi déclarer des biens, un immeuble ou un co-débiteur."
+                action={<button type="button" onClick={() => setGOpen(true)} className={pillButton.primary}><span className={pillButton.primaryIcon}><PlusIcon aria-hidden="true" /></span>Déclarer des garanties</button>}
+              />
+            ) : (
+              <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                {dossier.guarantees.items.map((g, i) => (
+                  <li key={`${g.kind}-${i}`} className="flex flex-col gap-1.5 rounded-[20px] bg-gray-50 p-4 dark:bg-white/[0.03]">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="min-w-0 truncate text-[15px] text-gray-900 dark:text-white">{g.label}</p>
+                      <StatusPill tone={g.mobilizable ? "brand" : "neutral"} dot={false}>{AUTO_KINDS.includes(g.kind) ? "Vos données" : "Déclarée"}</StatusPill>
+                    </div>
+                    <p className="text-xs text-gray-500 dark:text-gray-400">{`Valeur ${Math.round(g.baseValue).toLocaleString("fr-FR")} ${cur} · décote ${pct(1 - g.factor, 0)}`}</p>
+                    <p className="num text-xl font-light text-gray-900 dark:text-white"><Money amount={g.value} currency={cur} /></p>
+                    {g.note && <p className="text-xs text-gray-500 dark:text-gray-400">{g.note}</p>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <div className="flex flex-col gap-3 rounded-[20px] bg-brand-25 p-5 dark:bg-white/[0.04] lg:col-span-4">
+            <p className="text-sm text-gray-600 dark:text-gray-300">Total retenu</p>
+            <p className="num text-3xl font-light text-gray-900 dark:text-white"><Money amount={dossier.guarantees.total} currency={cur} /></p>
+            {showAmount ? (
+              <>
+                <p className="text-sm text-gray-600 dark:text-gray-300">{`Couverture du montant recommandé : ${pct(dossier.guarantees.coverage, 0)} (exigé : ${pct(dossier.params.collateralCoverage, 0)})`}</p>
+                <ProgressLine percent={Math.min(100, ((dossier.guarantees.coverage ?? 0) / dossier.params.collateralCoverage) * 100)} tone={(dossier.guarantees.coverage ?? 0) >= dossier.params.collateralCoverage ? "success" : "warning"} />
+              </>
+            ) : (
+              <p className="text-sm text-gray-600 dark:text-gray-300">{`Ces garanties permettraient de couvrir un crédit d'environ ${Math.round(dossier.recommendation.byGuarantees).toLocaleString("fr-FR")} ${cur}.`}</p>
+            )}
+          </div>
+        </div>
+      </Panel>
+
+      <LoanSimulator dossier={dossier} />
+
+      {/* Signaux et qualité des données */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <Panel index={14} title="Signaux" subtitle="Ce qu'une institution remarquerait en lisant vos chiffres.">
+          <ul className="flex flex-col gap-2">
+            {dossier.signals.map((sg) => (
+              <li key={sg.code} className="flex items-start gap-3 rounded-2xl bg-gray-50 p-3.5 dark:bg-white/[0.03]">
+                <StatusPill tone={SEVERITY[sg.severity]}>{SEVERITY_LABEL[sg.severity]}</StatusPill>
+                <p className="min-w-0 text-sm text-gray-700 dark:text-gray-200">{sg.message}</p>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+        <Panel index={15} title="Qualité des données" subtitle="Ce qui rend le dossier plus fiable.">
+          {dossier.dataQuality.missing.length === 0 ? (
+            <Empty icon={<CheckCircleIcon aria-hidden="true" />} title="Aucune donnée manquante" hint="Tous les éléments nécessaires au calcul sont présents." />
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {dossier.dataQuality.missing.map((m) => (
+                <li key={m.field} className="rounded-2xl bg-gray-50 p-3.5 dark:bg-white/[0.03]">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-sm text-gray-900 dark:text-white">{m.field}</p>
+                    <StatusPill tone={SEVERITY[m.severity]}>{SEVERITY_LABEL[m.severity]}</StatusPill>
+                  </div>
+                  <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{m.impact}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      </div>
+
+      </div>
+        </>
+      ) : vue === "demandes" ? (
+        <>
+      <div className="space-y-5">
+      <button type="button" onClick={() => goVue(null)} className={ghostBtn}>← Retour au dossier</button>
+        {demandes}
+      </div>
+        </>
+      ) : (
+        <>
       {pdfError && <p role="alert" className="rounded-2xl bg-error-50 p-3 text-sm text-error-600 dark:bg-error-500/10 dark:text-error-400">{pdfError}</p>}
       <p className="text-xs text-gray-500 dark:text-gray-400">
         {`Analyse en ${cur}. Les montants saisis dans l'autre devise sont convertis au taux de ${dossier.usdCdfRate.toLocaleString("fr-FR")} CDF pour 1 USD. Le sélecteur de devise en haut de page choisit la monnaie d'analyse (« Toutes » = USD).`}
@@ -346,85 +454,8 @@ export default function FinancementClient({ dossier, household, canExport, annee
         </Panel>
       </div>
 
-      {/* Garanties */}
-      <Panel
-        index={12}
-        title="Garanties que vous pouvez proposer"
-        subtitle={`Valeur retenue = valeur moins la décote. Le crédit doit être couvert à ${pct(dossier.params.collateralCoverage, 0)}.`}
-        action={<button type="button" onClick={() => setGOpen(true)} className={cx(ghostBtn, "h-10 px-4")}><PlusIcon aria-hidden="true" className="h-4 w-4" />Déclarer</button>}
-      >
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          <div className="lg:col-span-8">
-            {dossier.guarantees.items.length === 0 ? (
-              <Empty
-                icon={<CheckCircleIcon aria-hidden="true" />}
-                title="Aucune garantie pour l'instant"
-                hint="Vos immobilisations, votre stock et vos liquidités comptent automatiquement. Vous pouvez aussi déclarer des biens, un immeuble ou un co-débiteur."
-                action={<button type="button" onClick={() => setGOpen(true)} className={pillButton.primary}><span className={pillButton.primaryIcon}><PlusIcon aria-hidden="true" /></span>Déclarer des garanties</button>}
-              />
-            ) : (
-              <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                {dossier.guarantees.items.map((g, i) => (
-                  <li key={`${g.kind}-${i}`} className="flex flex-col gap-1.5 rounded-[20px] bg-gray-50 p-4 dark:bg-white/[0.03]">
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="min-w-0 truncate text-[15px] text-gray-900 dark:text-white">{g.label}</p>
-                      <StatusPill tone={g.mobilizable ? "brand" : "neutral"} dot={false}>{AUTO_KINDS.includes(g.kind) ? "Vos données" : "Déclarée"}</StatusPill>
-                    </div>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">{`Valeur ${Math.round(g.baseValue).toLocaleString("fr-FR")} ${cur} · décote ${pct(1 - g.factor, 0)}`}</p>
-                    <p className="num text-xl font-light text-gray-900 dark:text-white"><Money amount={g.value} currency={cur} /></p>
-                    {g.note && <p className="text-xs text-gray-500 dark:text-gray-400">{g.note}</p>}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-          <div className="flex flex-col gap-3 rounded-[20px] bg-brand-25 p-5 dark:bg-white/[0.04] lg:col-span-4">
-            <p className="text-sm text-gray-600 dark:text-gray-300">Total retenu</p>
-            <p className="num text-3xl font-light text-gray-900 dark:text-white"><Money amount={dossier.guarantees.total} currency={cur} /></p>
-            {showAmount ? (
-              <>
-                <p className="text-sm text-gray-600 dark:text-gray-300">{`Couverture du montant recommandé : ${pct(dossier.guarantees.coverage, 0)} (exigé : ${pct(dossier.params.collateralCoverage, 0)})`}</p>
-                <ProgressLine percent={Math.min(100, ((dossier.guarantees.coverage ?? 0) / dossier.params.collateralCoverage) * 100)} tone={(dossier.guarantees.coverage ?? 0) >= dossier.params.collateralCoverage ? "success" : "warning"} />
-              </>
-            ) : (
-              <p className="text-sm text-gray-600 dark:text-gray-300">{`Ces garanties permettraient de couvrir un crédit d'environ ${Math.round(dossier.recommendation.byGuarantees).toLocaleString("fr-FR")} ${cur}.`}</p>
-            )}
-          </div>
-        </div>
-      </Panel>
-
-      <LoanSimulator dossier={dossier} />
-
-      {/* Signaux et qualité des données */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Panel index={14} title="Signaux" subtitle="Ce qu'une institution remarquerait en lisant vos chiffres.">
-          <ul className="flex flex-col gap-2">
-            {dossier.signals.map((sg) => (
-              <li key={sg.code} className="flex items-start gap-3 rounded-2xl bg-gray-50 p-3.5 dark:bg-white/[0.03]">
-                <StatusPill tone={SEVERITY[sg.severity]}>{SEVERITY_LABEL[sg.severity]}</StatusPill>
-                <p className="min-w-0 text-sm text-gray-700 dark:text-gray-200">{sg.message}</p>
-              </li>
-            ))}
-          </ul>
-        </Panel>
-        <Panel index={15} title="Qualité des données" subtitle="Ce qui rend le dossier plus fiable.">
-          {dossier.dataQuality.missing.length === 0 ? (
-            <Empty icon={<CheckCircleIcon aria-hidden="true" />} title="Aucune donnée manquante" hint="Tous les éléments nécessaires au calcul sont présents." />
-          ) : (
-            <ul className="flex flex-col gap-2">
-              {dossier.dataQuality.missing.map((m) => (
-                <li key={m.field} className="rounded-2xl bg-gray-50 p-3.5 dark:bg-white/[0.03]">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-sm text-gray-900 dark:text-white">{m.field}</p>
-                    <StatusPill tone={SEVERITY[m.severity]}>{SEVERITY_LABEL[m.severity]}</StatusPill>
-                  </div>
-                  <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{m.impact}</p>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
-      </div>
+        </>
+      )}
 
       <p className="px-2 pb-4 text-center text-xs text-gray-500 dark:text-gray-400">Estimation indicative fondée sur vos données. La décision de crédit appartient à l&apos;institution financière.</p>
 

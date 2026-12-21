@@ -8,7 +8,7 @@ import { revokePartnerShare, type ShareableAnnee, type ShowcasePartner, type Ten
 import { Avatar, Empty, Panel, StatusPill, cx, list, pillButton } from "@/components/console/ui";
 import { SHARE_STATUS_TONE, ScopePills, showDate, showDateTime } from "@/components/partner/share-ui";
 import { Drawer } from "@/components/ui/drawer";
-import { EyeIcon, GroupIcon, PlugInIcon } from "@/icons";
+import { EyeIcon, GroupIcon, PlugInIcon, PlusIcon } from "@/icons";
 import { PARTNER_TYPE_LABELS } from "@/lib/partners/constants";
 import { SHARE_STATUS_LABELS } from "@/lib/partners/sharing";
 import PartnerShareDrawer from "./PartnerShareDrawer";
@@ -27,6 +27,7 @@ export default function PartnersSection({
   log: TenantAccessLogRow[];
 }) {
   const router = useRouter();
+  const [showcase, setShowcase] = useState(false);
   const [drawer, setDrawer] = useState<{ partnerId: string | null } | null>(null);
   const [revoking, setRevoking] = useState<TenantShareRow | null>(null);
   const [busy, setBusy] = useState(false);
@@ -67,38 +68,17 @@ export default function PartnersSection({
   const blocked = new Set(shares.filter((s) => openStatuses.has(s.status)).map((s) => s.partnerId));
 
   return (
-    <div className="mt-5 space-y-5 sm:mt-6 sm:space-y-6" id="partenaires">
+    <div className="space-y-5" id="partenaires">
       {notice && <p role="status" className="rounded-2xl bg-brand-25 p-3 text-sm text-brand-700 dark:bg-brand-400/10 dark:text-brand-200">{notice}</p>}
 
-      <Panel index={1} title="Demander le soutien d'un partenaire" subtitle="Présentez votre dossier à une institution financière. Rien n'est visible sans votre consentement, et vous pouvez le retirer à tout moment.">
-        {partners.length === 0 ? (
-          <Empty icon={<PlugInIcon aria-hidden="true" />} title="Aucun partenaire disponible pour le moment" hint="Les institutions financières partenaires apparaîtront ici dès leur activation par ELMES-TEKA." />
-        ) : (
-          <ul className={list.grid}>
-            {partners.map((p) => (
-              <li key={p.id} className="flex flex-col rounded-[20px] bg-gray-50 p-4 dark:bg-white/[0.03]">
-                <div className="flex items-center gap-3">
-                  <Avatar name={p.institutionName} seed={p.id} />
-                  <div className="min-w-0">
-                    <p className="truncate text-[15px] text-gray-900 dark:text-white">{p.institutionName}</p>
-                    <p className={list.sub}>{PARTNER_TYPE_LABELS[p.type]}{p.headOffice ? ` · ${p.headOffice}` : ""}</p>
-                  </div>
-                </div>
-                {p.mission && <p className="mt-3 line-clamp-3 text-sm text-gray-600 dark:text-gray-300">{p.mission}</p>}
-                {p.products && <p className="mt-2 line-clamp-2 text-xs text-gray-500 dark:text-gray-400">Produits : {p.products}</p>}
-                <div className="mt-4 flex-1" />
-                <button type="button" disabled={blocked.has(p.id) || annees.length === 0} onClick={() => setDrawer({ partnerId: p.id })} className={cx(pillButton.primary, "disabled:opacity-50")}>
-                  {blocked.has(p.id) ? "Demande en cours" : "Demander un partage"}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Panel>
-
-      <Panel index={2} title="Vos demandes" subtitle="Suivi des partages et révocation.">
+      <Panel
+        index={1}
+        title="Vos demandes"
+        subtitle="Suivi des partages et révocation."
+        action={<button type="button" onClick={() => setShowcase(true)} className={pillButton.primary}><span className={pillButton.primaryIcon}><PlusIcon aria-hidden="true" /></span>Nouvelle demande</button>}
+      >
         {shares.length === 0 ? (
-          <Empty icon={<GroupIcon aria-hidden="true" />} title="Aucune demande" hint="Choisissez une institution ci-dessus pour lui demander d'examiner votre dossier." />
+          <Empty icon={<GroupIcon aria-hidden="true" />} title="Aucune demande" hint="Cliquez sur « Nouvelle demande » pour choisir une institution partenaire." />
         ) : (
           <ul className={list.grid}>
             {shares.map((s) => (
@@ -131,7 +111,7 @@ export default function PartnersSection({
         )}
       </Panel>
 
-      <Panel index={3} title="Journal d'accès" subtitle="Qui a consulté votre dossier, et quand.">
+      <Panel index={2} title="Journal d'accès" subtitle="Qui a consulté votre dossier, et quand.">
         {log.length === 0 ? (
           <Empty icon={<EyeIcon aria-hidden="true" />} title="Aucune consultation" hint="Chaque fois qu'une institution ouvre votre dossier, une ligne apparaît ici." />
         ) : (
@@ -145,6 +125,32 @@ export default function PartnersSection({
           </ul>
         )}
       </Panel>
+
+      <Drawer isOpen={showcase} onClose={() => setShowcase(false)} size="xl" title="Nouvelle demande" description="Choisissez une institution partenaire. Rien n'est visible sans votre consentement, et vous pouvez le retirer à tout moment.">
+        {partners.length === 0 ? (
+            <Empty icon={<PlugInIcon aria-hidden="true" />} title="Aucun partenaire disponible pour le moment" hint="Les institutions financières partenaires apparaîtront ici dès leur activation par ELMES-TEKA." />
+          ) : (
+            <ul className="grid grid-cols-1 gap-3">
+              {partners.map((p) => (
+                <li key={p.id} className="flex flex-col rounded-[20px] bg-gray-50 p-4 dark:bg-white/[0.03]">
+                  <div className="flex items-center gap-3">
+                    <Avatar name={p.institutionName} seed={p.id} />
+                    <div className="min-w-0">
+                      <p className="truncate text-[15px] text-gray-900 dark:text-white">{p.institutionName}</p>
+                      <p className={list.sub}>{PARTNER_TYPE_LABELS[p.type]}{p.headOffice ? ` · ${p.headOffice}` : ""}</p>
+                    </div>
+                  </div>
+                  {p.mission && <p className="mt-3 line-clamp-3 text-sm text-gray-600 dark:text-gray-300">{p.mission}</p>}
+                  {p.products && <p className="mt-2 line-clamp-2 text-xs text-gray-500 dark:text-gray-400">Produits : {p.products}</p>}
+                  <div className="mt-4 flex-1" />
+                  <button type="button" disabled={blocked.has(p.id) || annees.length === 0} onClick={() => { setShowcase(false); setDrawer({ partnerId: p.id }); }} className={cx(pillButton.primary, "disabled:opacity-50")}>
+                    {blocked.has(p.id) ? "Demande en cours" : "Demander un partage"}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+      </Drawer>
 
       {drawer && (
         <PartnerShareDrawer

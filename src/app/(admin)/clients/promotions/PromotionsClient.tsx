@@ -13,7 +13,9 @@ import { Empty, PageHeader, Panel, ProgressLine, StatusPill, cx, list, pillButto
 import { Drawer } from "@/components/ui/drawer";
 import { CheckCircleIcon, EnvelopeIcon, PlusIcon, ShootingStarIcon, UserIcon } from "@/icons";
 import type { ClientsInsights } from "@/lib/tenant/clients-insights";
+import type { PromotionRecommendation, RecommendResult } from "@/lib/promotions/recommend";
 import ConfirmActionDrawer from "../ConfirmActionDrawer";
+import RecommendationsPanel from "./RecommendationsPanel";
 import { Pager, SearchIcon, plural } from "../list-controls";
 
 const emptyForm = {
@@ -22,6 +24,7 @@ const emptyForm = {
   code: "",
   reduction: 0,
   commandes: 1,
+  currency: "USD" as "USD" | "CDF",
   status: "ACTIVE" as "ACTIVE" | "INACTIVE",
 };
 
@@ -32,6 +35,7 @@ interface PromotionItem {
   code: string;
   reduction: number;
   commandes: number;
+  currency?: "USD" | "CDF";
   credits: number;
   status: string;
 }
@@ -57,7 +61,7 @@ const STEPS = [
   { label: "Règle", hint: "La réduction accordée et le nombre de produits à avoir achetés pour en profiter." },
 ];
 
-export default function PromotionsClient({ initialData, insights, search, openNew }: { initialData: InitialData; insights: ClientsInsights; search: string; openNew: boolean }) {
+export default function PromotionsClient({ initialData, insights, recommendations, search, openNew }: { initialData: InitialData; insights: ClientsInsights; recommendations: RecommendResult[]; search: string; openNew: boolean }) {
   const router = useRouter();
   const urlParams = useSearchParams();
   const [pendingNav, startTransition] = useTransition();
@@ -67,6 +71,8 @@ export default function PromotionsClient({ initialData, insights, search, openNe
   const [open, setOpen] = useState(openNew);
   const [step, setStep] = useState(1);
   const [editingId, setEditingId] = useState<string | null>(null);
+  // Recommandation en cours de préparation : le tenant relit, valide, puis choisit lui-même qui reçoit le SMS.
+  const [prepared, setPrepared] = useState<PromotionRecommendation | null>(null);
   const [form, setForm] = useState<typeof emptyForm>(emptyForm);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
@@ -89,12 +95,14 @@ export default function PromotionsClient({ initialData, insights, search, openNe
 
   const edit = (item: PromotionItem) => {
     setEditingId(item.id);
+    setPrepared(null);
     setForm({
       designation: item.designation,
       description: item.description,
       code: item.code,
       reduction: item.reduction,
       commandes: item.commandes,
+      currency: item.currency ?? "USD",
       status: item.status === "INACTIVE" ? "INACTIVE" : "ACTIVE",
     });
     setStep(1);
@@ -102,8 +110,18 @@ export default function PromotionsClient({ initialData, insights, search, openNe
     setOpen(true);
   };
 
+  const prepare = (reco: PromotionRecommendation) => {
+    setEditingId(null);
+    setPrepared(reco);
+    setForm({ ...emptyForm, ...reco.draft, status: "ACTIVE" });
+    setStep(1);
+    setMessage("");
+    setOpen(true);
+  };
+
   const openCreate = () => {
     setEditingId(null);
+    setPrepared(null);
     setForm(emptyForm);
     setStep(1);
     setMessage("");
@@ -121,7 +139,7 @@ export default function PromotionsClient({ initialData, insights, search, openNe
 
   const submit = async () => {
     if (!Number.isFinite(form.reduction) || form.reduction < 0 || form.reduction > 100) return setMessage("La réduction doit être comprise entre 0 et 100 %.");
-    if (!Number.isInteger(form.commandes) || form.commandes < 1) return setMessage("Le nombre de produits achetés doit être un entier d'au moins 1.");
+    if (!Number.isInteger(form.commandes) || form.commandes < 1) return setMessage("Le nombre de ventes minimum doit être un entier d'au moins 1.");
     setLoading(true);
     setMessage("");
     const result = editingId ? await updatePromotion(editingId, form) : await createPromotion(form);
@@ -130,6 +148,14 @@ export default function PromotionsClient({ initialData, insights, search, openNe
     if (result.success) {
       setOpen(false);
       setNotice(result.message);
+      const code = "data" in result && result.data && "code" in result.data ? result.data.code : null;
+      if (prepared && !editingId && code) {
+        // Audience présélectionnée (50 au plus, limite d'envoi) ; l'envoi des SMS reste une action du tenant.
+        const ids = prepared.audience.clients.slice(0, 50).map((c) => c.id).join(",");
+        setPrepared(null);
+        router.push(`/clients/promotions/${encodeURIComponent(code)}?cible=${ids}`);
+        return;
+      }
       router.refresh();
     }
   };
@@ -158,7 +184,7 @@ export default function PromotionsClient({ initialData, insights, search, openNe
       <PageHeader
         crumbs={[{ label: "Tableau de bord", href: "/dashboard" }, { label: "Clients", href: "/clients" }, { label: "Promotions" }]}
         title="Promotions"
-        subtitle="Récompensez vos meilleurs clients selon le nombre de produits qu'ils ont achetés."
+        subtitle="Récompensez vos clients selon le nombre de ventes qu'ils ont déjà faites avec vous."
         actions={
           <button type="button" onClick={openCreate} className={pillButton.primary}>
             <span className={pillButton.primaryIcon}>
@@ -182,8 +208,10 @@ export default function PromotionsClient({ initialData, insights, search, openNe
         <StatCard index={4} icon={<UserIcon />} iconColor="warning" label="Clients à relancer" value={metrics.inactiveCustomers.toLocaleString("fr-FR")} hint={metrics.inactiveCustomers > 0 ? "Encore aucun achat" : "Tous ont déjà acheté"} href="/clients" />
       </div>
 
+      <RecommendationsPanel results={recommendations} onPrepare={prepare} />
+
       <Panel
-        index={5}
+        index={6}
         title="Promotions"
         subtitle={`${initialData.total} ${plural(initialData.total, "promotion", "promotions")}${search ? " correspondant à la recherche" : ""}`}
       >
@@ -199,7 +227,7 @@ export default function PromotionsClient({ initialData, insights, search, openNe
           <Empty
             icon={<ShootingStarIcon />}
             title={search ? "Aucune promotion ne correspond" : "Aucune promotion"}
-            hint={search ? "Essayez un autre nom ou un autre code." : "Créez une promotion pour récompenser vos clients selon le nombre de produits qu'ils ont achetés."}
+            hint={search ? "Essayez un autre nom ou un autre code." : "Créez une promotion pour récompenser vos clients selon le nombre de ventes déjà faites."}
             action={
               search ? (
                 <button
@@ -258,7 +286,7 @@ export default function PromotionsClient({ initialData, insights, search, openNe
                   <div>
                     <p className={list.amount}>−{item.reduction}%</p>
                     <p className={cx(list.meta, "mt-1.5")}>
-                      Dès {item.commandes} {plural(item.commandes, "produit acheté", "produits achetés")}
+                      Dès {item.commandes} {plural(item.commandes, "vente", "ventes")} en {item.currency ?? "USD"}
                     </p>
                   </div>
                   <StatusPill tone={item.status === "ACTIVE" ? "success" : "neutral"}>{item.status === "ACTIVE" ? "Active" : "Inactive"}</StatusPill>
@@ -280,7 +308,7 @@ export default function PromotionsClient({ initialData, insights, search, openNe
         isOpen={open}
         onClose={() => setOpen(false)}
         title={editingId ? "Modifier la promotion" : "Créer une promotion"}
-        description="Le seuil correspond au nombre cumulé de produits achetés par le client."
+        description="Le seuil correspond au nombre de ventes du client, dans la devise de la promotion."
       >
         <div className="mb-6">
           <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
@@ -336,10 +364,29 @@ export default function PromotionsClient({ initialData, insights, search, openNe
                 <Input id="promo-reduction" type="number" min="0" max="100" value={form.reduction} onChange={(e) => setForm({ ...form, reduction: Number(e.target.value) })} />
               </div>
               <div>
-                <Label htmlFor="promo-seuil">Produits achetés minimum</Label>
+                <Label htmlFor="promo-seuil">Ventes minimum</Label>
                 <Input id="promo-seuil" type="number" min="1" value={form.commandes} onChange={(e) => setForm({ ...form, commandes: Number(e.target.value) })} />
               </div>
             </div>
+            <div>
+              <Label htmlFor="promo-currency">Devise de la promotion</Label>
+              <select
+                id="promo-currency"
+                value={form.currency}
+                onChange={(e) => setForm({ ...form, currency: e.target.value as typeof emptyForm.currency })}
+                className="h-11 w-full rounded-full border border-gray-200 bg-white px-4 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-white"
+              >
+                <option value="USD">USD</option>
+                <option value="CDF">CDF</option>
+              </select>
+            </div>
+            {prepared && !editingId && (
+              <div className="rounded-[20px] bg-brand-25 p-4 text-sm text-gray-600 dark:bg-white/[0.04] dark:text-gray-300">
+                <p className="text-gray-900 dark:text-white">Audience prévue : {prepared.audience.count} {plural(prepared.audience.count, "client", "clients")}</p>
+                <p className="mt-1">{prepared.audience.clients.slice(0, 5).map((c) => c.name).join(", ")}{prepared.audience.count > 5 ? "…" : ""}</p>
+                <p className="mt-1">Après l&apos;enregistrement, ils seront présélectionnés ; vous gardez la main sur l&apos;envoi des SMS.</p>
+              </div>
+            )}
             {editingId && (
               <div>
                 <Label htmlFor="promo-status">Statut</Label>
@@ -357,7 +404,7 @@ export default function PromotionsClient({ initialData, insights, search, openNe
             <div className="rounded-[20px] bg-brand-25 p-4 text-sm text-gray-600 dark:bg-white/[0.04] dark:text-gray-300">
               <p className="text-gray-900 dark:text-white">{form.designation || "Promotion"}</p>
               <p className="mt-1">
-                <span className="font-mono">{form.code}</span> · −{form.reduction}% dès {form.commandes} {plural(form.commandes, "produit acheté", "produits achetés")}
+                <span className="font-mono">{form.code}</span> · −{form.reduction}% dès {form.commandes} {plural(form.commandes, "vente", "ventes")} en {form.currency}
               </p>
             </div>
             {message && (

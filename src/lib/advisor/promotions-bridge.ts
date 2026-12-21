@@ -12,8 +12,6 @@ type Engine = (tenantId: string, currency: "USD" | "CDF") => Promise<unknown>;
 
 async function loadEngine(): Promise<Engine | null> {
   try {
-    // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-    // @ts-ignore le module peut ne pas encore exister
     const mod = (await import("@/lib/promotions/recommendations.server")) as { getPromotionRecommendations?: Engine };
     return typeof mod.getPromotionRecommendations === "function" ? mod.getPromotionRecommendations : null;
   } catch {
@@ -38,9 +36,9 @@ export async function readPromotionRecommendations(tenantId: string): Promise<No
         out.push({
           currency,
           segment: str(r.segment, r.segmentName, r.segmentLabel) || "Segment",
-          title: str(r.title, r.titre, r.label, r.name, r.promotion, r.type) || "Promotion",
+          title: str(r.kindLabel, r.title, r.titre, r.label, r.name, r.promotion, r.type) || "Promotion",
           detail: str(r.reason, r.raison, r.description, r.message, r.rationale),
-          customers: nbr(r.customerCount, r.clientCount, r.count, r.customers, r.clients),
+          customers: nbr((r.audience as {count?: unknown} | undefined)?.count, r.customerCount, r.clientCount, r.count, r.customers, r.clients),
         });
       }
     } catch {

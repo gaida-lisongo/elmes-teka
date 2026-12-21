@@ -24,7 +24,7 @@ interface ClientMetrics {
   revenue: Array<{ currency: string; amount: number }>;
 }
 
-export default function ClientsClient({ metrics, insights, ranking }: { metrics: ClientMetrics; insights: ClientsInsights; ranking: CustomerRanking }) {
+export default function ClientsClient({ metrics, insights, ranking, recoCount }: { metrics: ClientMetrics; insights: ClientsInsights; ranking: CustomerRanking; recoCount: number }) {
   const router = useRouter();
   const urlParams = useSearchParams();
   const [customerQuery, setCustomerQuery] = useState(ranking.search);
@@ -102,6 +102,15 @@ export default function ClientsClient({ metrics, insights, ranking }: { metrics:
           hint={ranking.best ? `${ranking.best.name} · ${ranking.best.orders} ${plural(ranking.best.orders, "commande", "commandes")}` : `Aucune vente en ${ranking.currency}`}
         />
       </div>
+
+      {recoCount > 0 && (
+        <Link href="/clients/promotions#recommandations" className="platform-rise flex items-center justify-between gap-3 rounded-[20px] bg-brand-25 px-5 py-4 text-sm text-gray-700 hover:bg-brand-50 dark:bg-white/[0.04] dark:text-gray-200">
+          <span>
+            {recoCount} {plural(recoCount, "promotion recommandée", "promotions recommandées")} pour vos clients, d&apos;après leurs achats.
+          </span>
+          <span className="text-brand-600 dark:text-brand-300">Voir</span>
+        </Link>
+      )}
 
       <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-12">
         <Panel index={5} className="lg:col-span-8">

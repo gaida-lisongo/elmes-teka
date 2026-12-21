@@ -27,6 +27,8 @@ const PartnerSchema = new Schema<IPartner>(
     targetClients: { type: String, trim: true, maxlength: 1000, default: "" },
     products: { type: String, trim: true, maxlength: 2000, default: "" },
     sources: { type: [String], default: [] },
+    // Vide = visible de tous les tenants. Sinon, partenaire de démonstration réservé à ces tenants.
+    visibleToTenantIds: { type: [Schema.Types.ObjectId], ref: "Tenant", default: [] },
   },
   { timestamps: true, versionKey: false }
 );

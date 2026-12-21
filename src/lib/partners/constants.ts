@@ -18,6 +18,8 @@ export interface IPartner {
   targetClients?: string;
   products?: string;
   sources?: string[];
+  /** Vide = visible de tous. Sinon, partenaire de démonstration réservé à ces tenants. */
+  visibleToTenantIds?: unknown[];
   createdAt: Date;
   updatedAt: Date;
 }

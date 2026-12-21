@@ -79,13 +79,25 @@ async function guard(): Promise<{ ok: true; tenantId: string } | { ok: false; me
   return { ok: true, tenantId };
 }
 
+/** Un partenaire ACTIF est visible de tous, sauf s'il est réservé à certains tenants (démonstration). */
+function visibleTo(tenantId: string) {
+  return {
+    status: "ACTIF" as const,
+    $or: [
+      { visibleToTenantIds: { $exists: false } },
+      { visibleToTenantIds: { $size: 0 } },
+      { visibleToTenantIds: new Types.ObjectId(tenantId) },
+    ],
+  };
+}
+
 /** Vitrine : uniquement les partenaires ACTIFS, uniquement leurs informations publiques (jamais contact interne ni notes). */
 export async function listShowcasePartners(): Promise<ActionResult<{ partners: ShowcasePartner[]; annees: ShareableAnnee[] }>> {
   const g = await guard();
   if (!g.ok) return { success: false, message: g.message };
   await connectToDb();
   const [partners, annees] = await Promise.all([
-    Partner.find({ status: "ACTIF" })
+    Partner.find(visibleTo(g.tenantId))
       .select("institutionName type bccAgrement website headOffice mission targetClients products")
       .sort({ institutionName: 1 })
       .limit(100)
@@ -183,7 +195,7 @@ export async function requestPartnerShare(input: ShareRequestInput): Promise<Act
 
   await connectToDb();
   const [partner, annees, tenant] = await Promise.all([
-    Partner.findOne({ _id: input.partnerId, status: "ACTIF" }).select("_id institutionName").lean(),
+    Partner.findOne({ _id: input.partnerId, ...visibleTo(g.tenantId) }).select("_id institutionName").lean(),
     // Les exercices doivent appartenir au tenant de la session : jamais un identifiant pris tel quel du client.
     Annee.find({ _id: { $in: anneeIds }, tenantId: g.tenantId }).select("_id").lean(),
     Tenant.findById(g.tenantId).select("designation").lean(),

@@ -11,9 +11,9 @@ import Input from "@/components/form/input/InputField";
 import TextArea from "@/components/form/input/TextArea";
 import Label from "@/components/form/Label";
 import Select from "@/components/form/Select";
-import Button from "@/components/ui/button/Button";
+import { AuthPanel, authButton, authLink, FormError, PasswordToggle } from "@/components/auth/auth-ui";
 import Spinner from "@/components/ui/spinner/Spinner";
-import { EyeCloseIcon, EyeIcon } from "@/icons";
+import { CheckLineIcon } from "@/icons";
 import { PLANS, type Plan } from "@/lib/payments/plans";
 import type { TenantType } from "@/lib/models/User";
 import Link from "next/link";
@@ -230,34 +230,29 @@ export default function SignUpForm({ initialCode = "", initialPlan = "STARTER" }
   }
 
   return (
-    <div className="flex flex-col flex-1 lg:w-1/2 w-full overflow-y-auto no-scrollbar">
-      <div className="flex flex-col justify-center flex-1 w-full max-w-2xl mx-auto py-10">
-        <div className="mb-5 sm:mb-8">
-          <h1 className="mb-2 text-page font-bold text-brand-800 dark:text-white">
-            Création de compte entrepreneur
-          </h1>
-          <p className="text-body text-gray-600 dark:text-gray-400">
-            Un vendeur sera créé plus tard par son gestionnaire. Cette inscription est réservée à l&apos;entrepreneur.
-          </p>
-        </div>
-
-        <div className="mb-6">
-          <div className="mb-2 flex items-center justify-between text-body font-medium text-gray-700 dark:text-gray-300">
-            <span>Étape {step} sur 3 : {STEP_TITLES[step - 1]}</span>
-            <span className="tabular-nums">{Math.round((step / 3) * 100)} %</span>
-          </div>
-          <div className="h-2 rounded-full bg-gray-100 dark:bg-gray-800" role="progressbar" aria-valuemin={1} aria-valuemax={3} aria-valuenow={step} aria-label={`Étape ${step} sur 3`}>
-            <div
-              className="h-2 rounded-full bg-brand-500 transition-all"
-              style={{ width: `${(step / 3) * 100}%` }}
-            />
-          </div>
-        </div>
+    <AuthPanel
+      title="Création de compte entrepreneur"
+      subtitle="Cette inscription est réservée à l'entrepreneur. Les vendeurs sont créés ensuite par leur gestionnaire."
+    >
+        <ol className="mb-6 flex gap-2" aria-label={`Étape ${step} sur 3`}>
+          {STEP_TITLES.map((title, index) => {
+            const number = index + 1;
+            return (
+              <li key={title} aria-current={step === number ? "step" : undefined} className="min-w-0 flex-1">
+                <div className={`h-1.5 rounded-full transition-colors ${number <= step ? "bg-brand-500 dark:bg-brand-400" : "bg-gray-100 dark:bg-white/10"}`} />
+                <p className={`mt-2 flex items-start gap-1.5 text-xs leading-4 ${step === number ? "font-medium text-gray-900 dark:text-white" : "text-gray-500 dark:text-gray-400"}`}>
+                  {number < step ? <CheckLineIcon aria-hidden="true" className="h-4 w-4 shrink-0" /> : <span>{number}.</span>}
+                  <span>{title}</span>
+                </p>
+              </li>
+            );
+          })}
+        </ol>
 
         <form onSubmit={submit}>
-          {step === 1 && <div className="mb-6 rounded-xl border border-brand-100 bg-brand-25 p-5 dark:border-gray-700 dark:bg-gray-900">
+          {step === 1 && <div className="mb-6 rounded-[22px] bg-brand-25 p-5 dark:bg-white/[0.04]">
             <Label htmlFor="preferred-plan">Votre pack</Label>
-            <select id="preferred-plan" value={preferredPlan} onChange={event => setPreferredPlan(event.target.value as Plan)} className="min-h-11 w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 text-body text-gray-800 focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-400 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90">
+            <select id="preferred-plan" value={preferredPlan} onChange={event => setPreferredPlan(event.target.value as Plan)} className="w-full border border-gray-300 bg-white text-sm text-gray-800 focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-400 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90">
               {Object.entries(PLANS).map(([id, plan]) => <option key={id} value={id}>{plan.name} : {plan.annualUsd} USD par an</option>)}
             </select>
             <p className="mt-3 text-body leading-6 text-gray-600 dark:text-gray-400">{PLANS[preferredPlan].features.join(" · ")}</p>
@@ -267,7 +262,7 @@ export default function SignUpForm({ initialCode = "", initialPlan = "STARTER" }
           {step === 1 && (
             <div className="space-y-5">
               <div>
-                <h2 className="text-section font-semibold text-gray-800 dark:text-white/90">Identité</h2>
+                <h2 className="text-xl font-normal text-gray-900 dark:text-white">Identité</h2>
                 <p className="mt-1 text-body text-gray-600 dark:text-gray-400">
                   Ces informations servent à créer le compte principal.
                 </p>
@@ -292,7 +287,7 @@ export default function SignUpForm({ initialCode = "", initialPlan = "STARTER" }
           {step === 2 && (
             <div className="space-y-5">
               <div>
-                <h2 className="text-section font-semibold text-gray-800 dark:text-white/90">Marque ou entreprise</h2>
+                <h2 className="text-xl font-normal text-gray-900 dark:text-white">Marque ou entreprise</h2>
                 <p className="mt-1 text-body text-gray-600 dark:text-gray-400">
                   Présentez l&apos;activité et ajoutez les justificatifs disponibles.
                 </p>
@@ -322,7 +317,7 @@ export default function SignUpForm({ initialCode = "", initialPlan = "STARTER" }
                 </label>
                 {form.logo && <p role="status" className="mt-2 text-body text-success-700 dark:text-success-400">Logo envoyé.</p>}
               </div>
-              <div className="rounded-lg border border-gray-200 p-4 dark:border-gray-800">
+              <div className="rounded-[22px] bg-gray-50 p-4 dark:bg-white/[0.03]">
                 <p className="mb-1.5 text-sm font-medium text-gray-700 dark:text-gray-400">Document facultatif</p>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <Input ariaLabel="Titre du document" placeholder="Titre du document" value={documentTitle} onChange={(event) => setDocumentTitle(event.target.value)} error={Boolean(errors.documentTitle)} hint={errors.documentTitle} />
@@ -345,7 +340,7 @@ export default function SignUpForm({ initialCode = "", initialPlan = "STARTER" }
           {step === 3 && (
             <div className="space-y-5">
               <div>
-                <h2 className="text-section font-semibold text-gray-800 dark:text-white/90">Sécurité</h2>
+                <h2 className="text-xl font-normal text-gray-900 dark:text-white">Sécurité</h2>
                 <p className="mt-1 text-body text-gray-600 dark:text-gray-400">
                   Finalisez le mot de passe et vérifiez les informations.
                 </p>
@@ -361,11 +356,12 @@ export default function SignUpForm({ initialCode = "", initialPlan = "STARTER" }
                 <div>
                   <Label htmlFor="signup-password">Mot de passe <span className="text-error-500">*</span></Label>
                   <div className="relative">
-                    <Input id="signup-password" name="password" autoComplete="new-password" required type={showPassword ? "text" : "password"} value={form.password} onChange={(event) => updateField("password", event.target.value)} error={Boolean(errors.password)} hint={errors.password || "8 caractères minimum, avec une majuscule, une minuscule et un chiffre."} />
-                    <button type="button" onClick={() => setShowPassword((value) => !value)} className="absolute right-0 top-[22px] z-30 inline-flex size-11 -translate-y-1/2 cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-brand-500" aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"} aria-pressed={showPassword}>
-                      {showPassword ? <EyeIcon aria-hidden="true" className="fill-gray-500 dark:fill-gray-400" /> : <EyeCloseIcon aria-hidden="true" className="fill-gray-500 dark:fill-gray-400" />}
-                    </button>
+                    <Input id="signup-password" name="password" autoComplete="new-password" required type={showPassword ? "text" : "password"} value={form.password} onChange={(event) => updateField("password", event.target.value)} error={Boolean(errors.password)} className="pr-14" />
+                    <PasswordToggle shown={showPassword} onToggle={() => setShowPassword((value) => !value)} />
                   </div>
+                  <p className={`mt-1.5 text-xs ${errors.password ? "text-error-500" : "text-gray-500 dark:text-gray-400"}`}>
+                    {errors.password || "8 caractères minimum, avec une majuscule, une minuscule et un chiffre."}
+                  </p>
                 </div>
                 <div>
                   <Label htmlFor="signup-password-confirmation">Confirmation du mot de passe <span className="text-error-500">*</span></Label>
@@ -376,7 +372,7 @@ export default function SignUpForm({ initialCode = "", initialPlan = "STARTER" }
                 <Label htmlFor="signup-code">Code de parrainage ou code promo</Label>
                 <Input id="signup-code" name="code" autoComplete="off" value={form.code} onChange={(event) => updateField("code", event.target.value.toUpperCase())} placeholder="Exemple : ELMS3F9A2C" error={Boolean(errors.code)} hint={errors.code || "Facultatif. Donne droit à une réduction sur votre premier abonnement."} />
               </div>
-              <div className="rounded-lg border border-gray-200 bg-gray-50 p-4 text-body text-gray-600 dark:border-gray-800 dark:bg-white/[0.03] dark:text-gray-400">
+              <div className="break-words rounded-[22px] bg-brand-25 p-4 text-sm text-gray-600 dark:bg-white/[0.03] dark:text-gray-400">
                 <p className="font-medium text-gray-800 dark:text-white/90">{form.designation || "Marque non renseignée"}</p>
                 <p>{form.pseudo} - {form.email} - {form.telephone}</p>
                 <p>{documents.length} {documents.length > 1 ? "documents ajoutés" : "document ajouté"}.</p>
@@ -389,37 +385,37 @@ export default function SignUpForm({ initialCode = "", initialPlan = "STARTER" }
               <Spinner className="h-4 w-4" label="Envoi du fichier en cours…" />
             </p>
           )}
-          {globalError && <p role="alert" className="mt-5 text-body text-error-600 dark:text-error-400">{globalError}</p>}
+          {globalError && <FormError className="mt-5">{globalError}</FormError>}
 
           <div className="mt-6 flex items-center justify-between gap-3">
             <div>
               {step > 1 && (
-                <Button type="button" variant="outline" onClick={() => setStep((current) => current - 1)}>
+                <button type="button" className={authButton.ghost} onClick={() => setStep((current) => current - 1)}>
                   Précédent
-                </Button>
+                </button>
               )}
             </div>
+            {/* Clés distinctes : sans elles, « Suivant » devient le bouton d'envoi pendant son propre clic. */}
             {step < 3 ? (
-              <Button type="button" onClick={nextStep} disabled={isUploading} loading={isCheckingIdentity}>
+              <button key="next" type="button" className={authButton.primary} onClick={nextStep} disabled={isUploading || isCheckingIdentity}>
+                {isCheckingIdentity && <Spinner className="h-4 w-4" />}
                 {isCheckingIdentity ? "Vérification…" : "Suivant"}
-              </Button>
+              </button>
             ) : (
-              <Button type="submit" disabled={isUploading} loading={isPending}>
+              <button key="submit" type="submit" className={authButton.primary} disabled={isUploading || isPending}>
+                {isPending && <Spinner className="h-4 w-4" />}
                 {isPending ? "Création…" : "Créer le compte"}
-              </Button>
+              </button>
             )}
           </div>
         </form>
 
-        <div className="mt-5">
-          <p className="text-body font-normal text-center text-gray-700 dark:text-gray-400 sm:text-start">
-            Vous avez déjà un compte ?{" "}
-            <Link href="/signin" className="inline-flex min-h-11 items-center text-brand-600 underline hover:text-brand-700 dark:text-brand-400">
-              Se connecter
-            </Link>
-          </p>
-        </div>
-      </div>
-    </div>
+        <p className="mt-6 text-center text-sm text-gray-600 dark:text-gray-400">
+          Vous avez déjà un compte ?{" "}
+          <Link href="/signin" className={authLink}>
+            Se connecter
+          </Link>
+        </p>
+    </AuthPanel>
   );
 }

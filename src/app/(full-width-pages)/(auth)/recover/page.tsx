@@ -5,7 +5,8 @@ import Link from "next/link";
 import { recoverAccount } from "@/actions/auth.actions";
 import Input from "@/components/form/input/InputField";
 import Label from "@/components/form/Label";
-import Button from "@/components/ui/button/Button";
+import Spinner from "@/components/ui/spinner/Spinner";
+import { AuthPanel, authButton, authLink, FormError } from "@/components/auth/auth-ui";
 import { CheckLineIcon } from "@/icons";
 
 type Step = "identity" | "credentials" | "done";
@@ -52,15 +53,10 @@ export default function RecoverAccountPage() {
   const stepNumber = step === "identity" ? 1 : 2;
 
   return (
-    <div className="flex w-full flex-1 items-center justify-center overflow-y-auto px-4 py-10 lg:w-1/2">
-      <div className="w-full max-w-md">
-        <div className="mb-8">
-          <h1 className="text-page font-bold text-brand-800 dark:text-white">Récupérer votre compte</h1>
-          <p className="mt-2 text-body text-gray-600 dark:text-gray-400">
-            Vous n&apos;avez plus accès à votre e-mail ? Identifiez-vous avec votre matricule et votre numéro de téléphone.
-          </p>
-        </div>
-
+    <AuthPanel
+      title="Récupérer votre compte"
+      subtitle="Vous n'avez plus accès à votre e-mail ? Identifiez-vous avec votre matricule et votre numéro de téléphone."
+    >
         {step !== "done" && (
           <ol className="mb-6 flex gap-4" aria-label={`Étape ${stepNumber} sur 2`}>
             {STEPS.map((s, i) => {
@@ -77,7 +73,7 @@ export default function RecoverAccountPage() {
                         ? "bg-brand-500 text-white"
                         : done
                           ? "bg-brand-500 text-white"
-                          : "bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-300"
+                          : "bg-gray-100 text-gray-600 dark:bg-white/10 dark:text-gray-300"
                     }`}
                   >
                     {done ? <CheckLineIcon aria-hidden="true" className="h-4 w-4" /> : i + 1}
@@ -91,7 +87,7 @@ export default function RecoverAccountPage() {
           </ol>
         )}
 
-        <div className="rounded-xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-gray-900 sm:p-8">
+        <div>
           {step === "identity" && (
             <form onSubmit={handleIdentitySubmit} className="space-y-5" noValidate>
               <div>
@@ -120,16 +116,16 @@ export default function RecoverAccountPage() {
                   required
                 />
               </div>
-              {error && <p role="alert" className="text-body text-error-600 dark:text-error-400">{error}</p>}
-              <Button type="submit" className="w-full" size="sm">
+              {error && <FormError>{error}</FormError>}
+              <button type="submit" className={`${authButton.primary} w-full`}>
                 Continuer
-              </Button>
+              </button>
             </form>
           )}
 
           {step === "credentials" && (
             <form onSubmit={handleCredentialsSubmit} className="space-y-5">
-              <div className="rounded-lg bg-brand-50 px-4 py-3 text-body text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">
+              <div className="rounded-2xl bg-brand-25 px-4 py-3 text-body text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">
                 Matricule vérifié : <strong>{matricule.toUpperCase()}</strong>
               </div>
               <div>
@@ -170,30 +166,29 @@ export default function RecoverAccountPage() {
                   required
                 />
               </div>
-              {error && <p role="alert" className="text-body text-error-600 dark:text-error-400">{error}</p>}
-              <div className="flex gap-3">
-                <Button
+              {error && <FormError>{error}</FormError>}
+              <div className="flex flex-col-reverse gap-3 sm:flex-row">
+                <button
                   type="button"
-                  variant="outline"
-                  size="sm"
-                  className="flex-1"
+                  className={`${authButton.ghost} sm:flex-1`}
                   onClick={() => {
                     setStep("identity");
                     setError(null);
                   }}
                 >
                   Retour
-                </Button>
-                <Button type="submit" size="sm" className="flex-1" loading={isPending}>
+                </button>
+                <button type="submit" className={`${authButton.primary} sm:flex-1`} disabled={isPending}>
+                  {isPending && <Spinner className="h-4 w-4" />}
                   {isPending ? "Récupération…" : "Récupérer mon compte"}
-                </Button>
+                </button>
               </div>
             </form>
           )}
 
           {step === "done" && (
             <div className="space-y-4">
-              <h2 className="flex items-center gap-2 text-section font-bold text-gray-800 dark:text-white">
+              <h2 className="flex items-center gap-2 text-xl font-normal text-gray-800 dark:text-white">
                 <CheckLineIcon aria-hidden="true" className="h-6 w-6 text-success-600" />
                 Compte récupéré
               </h2>
@@ -202,7 +197,7 @@ export default function RecoverAccountPage() {
               </p>
               <Link
                 href="/signin"
-                className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-brand-500 px-4 text-body font-medium text-white hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
+                className={`${authButton.primary} w-full`}
               >
                 Se connecter
               </Link>
@@ -213,12 +208,11 @@ export default function RecoverAccountPage() {
         {step === "identity" && (
           <p className="mt-4 text-body text-gray-600 dark:text-gray-400">
             Vous vous souvenez de votre e-mail ?{" "}
-            <Link href="/signin" className="inline-flex min-h-11 items-center font-medium text-brand-600 underline dark:text-brand-400">
+            <Link href="/signin" className={authLink}>
               Connexion normale
             </Link>
           </p>
         )}
-      </div>
-    </div>
+    </AuthPanel>
   );
 }

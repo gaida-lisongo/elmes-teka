@@ -7,8 +7,9 @@ import { authenticateUser, type UserSearchResult } from "@/actions/auth.actions"
 import UserSearch from "@/components/auth/UserSearch";
 import Input from "@/components/form/input/InputField";
 import Label from "@/components/form/Label";
-import Button from "@/components/ui/button/Button";
-import { EyeCloseIcon, EyeIcon } from "@/icons";
+import Spinner from "@/components/ui/spinner/Spinner";
+import { ACCOUNT_STATUS_LABELS, ACCOUNT_TYPE_LABELS } from "@/components/auth/account-labels";
+import { AuthPanel, authButton, authLink, FormError, PasswordToggle } from "@/components/auth/auth-ui";
 import Link from "next/link";
 
 export default function SignInForm() {
@@ -42,93 +43,64 @@ export default function SignInForm() {
   }
 
   return (
-    <div className="flex flex-col flex-1 lg:w-1/2 w-full overflow-y-auto no-scrollbar">
-      <div className="flex flex-col justify-center flex-1 w-full max-w-md mx-auto">
-        <div className="mb-5 sm:mb-8">
-          <h1 className="mb-2 text-page font-bold text-brand-800 dark:text-white">
-            Connexion
-          </h1>
-          <p className="text-body text-gray-600 dark:text-gray-400">
-            Sélectionnez votre compte avec un pseudo, un téléphone ou un e-mail.
-          </p>
-        </div>
+    <AuthPanel title="Connexion" subtitle="Sélectionnez votre compte avec un pseudo, un téléphone ou un e-mail.">
+      <form onSubmit={submit} className="space-y-5">
+        <UserSearch
+          selectedUserId={selectedUser?.id || ""}
+          onSelect={(user, textValue) => {
+            setSelectedUser(user);
+            setIdentifier(textValue);
+          }}
+        />
 
-        <form onSubmit={submit}>
-          <div className="space-y-6">
-            <UserSearch
-              selectedUserId={selectedUser?.id || ""}
-              onSelect={(user, textValue) => {
-                setSelectedUser(user);
-                setIdentifier(textValue);
-              }}
+        <div>
+          <Label htmlFor="signin-password">
+            Mot de passe <span className="text-error-500">*</span>
+          </Label>
+          <div className="relative">
+            <Input
+              id="signin-password"
+              name="password"
+              autoComplete="current-password"
+              required
+              type={showPassword ? "text" : "password"}
+              placeholder="Votre mot de passe"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              className="pr-14"
             />
-
-            <div>
-              <Label htmlFor="signin-password">
-                Mot de passe <span className="text-error-500">*</span>
-              </Label>
-              <div className="relative">
-                <Input
-                  id="signin-password"
-                  name="password"
-                  autoComplete="current-password"
-                  required
-                  type={showPassword ? "text" : "password"}
-                  placeholder="Votre mot de passe"
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((value) => !value)}
-                  className="absolute right-0 top-1/2 z-30 inline-flex size-11 -translate-y-1/2 cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-brand-500"
-                  aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
-                  aria-pressed={showPassword}
-                >
-                  {showPassword ? (
-                    <EyeIcon aria-hidden="true" className="fill-gray-500 dark:fill-gray-400" />
-                  ) : (
-                    <EyeCloseIcon aria-hidden="true" className="fill-gray-500 dark:fill-gray-400" />
-                  )}
-                </button>
-              </div>
-            </div>
-
-            {selectedUser && (
-              <div className="rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-body text-gray-600 dark:border-gray-800 dark:bg-white/[0.03] dark:text-gray-400">
-                Profil détecté : {selectedUser.accountType || "non détecté"} - {selectedUser.status}
-              </div>
-            )}
-
-            {error && <p role="alert" className="text-body text-error-600 dark:text-error-400">{error}</p>}
-
-            <Button className="w-full" size="sm" type="submit" loading={isPending}>
-              {isPending ? "Connexion…" : "Se connecter"}
-            </Button>
+            <PasswordToggle shown={showPassword} onToggle={() => setShowPassword((value) => !value)} />
           </div>
-        </form>
-
-        <div className="mt-5 space-y-2">
-          <p className="text-body font-normal text-center text-gray-700 dark:text-gray-400 sm:text-start">
-            Vous lancez votre activité ?{" "}
-            <Link
-              href="/signup"
-              className="inline-flex min-h-11 items-center text-brand-600 underline hover:text-brand-700 dark:text-brand-400"
-            >
-              Créer un compte entrepreneur
-            </Link>
-          </p>
-          <p className="text-body text-center text-gray-600 dark:text-gray-400 sm:text-start">
-            E-mail perdu ?{" "}
-            <Link
-              href="/recover"
-              className="inline-flex min-h-11 items-center text-brand-600 underline hover:text-brand-700 dark:text-brand-400"
-            >
-              Récupérer votre compte
-            </Link>
-          </p>
         </div>
+
+        {selectedUser && (
+          <div className="rounded-2xl bg-brand-25 px-4 py-3 text-sm text-gray-600 dark:bg-white/[0.04] dark:text-gray-300">
+            Profil détecté : {(selectedUser.accountType && ACCOUNT_TYPE_LABELS[selectedUser.accountType]) || "non détecté"} · {ACCOUNT_STATUS_LABELS[selectedUser.status] ?? selectedUser.status}
+          </div>
+        )}
+
+        {error && <FormError>{error}</FormError>}
+
+        <button type="submit" className={`${authButton.primary} w-full`} disabled={isPending}>
+          {isPending && <Spinner className="h-4 w-4" />}
+          {isPending ? "Connexion…" : "Se connecter"}
+        </button>
+      </form>
+
+      <div className="mt-6 text-center text-sm text-gray-600 dark:text-gray-400">
+        <p>
+          Vous lancez votre activité ?{" "}
+          <Link href="/signup" className={authLink}>
+            Créer un compte entrepreneur
+          </Link>
+        </p>
+        <p>
+          E-mail perdu ?{" "}
+          <Link href="/recover" className={authLink}>
+            Récupérer votre compte
+          </Link>
+        </p>
       </div>
-    </div>
+    </AuthPanel>
   );
 }

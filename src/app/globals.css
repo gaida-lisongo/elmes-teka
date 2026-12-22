@@ -789,3 +789,24 @@ span.flatpickr-weekday,
 @media (prefers-reduced-motion: reduce) {
   .drawer-panel-in, .drawer-backdrop-in { animation: none; }
 }
+
+/* Pages de connexion, d'inscription et de récupération : champs arrondis du kit console.
+   Hors @layer pour passer devant les utilitaires des champs TailAdmin réutilisés. */
+.auth-kit input:not([type="file"]),
+.auth-kit select,
+.auth-kit input[type="file"] {
+  height: 3rem;
+  border-radius: 9999px;
+}
+.auth-kit input:not([type="file"]),
+.auth-kit select {
+  padding-inline: 1.125rem;
+}
+.auth-kit input[type="password"],
+.auth-kit input[data-password] {
+  padding-right: 3.25rem;
+}
+.auth-kit textarea {
+  border-radius: 20px;
+  padding-inline: 1.125rem;
+}

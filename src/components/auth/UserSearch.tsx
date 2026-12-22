@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { searchUsers, type UserSearchResult } from "@/actions/auth.actions";
 import Input from "@/components/form/input/InputField";
 import Label from "@/components/form/Label";
+import { ACCOUNT_STATUS_LABELS, ACCOUNT_TYPE_LABELS } from "@/components/auth/account-labels";
 
 interface UserSearchProps {
   selectedUserId: string;
@@ -133,7 +134,7 @@ export default function UserSearch({
           <button
             type="button"
             onClick={clearSelection}
-            className="absolute right-1 top-1/2 inline-flex min-h-11 -translate-y-1/2 items-center px-3 text-body font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400"
+            className="absolute right-1 top-1/2 inline-flex min-h-11 -translate-y-1/2 items-center rounded-full px-3 text-sm font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400"
             aria-label="Changer de compte"
           >
             Changer
@@ -142,7 +143,7 @@ export default function UserSearch({
       </div>
 
       {(isOpen || isLoading || message) && !selectedUserId && (
-        <div className="absolute z-40 mt-2 w-full overflow-hidden rounded-lg border border-gray-200 bg-white shadow-theme-lg dark:border-gray-800 dark:bg-gray-900">
+        <div className="absolute z-40 mt-2 w-full overflow-hidden rounded-[20px] bg-white shadow-theme-lg ring-1 ring-gray-200 dark:bg-[#0A1526] dark:ring-white/10">
           {isLoading && (
             <div className="px-4 py-3 text-body text-gray-600 dark:text-gray-400">
               Recherche en cours…
@@ -166,7 +167,7 @@ export default function UserSearch({
                       {user.pseudo}
                     </span>
                     <span className="mt-1 block text-body text-gray-600 dark:text-gray-400">
-                      {user.email} - {user.telephone} - {user.accountType || "Profil non détecté"} - {user.status}
+                      {user.email} · {user.telephone} · {(user.accountType && ACCOUNT_TYPE_LABELS[user.accountType]) || "Profil non détecté"} · {ACCOUNT_STATUS_LABELS[user.status] ?? user.status}
                     </span>
                   </button>
                 </li>

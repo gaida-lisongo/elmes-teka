@@ -1,5 +1,5 @@
 import SignInForm from "@/components/auth/SignInForm";
-import { getAdminShellAccount } from "@/lib/auth/admin-shell";
+import { getHomePath } from "@/lib/auth/home-path";
 import { Metadata } from "next";
 import { redirect } from "next/navigation";
 
@@ -9,10 +9,10 @@ export const metadata: Metadata = {
 };
 
 export default async function SignIn() {
-  const shell = await getAdminShellAccount();
+  const home = await getHomePath();
 
-  if (shell) {
-    redirect("/dashboard");
+  if (home) {
+    redirect(home);
   }
 
   return <SignInForm />;

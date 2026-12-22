@@ -1,6 +1,7 @@
 import { isPlan } from "@/lib/payments/plans";
 import SignUpForm from "@/components/auth/SignUpForm";
 import { getAdminShellAccount } from "@/lib/auth/admin-shell";
+import { getHomePath } from "@/lib/auth/home-path";
 import { Metadata } from "next";
 import { redirect } from "next/navigation";
 
@@ -15,10 +16,12 @@ export default async function SignUp({
   searchParams: Promise<{ ref?: string; code?: string; plan?: string }>;
 }) {
   const params = await searchParams;
-  const shell = await getAdminShellAccount();
+  const home = await getHomePath();
 
-  if (shell) {
-    redirect(shell.account.type === "TENANT" && isPlan(params.plan) ? `/annees?plan=${params.plan}` : "/dashboard");
+  if (home) {
+    // Patron déjà configuré venu d'un bouton « Choisir un pack » : page des exercices.
+    const isTenant = home === "/dashboard" && (await getAdminShellAccount())?.account.type === "TENANT";
+    redirect(isTenant && isPlan(params.plan) ? `/annees?plan=${params.plan}` : home);
   }
 
   const initialCode = (params.ref ?? params.code ?? "").trim().toUpperCase().slice(0, 30);

@@ -8,7 +8,7 @@ import { loadCreditInput } from "./load";
 import { EMPTY_HOUSEHOLD, toDeclaredGuarantees, toHouseholdInput, type HouseholdData, HOUSEHOLD_CHARGE_KEYS } from "./household";
 
 /** Taux de change par défaut (CDF pour 1 USD), modifiable à l'écran. */
-export const DEFAULT_USD_CDF_RATE = 2000;
+export const DEFAULT_USD_CDF_RATE = 2900;
 
 /** Taux saisi (URL ou formulaire) : valeur par défaut si absente ou hors d'une plage plausible. */
 export function parseRate(value: unknown): number {

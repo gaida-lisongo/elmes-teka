@@ -5,10 +5,12 @@ import { isPlan, type Plan } from "@/lib/payments/plans";
 import { randomBytes, scrypt as callbackScrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { Types } from "mongoose";
+import { headers } from "next/headers";
 import { v4 as uuidv4 } from "uuid";
 
 import { deleteCloudinaryAsset } from "@/actions/cloudinary.actions";
 import { createSessionCookie, deleteSession, getSession } from "@/lib/auth/session";
+import { LOGIN_BLOCKED_MESSAGE, clientIp, takeLoginAttempt, type LoginAttempt } from "@/lib/auth/login-throttle";
 import { loginPartner } from "@/lib/auth/partner-login";
 import { clearPartnerSession } from "@/lib/auth/partner-session";
 import connectToDb from "@/lib/utils/db";
@@ -489,15 +491,24 @@ export async function createTenantAccount(
 export async function authenticateUser(
   input: LoginInput
 ): Promise<ActionResponse<AuthenticationResult>> {
-  try {
-    await connectToDb();
+  let attempt: LoginAttempt | null = null;
 
+  try {
     const identifier = normalizeIdentifier(input.identifier || "");
     const password = input.password || "";
 
     if (!identifier || !password) {
       return { success: false, message: GENERIC_LOGIN_ERROR };
     }
+
+    // Avant toute lecture du compte : un seul point de passage pour tenant, vendeur et partenaire.
+    attempt = await takeLoginAttempt(
+      input.userId ? [identifier, `compte:${input.userId}`] : [identifier],
+      clientIp(await headers()),
+    );
+    if (!attempt) return { success: false, message: LOGIN_BLOCKED_MESSAGE };
+
+    await connectToDb();
 
     const query = input.userId && Types.ObjectId.isValid(input.userId)
       ? { _id: input.userId }
@@ -517,6 +528,7 @@ export async function authenticateUser(
     if (!user) {
       // Aucun compte tenant / vendeur : peut-être un partenaire (IF/IMF), avec sa propre session.
       if (!input.userId && (await loginPartner(identifier, password))) {
+        await attempt.succeed();
         return { success: true, message: "Connexion reussie.", data: { redirectTo: "/partenaire", accountType: "PARTNER" } };
       }
       return { success: false, message: GENERIC_LOGIN_ERROR };
@@ -548,6 +560,7 @@ export async function authenticateUser(
       salerId: account.salerId,
       storeId: account.storeId,
     });
+    await attempt.succeed();
 
     // Pour un tenant : onboarding tant que la configuration n'est pas terminée
     // et qu'aucun exercice actif et payé n'existe (comptes existants = terminés).
@@ -574,6 +587,7 @@ export async function authenticateUser(
     };
   } catch (error) {
     console.error("AUTHENTICATE_USER_ERROR", error);
+    await attempt?.release();
     return { success: false, message: GENERIC_LOGIN_ERROR };
   }
 }

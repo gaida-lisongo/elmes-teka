@@ -1,5 +1,6 @@
 import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -38,7 +39,12 @@ function fakeRedis() {
   return {
     store, ttl,
     get: async (k) => store.get(k) ?? null,
-    set: async (k, v, o) => { store.set(k, v); ttl.set(k, o.ex); },
+    set: async (k, v, o) => {
+      if (o.nx && store.has(k)) return null;
+      store.set(k, v); ttl.set(k, o.ex);
+      return "OK";
+    },
+    del: async (k) => Number(store.delete(k)),
     multi() {
       const ops = [];
       const chain = {
@@ -81,7 +87,7 @@ const CONTEXT = {
   ], pending: [] } },
 };
 
-function app({ total = 100, remaining, redis = null } = {}) {
+function app({ total = 100, remaining, redis = null, tenantId = TENANT } = {}) {
   const annee = fakeAnnee(total);
   const load = loader({
     "@/lib/cache/redis": redisStub(redis),
@@ -92,7 +98,7 @@ function app({ total = 100, remaining, redis = null } = {}) {
     "@/lib/advisor/access": {
       checkAdvisorAccess: async () => {
         const left = remaining ?? annee.total - annee.used;
-        return { ok: true, tenantId: TENANT, anneeId: ANNEE, credits: { total: annee.total, used: annee.used, remaining: left } };
+        return { ok: true, tenantId, anneeId: ANNEE, credits: { total: annee.total, used: annee.used, remaining: left } };
       },
     },
   });
@@ -160,7 +166,7 @@ test("JSON invalide puis correct ; chiffre cité inexistant rejeté", async () =
 test("panne : la demande porte le modèle de repli, un nouvel essai réussit", async () => {
   const { actions, annee } = app();
   const calls = network(failure, answer("Réponse"));
-  const r = await actions.sendChatMessage("marketing", "Bonjour", []);
+  const r = await actions.sendChatMessage("marketing", "Bonjour", [], randomUUID());
   assert.equal(r.data.reply, "Réponse");
   assert.equal(calls.length, 2);
   // Le basculement vers le repli est fait par OpenRouter à partir de « models ».
@@ -171,7 +177,7 @@ test("panne : la demande porte le modèle de repli, un nouvel essai réussit", a
 test("délai dépassé : message clair, aucun débit", async () => {
   const { actions, annee } = app();
   const calls = network((init) => new Promise((_, reject) => init.signal.addEventListener("abort", () => reject(new Error("abort")))));
-  const r = await actions.generateEnrichedDossier();
+  const r = await actions.generateEnrichedDossier(randomUUID());
   assert.equal(r.success, false);
   assert.match(r.message, /indisponible/);
   assert.equal(calls.length, 2);
@@ -183,7 +189,7 @@ test("clé absente ou crédits insuffisants : aucun appel, aucun débit", async 
   const calls = network(answer(good));
   delete process.env.OPENROUTER_API_KEY;
   const a = app();
-  assert.match((await a.actions.sendChatMessage("marketing", "Bonjour", [])).message, /non configuré/);
+  assert.match((await a.actions.sendChatMessage("marketing", "Bonjour", [], randomUUID())).message, /non configuré/);
   process.env.OPENROUTER_API_KEY = "cle-de-test";
   const b = app({ total: 4 });
   assert.match((await b.actions.getRecommendations("marketing")).message, /insuffisants/);
@@ -194,7 +200,7 @@ test("clé absente ou crédits insuffisants : aucun appel, aucun débit", async 
 test("deux demandes simultanées ne dépassent jamais le solde", async () => {
   const { actions, annee } = app({ total: 2 });
   network(answer("Réponse"));
-  const results = await Promise.all([1, 2].map(() => actions.sendChatMessage("marketing", "Bonjour", [])));
+  const results = await Promise.all([1, 2].map(() => actions.sendChatMessage("marketing", "Bonjour", [], randomUUID())));
   assert.equal(results.filter((r) => r.success).length, 1);
   assert.equal(annee.used, 2);
   assert.ok(annee.filters.every((f) => f.tenantId === TENANT && f._id === ANNEE && f.status === "ACTIVE"));
@@ -213,8 +219,8 @@ for (const [name, makeRedis] of [["mémoire", () => null], ["Redis", fakeRedis]]
     process.env.AI_DAILY_LIMIT = "1";
     const { actions, annee, load } = app({ redis: makeRedis() });
     const calls = network(answer("Réponse"));
-    assert.equal((await actions.sendChatMessage("marketing", "Un", [])).success, true);
-    assert.match((await actions.sendChatMessage("marketing", "Deux", [])).message, /Limite quotidienne/);
+    assert.equal((await actions.sendChatMessage("marketing", "Un", [], randomUUID())).success, true);
+    assert.match((await actions.sendChatMessage("marketing", "Deux", [], randomUUID())).message, /Limite quotidienne/);
     assert.equal(calls.length, 1);
     assert.equal(annee.used, 2);
     const { takeDailyCall, kinshasaDay } = load("lib/advisor/cache");
@@ -262,4 +268,103 @@ test("promotions : une devise en échec n'empêche pas l'autre", async () => {
   });
   const { readPromotionRecommendations } = load("lib/advisor/promotions-bridge");
   assert.deepEqual(await readPromotionRecommendations(TENANT), [{ currency: "CDF", segment: "Fidèles", title: "Relance", detail: "Raison", customers: 4 }]);
+});
+
+/* Réponse retenue jusqu'à release() : garantit que les demandes se chevauchent. */
+function held(text) {
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  return { reply: () => gate.then(() => answer(text)), release };
+}
+const tick = () => new Promise((r) => saved.setTimeout(r, 20));
+
+for (const [name, makeRedis] of [["mémoire", () => null], ["Redis", fakeRedis]]) {
+  test(`idempotence (${name}) : demandes simultanées identiques = un appel et un débit`, async () => {
+    const { actions, annee } = app({ redis: makeRedis() });
+    const id = randomUUID();
+    const demands = [
+      [() => actions.sendChatMessage("marketing", "Bonjour", [], id), "Réponse", 2],
+      [() => actions.getRecommendations("marketing", true), good, 5],
+      [() => actions.generateEnrichedDossier(id), "Dossier", 10],
+    ];
+    let used = 0;
+    for (const [ask, text, cost] of demands) {
+      const model = held(text);
+      const calls = network(model.reply);
+      const both = [ask(), ask()];
+      await tick();
+      model.release();
+      const [a, b] = await Promise.all(both);
+      used += cost;
+      assert.equal(a.success && b.success, true);
+      assert.equal(calls.length, 1);
+      assert.equal(annee.used, used);
+    }
+  });
+
+  test(`idempotence (${name}) : rejouée après succès, même réponse sans appel ni débit, même sans solde`, async () => {
+    const { actions, annee } = app({ total: 2, redis: makeRedis() });
+    const calls = network(answer("Réponse"));
+    const id = randomUUID();
+    const first = await actions.sendChatMessage("marketing", "Bonjour", [], id);
+    const replay = await actions.sendChatMessage("marketing", "Bonjour", [], id.toUpperCase());
+    assert.deepEqual(replay, first);
+    assert.equal(calls.length, 1);
+    assert.equal(annee.used, 2);
+  });
+
+  test(`idempotence (${name}) : après un échec, le nouvel essai s'exécute et un seul débit`, async () => {
+    const { actions, annee } = app({ redis: makeRedis() });
+    const calls = network(failure, failure, answer("Réponse"));
+    const id = randomUUID();
+    assert.equal((await actions.sendChatMessage("marketing", "Bonjour", [], id)).success, false);
+    assert.equal(calls.length, 2);
+    assert.equal((await actions.sendChatMessage("marketing", "Bonjour", [], id)).success, true);
+    assert.equal(calls.length, 3);
+    assert.equal(annee.used, 2);
+  });
+}
+
+test("idempotence : identifiant invalide refusé, sans appel ni débit", async () => {
+  const { actions, annee } = app();
+  const calls = network(answer("Réponse"));
+  for (const id of [undefined, "", "abc", `${randomUUID()}x`, "../".repeat(12), "0".repeat(36), { id: 1 }]) {
+    assert.match((await actions.sendChatMessage("marketing", "Bonjour", [], id)).message, /Demande invalide/);
+    assert.match((await actions.generateEnrichedDossier(id)).message, /Demande invalide/);
+  }
+  assert.equal(calls.length, 0);
+  assert.equal(annee.used, 0);
+});
+
+test("idempotence : entre instances, « déjà en cours » puis résultat partagé", async () => {
+  const redis = fakeRedis();
+  const first = app({ redis });
+  const second = app({ redis });
+  const id = randomUUID();
+  const model = held("Réponse");
+  const calls = network(model.reply);
+  const running = first.actions.sendChatMessage("marketing", "Bonjour", [], id);
+  await tick();
+  assert.match((await second.actions.sendChatMessage("marketing", "Bonjour", [], id)).message, /déjà en cours/);
+  const lock = [...redis.store.keys()].find((k) => k.endsWith(":lock"));
+  assert.equal(redis.ttl.get(lock), 150);
+  model.release();
+  assert.equal((await running).success, true);
+  assert.equal(redis.store.has(lock), false);
+  assert.equal((await second.actions.sendChatMessage("marketing", "Bonjour", [], id)).data.reply, "Réponse");
+  assert.equal(calls.length, 1);
+  assert.equal(first.annee.used + second.annee.used, 2);
+});
+
+test("idempotence : le même identifiant ne traverse pas deux tenants", async () => {
+  const redis = fakeRedis();
+  const a = app({ redis });
+  const b = app({ redis, tenantId: "c".repeat(24) });
+  const calls = network(answer("Réponse A"), answer("Réponse B"));
+  const id = randomUUID();
+  assert.equal((await a.actions.sendChatMessage("marketing", "Bonjour", [], id)).data.reply, "Réponse A");
+  assert.equal((await b.actions.sendChatMessage("marketing", "Bonjour", [], id)).data.reply, "Réponse B");
+  assert.equal(calls.length, 2);
+  assert.equal(a.annee.used, 2);
+  assert.equal(b.annee.used, 2);
 });

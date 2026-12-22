@@ -21,6 +21,7 @@ const COST = { chat: 2, recommendations: 5, dossier: 10 } as const;
 const PRIORITY_TONE: Record<Recommendation["priorite"], Tone> = { haute: "error", moyenne: "warning", basse: "info" };
 const CRUMBS = [{ label: "Tableau de bord", href: "/dashboard" }, { label: "Bilan" }, { label: "Conseiller" }];
 const EMPTY_RECO: RecoState = { items: [], cached: false, at: "", loading: false, error: null };
+const NETWORK_MESSAGE = "La réponse n'est pas arrivée. Renvoyez la même demande : elle ne sera pas facturée deux fois.";
 
 export default function AdvisorClient({
   anneeId,
@@ -50,6 +51,14 @@ export default function AdvisorClient({
   const router = useRouter();
   const [dossier, setDossier] = useState<{ loading: boolean; text: string | null; disclaimer: string; error: string | null }>({ loading: false, text: null, disclaimer: "", error: null });
   const bottomRef = useRef<HTMLDivElement>(null);
+  /* Identifiant de chaque envoi non abouti, réutilisé si le même envoi est rejoué. */
+  const requestIds = useRef(new Map<string, string>());
+
+  function requestIdFor(key: string): string {
+    const id = requestIds.current.get(key) ?? crypto.randomUUID();
+    requestIds.current.set(key, id);
+    return id;
+  }
 
   const messages = chats[roleId] ?? [];
   const reco = recos[roleId] ?? EMPTY_RECO;
@@ -73,13 +82,21 @@ export default function AdvisorClient({
     const history = messages.slice(-8).map((m) => ({ role: m.role, content: m.content }));
     setInput("");
     pushMessage(id, { role: "user", content: question });
+    const key = `chat:${id}:${question}`;
+    const requestId = requestIdFor(key);
     startTransition(async () => {
-      const result = await sendChatMessage(id, question, history);
-      if (result.success) {
-        pushMessage(id, { role: "assistant", content: result.data.reply });
-        setUsed((u) => u + COST.chat);
-      } else {
-        pushMessage(id, { role: "assistant", content: result.message });
+      try {
+        const result = await sendChatMessage(id, question, history, requestId);
+        if (result.success) {
+          requestIds.current.delete(key);
+          pushMessage(id, { role: "assistant", content: result.data.reply });
+          setUsed((u) => u + COST.chat);
+        } else {
+          pushMessage(id, { role: "assistant", content: result.message });
+        }
+      } catch {
+        setInput(question);
+        pushMessage(id, { role: "assistant", content: NETWORK_MESSAGE });
       }
     });
   }
@@ -91,7 +108,7 @@ export default function AdvisorClient({
       return;
     }
     setRecos((prev) => ({ ...prev, [id]: { ...(prev[id] ?? EMPTY_RECO), loading: true, error: null } }));
-    const result = await getRecommendations(id, refresh);
+    const result = await getRecommendations(id, refresh).catch(() => ({ success: false as const, message: NETWORK_MESSAGE }));
     if (result.success) {
       setRecos((prev) => ({ ...prev, [id]: { items: result.data.recommendations, cached: result.data.cached, at: result.data.generatedAt, loading: false, error: null } }));
       if (!result.data.cached) setUsed((u) => u + COST.recommendations);
@@ -106,8 +123,9 @@ export default function AdvisorClient({
       return;
     }
     setDossier((d) => ({ ...d, loading: true, error: null }));
-    const result = await generateEnrichedDossier();
+    const result = await generateEnrichedDossier(requestIdFor("dossier")).catch(() => ({ success: false as const, message: NETWORK_MESSAGE }));
     if (result.success) {
+      requestIds.current.delete("dossier");
       setDossier({ loading: false, text: result.data.dossier, disclaimer: result.data.disclaimer, error: null });
       setUsed((u) => u + COST.dossier);
     } else {

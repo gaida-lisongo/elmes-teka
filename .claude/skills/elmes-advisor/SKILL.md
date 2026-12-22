@@ -18,6 +18,7 @@ Lis d'abord `AGENTS.md`, `CONTEXT.md`, `src/lib/business/rules.ts` (seule règle
 | `src/lib/advisor/recommendations.ts` | Schéma JSON et validation des recommandations. Pur, testé. |
 | `src/lib/advisor/llm.ts` | Appel OpenRouter, jamais d'exception. |
 | `src/lib/advisor/cache.ts` | Caches et plafond d'appels par jour : Redis Upstash partagé, repli mémoire. |
+| `src/lib/advisor/idempotency.ts` | Une même demande exécutée et débitée une seule fois (verrou, résultat mémorisé). |
 | `src/lib/advisor/credits.ts` | Débit atomique des crédits (jamais dans un fichier « use server »). |
 | `src/lib/advisor/access.ts` | Contrôle serveur : session patron, abonnement, Premium. |
 | `src/lib/advisor/promotions-bridge.ts` | Pont typé vers le moteur de promotions RFM (`lib/promotions`). |
@@ -43,6 +44,12 @@ Ne recopie jamais un seuil : utilise `{{variable}}` (`playbookVariables`). Garde
 Modèles payants peu coûteux (`z-ai/glm-5.3-flash`, repli `deepseek/deepseek-v4-flash`), jamais `:free` ni `openrouter/free`. Réglables par `AI_MODEL_CHAT`, `AI_MODEL_ANALYSIS`, `AI_MODEL_DOSSIER`, `AI_MODEL_FALLBACK`, `AI_MODEL`. `temperature` 0,2, `max_tokens` bornés, raisonnement `low`. Contexte en cache 10 min, recommandations en cache 6 h par tenant et rôle (bouton « Actualiser »), historique de chat à 8 messages, plafond `AI_DAILY_LIMIT` (40) appels par tenant et par jour. Les crédits Annee ne sont débités qu'après une réponse réussie, jamais pour une réponse en cache ; le débit est conditionnel (`debitCredits`) et, si le solde ne suffit plus, la réponse n'est pas livrée.
 
 Caches et compteur passent par le Redis de `lib/cache/redis.ts` (`persistentTenantKey` : `persist:tenant:{id}:advisor:…`), pas par `tenantCacheKey` seul, que le temps réel purge à chaque changement de données. Redis absent, lent (1,5 s) ou en erreur : repli sur la mémoire de l'instance, sans exception.
+
+## Idempotence
+`runOnce` (`idempotency.ts`) entoure tout appel payant ; toute nouvelle action payante doit y passer. Clé toujours liée au tenant de la session.
+- Chat et dossier : le client envoie un UUID v4 (`crypto.randomUUID()`), créé une fois par envoi et réutilisé si l'envoi est rejoué ; `parseRequestId` rejette tout autre format. Résultat réussi mémorisé 1 h et rendu tel quel, avant les contrôles de solde et de plafond. Verrou 150 s.
+- Recommandations : une génération à la fois par tenant et par rôle (verrou 240 s), sans résultat mémorisé hors du cache de 6 h. Une demande simultanée reçoit le même résultat (`cached: true`) ou « Génération déjà en cours ».
+- Verrou Redis `SET NX` entre instances, promesse en cours dans l'instance. Redis absent, lent ou en erreur : mémoire seule. Un échec n'est pas mémorisé. Si le délai des appels au modèle change (`llm.ts`), ajuste les verrous.
 
 ## Confidentialité
 Le contexte est construit côté serveur avec le `tenantId` de la session. Pas de numéro de téléphone ni d'e-mail de client (clients = prénom + initiale, `clientLabel`), pas de secret, pas d'identifiant interne. Les libellés libres passent par `scrubPII`. Le conseiller n'écrit rien en base.

@@ -10,9 +10,10 @@ Dans le projet : stratégie, ciblage, discours, supports, séquence de démarcha
 Hors projet, sauf demande explicite : modification du code produit, dépenses publicitaires Meta, envoi de messages à des tiers sans validation du texte final.
 
 ## 3. Point de départ
-- Campagne Meta S1-01 : 99 inscrits qualifiés pour environ 35 $. L'événement en salle du 19/12/2026 n'a attiré personne à 17 h 30 ; report en ligne le 20/12 à 15 h.
+- Campagne Meta S1-01 : 99 inscrits qualifiés pour environ 35 $. L'événement en salle du 19/12/2026 n'a attiré personne à 17 h 30, à cause d'un embouteillage monstre à Kinshasa (logistique de déplacement) et non du message. Les inscrits ont proposé de travailler en ligne ; d'où le choix de la stratégie des webinaires (report en ligne le 20/12 à 15 h).
 - Fichier de cibles : `marketing/prospection/microfinances-kinshasa.xlsx` (liste officielle BCC de 16 sociétés, dont 9 à Kinshasa).
-- Guilgal a répondu et oriente vers son secrétariat de direction.
+- Guilgal n'a jamais répondu (correction du 22/12/2026 : la mention « Guilgal a répondu » était fausse).
+- MICROPOP a appelé le fondateur le 22/12/2026 : il faut déposer une lettre adressée au directeur général pour demander une audience au sujet de l'offre.
 - Prompt de démarrage détaillé : `marketing/prospection/prompt-nouvelle-session.md`.
 
 ## 4. Livrables attendus (semaine du 21/12/2026)

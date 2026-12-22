@@ -45,6 +45,19 @@ export interface IAiCredits {
   lastResetAt: Date;
 }
 
+/** Recharge de crédits IA payée par Mobile Money : créditée une seule fois (PENDING → PAID). */
+export interface IAiRecharge {
+  reference: string;
+  orderNumber: string | null;
+  credits: number;
+  amount: number;
+  currency: "USD";
+  status: "PENDING" | "PAID" | "FAILED";
+  message?: string;
+  createdAt: Date;
+  paidAt?: Date | null;
+}
+
 export interface IAnnee {
   plan: Plan;
   upgrade?: IAnneeUpgrade;
@@ -57,6 +70,7 @@ export interface IAnnee {
   provider: IAnneeProvider;
   /** Crédits IA — disponibles uniquement avec le pack Premium */
   aiCredits?: IAiCredits;
+  aiRecharges?: IAiRecharge[];
   /** Obsolète : plus aucune conversion de devise. Propriété conservée pour les documents existants, non lue. */
   exchangeRate?: number | null;
   createdAt: Date;
@@ -112,12 +126,25 @@ const AiCreditsSchema = new Schema<IAiCredits>(
   { _id: false }
 );
 
+const AiRechargeSchema = new Schema<IAiRecharge>({
+  reference: { type: String, required: true },
+  orderNumber: { type: String, default: null },
+  credits: { type: Number, min: 1, required: true },
+  amount: { type: Number, min: 0, required: true },
+  currency: { type: String, enum: ["USD"], default: "USD" },
+  status: { type: String, enum: ["PENDING", "PAID", "FAILED"], default: "PENDING" },
+  message: { type: String, default: "" },
+  createdAt: { type: Date, default: Date.now },
+  paidAt: { type: Date, default: null },
+}, { _id: false });
+
 const AnneeSchema = new Schema<IAnnee>(
   {
     upgrade: { type: UpgradeSchema, default: undefined },
     upgradeHistory: { type: [UpgradeSchema], default: [] },
     plan: { type: String, enum: ["STARTER", "BUSINESS", "PREMIUM"], default: "STARTER" },
     aiCredits: { type: AiCreditsSchema, default: undefined },
+    aiRecharges: { type: [AiRechargeSchema], default: [] },
     tenantId: {
       type: Schema.Types.ObjectId,
       ref: "Tenant",

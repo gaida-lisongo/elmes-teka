@@ -18,6 +18,7 @@ import { PUBLIC_PROMOS_CACHE_KEY } from "@/lib/platform/data";
 import { normalizeCode } from "@/lib/payments/pricing";
 import { Tenant, User } from "@/lib/models/User";
 import Annee from "@/lib/models/Annee";
+import { grantPremiumCredits } from "@/lib/payments/flexpay-results";
 import connectToDb from "@/lib/utils/db";
 import { sendMail } from "@/lib/utils/mail";
 
@@ -229,18 +230,14 @@ export async function adminUpdateTenantPlan(
       return { success: false, message: "Identifiants invalides." };
     }
     await connectToDb();
-    const annee = await Annee.findOne({ _id: anneeId, tenantId }).select("_id plan aiCredits status provider.status").lean();
+    const annee = await Annee.findOne({ _id: anneeId, tenantId }).select("_id status provider.status").lean();
     if (!annee) return { success: false, message: "Exercice introuvable." };
     if (annee.status !== "ACTIVE" || annee.provider?.status !== "PAID") {
       return { success: false, message: "Impossible de changer le plan : l'exercice n'est pas payé." };
     }
 
-    const updateFields: Record<string, unknown> = { plan };
-    if (plan === "PREMIUM" && !annee.aiCredits) {
-      updateFields.aiCredits = { total: 100, used: 0, lastResetAt: new Date() };
-    }
-
-    await Annee.updateOne({ _id: anneeId }, { $set: updateFields });
+    await Annee.updateOne({ _id: anneeId }, { $set: { plan } });
+    if (plan === "PREMIUM") await grantPremiumCredits({ _id: anneeId, tenantId });
     await Tenant.updateOne({ _id: tenantId }, { $set: { preferredPlan: plan } });
 
     revalidatePath("/platform/tenants");

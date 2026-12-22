@@ -10,7 +10,7 @@ import Annee from "@/lib/models/Annee";
 import Product from "@/lib/models/Product";
 import Store from "@/lib/models/Store";
 import { Saler, Tenant, User } from "@/lib/models/User";
-import { applyAnneePayment, recordPromoUse, releaseAnneePromoClaim } from "@/lib/payments/flexpay-results";
+import { applyAnneePayment, grantPremiumCredits, newAiCredits, recordPromoUse, releaseAnneePromoClaim } from "@/lib/payments/flexpay-results";
 import { isPlan } from "@/lib/payments/plans";
 import { createStoreWithinPlan } from "@/lib/payments/store-access";
 import connectToDb from "@/lib/utils/db";
@@ -313,6 +313,7 @@ export async function adminValidatePaymentManually(
       .lean();
     if (!before) return fail("Exercice introuvable ou déjà traité (statut actif, clôturé ou payé).");
 
+    if (before.plan === "PREMIUM") await grantPremiumCredits({ _id: anneeId, tenantId: g.tenantOid });
     if (!before.provider?.promoClaimed) await recordPromoUse(before.provider?.promoCode);
     await Tenant.updateOne(
       { _id: g.tenantOid, $or: [{ activeAnneeId: null }, { activeAnneeId: { $exists: false } }] },
@@ -402,7 +403,7 @@ export async function adminGrantAnnee(
       fin,
       slug: `${year}-${year}`,
       status: "ACTIVE",
-      ...(input.plan === "PREMIUM" ? { aiCredits: { total: 100, used: 0, lastResetAt: now } } : {}),
+      ...(input.plan === "PREMIUM" ? { aiCredits: newAiCredits(now) } : {}),
       provider: {
         name: "FLEXPAY",
         orderNumber: null,

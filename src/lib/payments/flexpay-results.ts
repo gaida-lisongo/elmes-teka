@@ -42,6 +42,71 @@ export type AppliedPayment = { state: "PAID" | "PENDING" | "FAILED"; message: st
 
 export const ANNEE_PREFIX = "ANNEE-";
 export const PROMO_PREFIX = "PROMO-";
+export const AI_RECHARGE_PREFIX = "RCH-";
+
+/** Dotation du Conseiller à l'activation d'un exercice Premium. */
+export function newAiCredits(now = new Date()) {
+  return { total: 100, used: 0, lastResetAt: now };
+}
+
+/**
+ * Pose la dotation sur les exercices Premium visés qui n'en ont pas. La condition est dans
+ * l'écriture : des crédits existants ne sont jamais écrasés et un replay n'ajoute rien.
+ */
+export async function grantPremiumCredits(filter: Record<string, unknown>): Promise<void> {
+  await Annee.updateMany({ ...filter, plan: "PREMIUM", aiCredits: null }, { $set: { aiCredits: newAiCredits() } });
+}
+
+/**
+ * Type de paiement « recharge de crédits IA » : applique le statut FlexPay à un ordre enregistré
+ * par le serveur. Le passage PENDING → PAID et l'ajout des crédits sont une seule écriture.
+ */
+export async function applyAiRecharge(reference: string, result: StatusResponse, tenantId?: string): Promise<AppliedPayment> {
+  await connectToDb();
+  const anneeId = reference.slice(AI_RECHARGE_PREFIX.length, AI_RECHARGE_PREFIX.length + 24);
+  if (!Types.ObjectId.isValid(anneeId) || !result.success || !result.orderNumber) return { state: "FAILED", message: "Paiement non vérifié." };
+  const ownerFilter = { _id: anneeId, ...(tenantId ? { tenantId } : {}) };
+  const annee = await Annee.findOne(ownerFilter).select("tenantId aiRecharges").lean();
+  const recharge = annee?.aiRecharges?.find((item) => item.reference === reference);
+  if (!annee || !recharge) return { state: "FAILED", message: "Recharge introuvable." };
+  const owner = annee.tenantId.toString();
+  if ((recharge.orderNumber && result.orderNumber !== recharge.orderNumber) ||
+      (result.reference && result.reference !== reference) || (!recharge.orderNumber && result.reference !== reference)) {
+    return { state: "FAILED", message: "Paiement différent de la demande.", tenantId: owner };
+  }
+  if (recharge.status === "PAID") return { state: "PAID", message: "Cette recharge a déjà été créditée.", tenantId: owner };
+  if (recharge.status === "FAILED") return { state: "FAILED", message: "Cette recharge a échoué. Contactez le support si vous avez été débité.", tenantId: owner };
+  if (result.status === "EN_ATTENTE") return { state: "PENDING", message: "Le paiement est toujours en attente.", tenantId: owner };
+
+  const pending = { ...ownerFilter, aiRecharges: { $elemMatch: { reference, status: "PENDING" } } };
+  if (result.status !== "SUCCES") {
+    await Annee.updateOne(pending, { $set: { "aiRecharges.$.status": "FAILED", "aiRecharges.$.message": result.message ?? "Paiement échoué." } });
+    return { state: "FAILED", message: "Le paiement a échoué.", tenantId: owner };
+  }
+  if (paymentMismatch(result.raw, recharge)) {
+    console.error("[FLEX] Montant/devise différent pour la recharge", reference, result.raw?.amount, result.raw?.currency);
+    return { state: "PENDING", message: "Montant payé différent du montant attendu.", tenantId: owner };
+  }
+  // Un exercice sans dotation la reçoit d'abord : la recharge s'additionne à elle.
+  await grantPremiumCredits(ownerFilter);
+  const updated = await Annee.updateOne(pending, {
+    $inc: { "aiCredits.total": recharge.credits },
+    $set: {
+      "aiRecharges.$.status": "PAID",
+      "aiRecharges.$.orderNumber": result.orderNumber,
+      "aiRecharges.$.message": result.message ?? "Paiement confirmé.",
+      "aiRecharges.$.paidAt": new Date(),
+    },
+  });
+  if (!updated.modifiedCount) return { state: "PAID", message: "Cette recharge a déjà été créditée.", tenantId: owner };
+  await notifyConfirmed(owner, "Recharge de credits IA payee", [
+    ["Credits", recharge.credits],
+    ["Montant", `${recharge.amount} ${recharge.currency}`],
+    ["Commande FlexPay", result.orderNumber],
+  ]);
+  revalidatePath("/advisor");
+  return { state: "PAID", message: `${recharge.credits} crédits ajoutés.`, tenantId: owner };
+}
 
 /**
  * Compte une utilisation payée d'un code promo plateforme (quota).
@@ -117,7 +182,11 @@ export async function applyAnneePayment(
   const annee = await Annee.findOne(filter).select("tenantId status debut fin plan provider").lean();
   if (!annee) return { state: "FAILED", message: "Exercice introuvable." };
   const owner = annee.tenantId.toString();
-  if (annee.status !== "PENDING") return { state: "PAID", message: "Exercice deja actif.", tenantId: owner };
+  if (annee.status !== "PENDING") {
+    // Replay : rattrape une dotation interrompue, sans jamais toucher des crédits existants.
+    if (annee.plan === "PREMIUM") await grantPremiumCredits({ ...filter, status: "ACTIVE", "provider.status": "PAID" });
+    return { state: "PAID", message: "Exercice deja actif.", tenantId: owner };
+  }
   if (result.orderNumber && annee.provider?.orderNumber && result.orderNumber !== annee.provider.orderNumber) {
     return { state: "PENDING", message: "Transaction differente de celle en cours.", tenantId: owner };
   }
@@ -142,6 +211,7 @@ export async function applyAnneePayment(
         },
       },
     );
+    if (annee.plan === "PREMIUM") await grantPremiumCredits({ ...filter, status: "ACTIVE" });
     if (activated.modifiedCount) {
       if (!annee.provider?.promoClaimed) await recordPromoUse(annee.provider?.promoCode);
       schedulePackPurchase({ anneeId, tenantId: owner, amount: annee.provider?.amount, currency: annee.provider?.currency, plan: annee.plan });
@@ -240,6 +310,7 @@ export async function applyUpgradePayment(anneeId: string, reference: string, re
       (result.reference && result.reference !== reference) || (!payment.orderNumber && result.reference !== reference)) {
     return { state: "FAILED", message: "Paiement différent de la demande.", tenantId: owner };
   }
+  if (payment.status === "PAID" && payment.target === "PREMIUM") await grantPremiumCredits(ownerFilter);
   if (payment.status !== "PENDING") return { state: payment.status, message: payment.status === "PAID" ? "Formule déjà activée." : "Cette demande a échoué. Contactez le support si vous avez été débité.", tenantId: owner };
   if (annee.upgrade?.reference !== reference) return { state: "FAILED", message: "Demande archivée : vérification manuelle requise.", tenantId: owner };
   const state = result.status === "SUCCES" ? "PAID" : result.status === "ECHEC" ? "FAILED" : "PENDING";
@@ -257,6 +328,7 @@ export async function applyUpgradePayment(anneeId: string, reference: string, re
     const actualState = actual?.upgrade?.reference === reference ? actual.upgrade.status : "FAILED";
     return { state: actualState, message: actualState === "PAID" ? "Formule déjà activée." : "Paiement non appliqué : vérifiez la demande en cours.", tenantId: owner };
   }
+  if (state === "PAID" && payment.target === "PREMIUM") await grantPremiumCredits(ownerFilter);
   revalidatePath("/annees");
   revalidatePath("/", "layout");
   return { state, message: state === "PAID" ? "Nouvelle formule activée." : state === "FAILED" ? "Paiement échoué." : "Paiement en attente.", tenantId: owner };

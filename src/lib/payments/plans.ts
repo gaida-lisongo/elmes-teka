@@ -4,6 +4,13 @@ export const PLANS = {
   PREMIUM: { name: "Premium", annualUsd: 200, features: ["Toutes les fonctions Business", "Boutiques illimitées", "Assistant et recommandations IA (à venir)", "Préparation du financement (à venir)"] },
 } as const;
 export type Plan = keyof typeof PLANS;
+/** Recharges de crédits du Conseiller : seul barème, le serveur y lit le montant à prélever. */
+export const RECHARGE_PACKS = {
+  "50cr": { credits: 50, usd: 2 },
+  "200cr": { credits: 200, usd: 6 },
+  "500cr": { credits: 500, usd: 12 },
+} as const;
+export type RechargePack = keyof typeof RECHARGE_PACKS;
 export function isPlan(value: unknown): value is Plan {
   return typeof value === "string" && Object.hasOwn(PLANS, value);
 }

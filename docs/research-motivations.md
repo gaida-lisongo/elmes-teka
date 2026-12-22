@@ -1,7 +1,7 @@
 # Motivations des entrepreneurs informels — Données de recherche
 
 > Sources : Rapport MicroSave/Malabar 2025 (914 MPME enquêtées), Banque Mondiale RDC, INS RDC, UNDP Congo, études académiques.
-> Dernière mise à jour : 29 octobre 2026
+> Dernière mise à jour : 22 décembre 2026 (correction du chiffre de 81 %)
 
 ---
 
@@ -13,12 +13,14 @@
 | Part de l'emploi à Kinshasa dans l'informel | **70 %** | Pollet et al. 2017 |
 | MPME = % des entreprises formelles | **90 %** | MicroSave 2025 |
 | MPME = % de l'emploi total | **95 %** | MicroSave 2025 |
-| MPME ayant amorcé une digitalisation | **51 %** | MicroSave 2025 |
-| Utilisant des outils pour optimiser ventes/achats | **6 %** | MicroSave 2025 |
-| Utilisant un logiciel de gestion des stocks | **19 %** | MicroSave 2025 |
+| MPME ayant amorcé une digitalisation | **51 %** (46 % chez les micro-entreprises) | MicroSave 2025 |
+| Solutions de chaîne logistique, parmi les MPME déjà numérisées | **6 %** | MicroSave 2025 |
+| Logiciel de gestion des stocks, parmi les **462 MPME déjà numérisées** (pas les 914) | **19 %** | MicroSave 2025 |
 | Ayant du mal à collecter/organiser leurs données | **57 %** | MicroSave 2025 |
 
-**Signal principal** : 81 % du marché cible n'a pas encore d'outil de gestion des stocks. C'est la lacune la plus béante.
+**Signal principal (corrigé le 22/12/2026)** : même parmi les MPME qui ont déjà commencé à se numériser, seules 19 % ont un logiciel de stock. On ne peut **pas** en déduire que « 81 % du marché cible » n'a pas d'outil de stock : ce chiffre, utilisé auparavant, était mal fondé. Ne pas l'employer en pitch.
+
+> Biais de l'échantillon MicroSave : collecte en partie en ligne via des incubateurs et la FEC ; 69 % des répondants sont formellement enregistrés (78 % à Kinshasa). Il ne représente pas le petit commerce informel. Détail et sources : `strategies/marche/dimensionnement-rdc.md` (dossier projet, hors dépôt).
 
 ---
 
@@ -64,7 +66,7 @@
 
 **Levier ELMES-TEKA** : Alertes seuil critique + décrement automatique à chaque vente + inventaire périodique.
 
-**Donnée** : Seuls **19 %** des MPME enquêtées disposent d'un logiciel de gestion des stocks. C'est le module le moins équipé — et donc le plus différenciateur.
+**Donnée** : Parmi les MPME **déjà numérisées** de l'enquête, seules **19 %** disposent d'un logiciel de gestion des stocks. C'est le module le moins équipé, et donc le plus différenciateur.
 
 ---
 

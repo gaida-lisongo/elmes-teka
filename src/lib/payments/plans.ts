@@ -1,6 +1,6 @@
 export const PLANS = {
-  STARTER: { name: "Starter", annualUsd: 50, features: ["Ventes, factures et stocks", "Clients, créances et dettes", "Dépenses, entrées et sorties d'argent", "Une boutique"] },
-  BUSINESS: { name: "Business", annualUsd: 120, features: ["Toutes les fonctions Starter", "Jusqu'à 5 boutiques", "Analyses et exports Excel", "Dossier de financement"] },
+  STARTER: { name: "Starter", annualUsd: 100, features: ["Ventes, factures et stocks", "Clients, créances et dettes", "Dépenses, entrées et sorties d'argent", "Une boutique"] },
+  BUSINESS: { name: "Business", annualUsd: 170, features: ["Toutes les fonctions Starter", "Jusqu'à 5 boutiques", "Analyses et exports Excel", "Dossier de financement"] },
   PREMIUM: { name: "Premium", annualUsd: 200, features: ["Toutes les fonctions Business", "Boutiques illimitées", "Le Conseiller, avec 100 crédits à l'activation"] },
 } as const;
 export type Plan = keyof typeof PLANS;

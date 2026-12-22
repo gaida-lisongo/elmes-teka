@@ -12,7 +12,7 @@ Trois équipes sont actives pour cette livraison, sous coordination de l'agent p
 
 ## Contrat produit
 
-- Starter : 50 USD ; Business : 120 USD ; Premium : 200 USD.
+- Starter : 100 USD ; Business : 170 USD ; Premium : 200 USD (voir `src/lib/payments/plans.ts`).
 - Dans l'architecture actuelle, tarif par exercice comptable calendaire ; l'échéance doit être visible avant paiement. Aucun renouvellement tacite ou douze mois glissants à promettre.
 - Codes promo et parrainage restent dans le parcours existant.
 - Upgrade uniquement vers une formule supérieure, avec prix calculé côté serveur et activation après confirmation fournisseur.

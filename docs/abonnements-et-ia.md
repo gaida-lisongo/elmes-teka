@@ -2,7 +2,7 @@
 
 ## État de cette livraison
 
-Starter 50 USD, Business 120 USD, Premium 200 USD par exercice comptable. Les exercices restent calendaires comme dans le code existant : ce n'est pas encore un abonnement glissant de douze mois. Les anciens exercices sans formule sont interprétés Starter. Aucun document de production n'a été migré.
+Starter 100 USD, Business 170 USD, Premium 200 USD par exercice comptable (prix fixés dans `src/lib/payments/plans.ts`). Les exercices restent calendaires comme dans le code existant : ce n'est pas encore un abonnement glissant de douze mois. Les anciens exercices sans formule sont interprétés Starter. Aucun document de production n'a été migré.
 
 Le catalogue est partagé entre le site et la souscription. Codes promo et parrainage sont conservés à la création et appliqués au tarif du pack. L'upgrade conserve la date de fin et facture en USD la différence des tarifs catalogue multipliée par la fraction restante de l'exercice. Les remises initiales ne sont pas reconduites sur cette différence. Exemple à mi-exercice : Starter → Business = 35 USD ; Starter → Premium = 75 USD. Pas de downgrade ni de remboursement dans cette livraison.
 

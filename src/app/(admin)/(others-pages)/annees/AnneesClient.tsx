@@ -972,8 +972,8 @@ export default function AnneesClient({ initialPlan, openCreate = false, initialD
               }}
               className={selectClass}
             >
-              <option value="BUSINESS">Business — 120 USD/an</option>
-              <option value="PREMIUM">Premium — 200 USD/an</option>
+              <option value="BUSINESS">Business — {PLANS.BUSINESS.annualUsd} USD/an</option>
+              <option value="PREMIUM">Premium — {PLANS.PREMIUM.annualUsd} USD/an</option>
             </select>
           </div>
           <div className="rounded-[20px] bg-brand-25 px-4 py-3 text-sm ring-1 ring-inset ring-brand-100 dark:bg-brand-500/10 dark:ring-brand-400/20">

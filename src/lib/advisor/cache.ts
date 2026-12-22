@@ -37,7 +37,7 @@ export const REDIS_TIMEOUT_MS = 1_500;
 /** Le compteur porte le jour dans sa clé : l'expiration ne sert qu'à le nettoyer. */
 const COUNTER_TTL_SECONDS = 48 * 60 * 60;
 
-async function withTimeout<T>(promise: Promise<T>): Promise<T> {
+export async function withTimeout<T>(promise: Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([

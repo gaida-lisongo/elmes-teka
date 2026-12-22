@@ -1,11 +1,13 @@
 "use server";
 
 import { checkAdvisorAccess, type AdvisorAccess } from "@/lib/advisor/access";
-import { CONTEXT_TTL_MS, RECOMMENDATIONS_TTL_MS, TtlCache, dailyLimit, takeDailyCall, tenantKey } from "@/lib/advisor/cache";
+import { CONTEXT_TTL_MS, RECOMMENDATIONS_TTL_MS, SharedCache, dailyLimit, takeDailyCall } from "@/lib/advisor/cache";
 import { buildAdvisorContext } from "@/lib/advisor/context";
+import { debitCredits } from "@/lib/advisor/credits";
 import { buildFormattedContext, type FormattedContext } from "@/lib/advisor/format";
 import { loadPlaybook } from "@/lib/advisor/playbooks";
 import { NOT_CONFIGURED_MESSAGE, UNAVAILABLE_MESSAGE, advisorComplete, isAdvisorConfigured, type LlmResult } from "@/lib/advisor/llm";
+import { revalidatePath } from "next/cache";
 import {
   RECOMMENDATIONS_FORMAT_INSTRUCTION,
   RECOMMENDATIONS_SCHEMA,
@@ -13,14 +15,14 @@ import {
   type Recommendation,
 } from "@/lib/advisor/recommendations";
 import { BASE_INSTRUCTION, MAX_HISTORY_MESSAGES, MAX_MESSAGE_CHARS, getAdvisorRole, type AdvisorRoleDef } from "@/lib/advisor/roles";
-import { deductCredits } from "./credits.actions";
 import type { ActionResponse } from "./annees.actions";
 
 /*
  * Actions du Conseiller. Chaque action : (1) vérifie session patron + Premium côté serveur, (2) construit le
  * contexte côté serveur avec le tenant de la session, (3) appelle le modèle sans jamais lever d'exception,
  * (4) ne facture les crédits qu'après une réponse réussie. Le conseiller ne fait aucune écriture métier.
- * Économie de crédit OpenRouter : contexte en cache 10 min, recommandations en cache 6 h, plafond d'appels par jour.
+ * Économie de crédit OpenRouter : contexte en cache 10 min, recommandations en cache 6 h, plafond d'appels par jour
+ * (Redis partagé, repli mémoire : lib/advisor/cache.ts).
  */
 
 export interface ChatMessage {
@@ -32,8 +34,8 @@ const COST = { recommendations: 5, chat: 2, dossier: 10 } as const;
 const MAX_TOKENS = { recommendations: 1600, chat: 1000, dossier: 2000 } as const;
 const FAIL = (message: string) => ({ success: false as const, message });
 
-const contextCache = new TtlCache<FormattedContext>(CONTEXT_TTL_MS);
-const recommendationsCache = new TtlCache<Recommendation[]>(RECOMMENDATIONS_TTL_MS);
+const contextCache = new SharedCache<FormattedContext>("context", CONTEXT_TTL_MS);
+const recommendationsCache = new SharedCache<Recommendation[]>("reco", RECOMMENDATIONS_TTL_MS);
 
 function failureMessage(r: Extract<LlmResult, { ok: false }>): string {
   return r.reason === "not_configured" ? NOT_CONFIGURED_MESSAGE : UNAVAILABLE_MESSAGE;
@@ -55,11 +57,10 @@ async function prepare(roleId: string, cost: number): Promise<Prepared> {
 }
 
 async function contextFor(tenantId: string, role: NonNullable<ReturnType<typeof getAdvisorRole>>): Promise<FormattedContext> {
-  const key = tenantKey(tenantId, role.id);
-  const hit = contextCache.get(key);
+  const hit = await contextCache.get(tenantId, role.id);
   if (hit) return hit.value;
   const formatted = buildFormattedContext(await buildAdvisorContext(tenantId), role);
-  contextCache.set(key, formatted);
+  await contextCache.set(tenantId, role.id, formatted);
   return formatted;
 }
 
@@ -70,14 +71,26 @@ function systemFor(role: NonNullable<ReturnType<typeof getAdvisorRole>>, task: s
 
 /** Appel du modèle sous le plafond quotidien du tenant. */
 async function callModel(tenantId: string, req: Parameters<typeof advisorComplete>[0]): Promise<LlmResult | "limit"> {
-  if (!takeDailyCall(tenantId)) return "limit";
+  if (!(await takeDailyCall(tenantId))) return "limit";
   return advisorComplete(req);
 }
 
 const LIMIT_MESSAGE = () => `Limite quotidienne atteinte (${dailyLimit()} demandes par jour). Le conseiller sera de nouveau disponible demain.`;
 
-async function charge(anneeId: string, cost: number) {
-  try { await deductCredits(anneeId, cost); } catch { /* la réponse est déjà donnée : on ne la perd pas */ }
+const SPENT_MESSAGE = "Crédits insuffisants : ils viennent d'être utilisés par une autre demande. Rien n'a été débité.";
+
+/**
+ * Débit après une réponse réussie. false : le solde ne suffit plus, la réponse n'est pas livrée.
+ * Une erreur de base ne fait pas perdre la réponse déjà obtenue.
+ */
+async function charge(access: Extract<AdvisorAccess, { ok: true }>, cost: number): Promise<boolean> {
+  try {
+    if (!(await debitCredits(access.tenantId, access.anneeId, cost))) return false;
+    revalidatePath("/advisor");
+  } catch (error) {
+    console.error("[ADVISOR] débit des crédits impossible", error);
+  }
+  return true;
 }
 
 export async function getRecommendations(
@@ -90,9 +103,8 @@ export async function getRecommendations(
     const role = getAdvisorRole(roleId);
     if (!role) return FAIL("Rôle inconnu.");
 
-    const key = tenantKey(access.tenantId, role.id);
     if (!refresh) {
-      const hit = recommendationsCache.get(key);
+      const hit = await recommendationsCache.get(access.tenantId, role.id);
       if (hit) return { success: true, message: "Recommandations en mémoire.", data: { recommendations: hit.value, cached: true, generatedAt: new Date(hit.at).toISOString() } };
     }
 
@@ -111,8 +123,8 @@ export async function getRecommendations(
       parsed = parseRecommendations(r.text, context.texts)?.recommendations ?? null;
     }
     if (!parsed) return FAIL("Le conseiller n'a pas pu formuler de recommandations exploitables. Réessayez dans un instant.");
-    recommendationsCache.set(key, parsed);
-    await charge(p.access.anneeId, COST.recommendations);
+    if (!(await charge(p.access, COST.recommendations))) return FAIL(SPENT_MESSAGE);
+    await recommendationsCache.set(p.access.tenantId, p.role.id, parsed);
     return { success: true, message: "Recommandations générées.", data: { recommendations: parsed, cached: false, generatedAt: new Date().toISOString() } };
   } catch {
     return FAIL(UNAVAILABLE_MESSAGE);
@@ -149,7 +161,7 @@ export async function sendChatMessage(
     const r = await callModel(p.access.tenantId, { kind: "chat", system, context: context.text, messages, maxTokens: MAX_TOKENS.chat });
     if (r === "limit") return FAIL(LIMIT_MESSAGE());
     if (!r.ok) return FAIL(failureMessage(r));
-    await charge(p.access.anneeId, COST.chat);
+    if (!(await charge(p.access, COST.chat))) return FAIL(SPENT_MESSAGE);
     return { success: true, message: "Réponse générée.", data: { reply: r.text } };
   } catch {
     return FAIL(UNAVAILABLE_MESSAGE);
@@ -169,7 +181,7 @@ export async function generateEnrichedDossier(): Promise<ActionResponse<{ dossie
     });
     if (r === "limit") return FAIL(LIMIT_MESSAGE());
     if (!r.ok) return FAIL(failureMessage(r));
-    await charge(p.access.anneeId, COST.dossier);
+    if (!(await charge(p.access, COST.dossier))) return FAIL(SPENT_MESSAGE);
     return {
       success: true,
       message: "Dossier généré.",

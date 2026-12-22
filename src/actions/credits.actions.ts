@@ -49,46 +49,6 @@ export async function getCreditsBalance(anneeId: string): Promise<CreditsBalance
   };
 }
 
-export async function deductCredits(
-  anneeId: string,
-  amount: number,
-): Promise<ActionResponse> {
-  const session = await getTenantSession();
-  if (!session) return { success: false, message: "Non autorisé." };
-  if (!(await getSubscriptionState(session.tenantId)).active) return { success: false, message: SUBSCRIPTION_REQUIRED_MESSAGE };
-
-  await connectToDb();
-
-  if (!Types.ObjectId.isValid(anneeId)) {
-    return { success: false, message: "Exercice invalide." };
-  }
-
-  const annee = await Annee.findOne({
-    _id: anneeId,
-    tenantId: session.tenantId,
-    plan: "PREMIUM",
-  })
-    .select("aiCredits")
-    .lean();
-
-  if (!annee) return { success: false, message: "Exercice Premium introuvable." };
-
-  const credits = annee.aiCredits;
-  const remaining = credits ? credits.total - credits.used : 0;
-
-  if (remaining < amount) {
-    return { success: false, message: `Crédits insuffisants (${remaining} restants, ${amount} requis).` };
-  }
-
-  await Annee.updateOne(
-    { _id: anneeId, tenantId: session.tenantId },
-    { $inc: { "aiCredits.used": amount } },
-  );
-
-  revalidatePath("/advisor");
-  return { success: true, message: `${amount} crédit(s) déduit(s).`, data: undefined };
-}
-
 /** Délai avant de pouvoir lancer une autre recharge tant que la précédente attend (évite un double prélèvement). */
 const PENDING_RETRY_DELAY_MS = 5 * 60 * 1000;
 

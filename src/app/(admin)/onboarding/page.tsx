@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { getTenantSession } from "@/lib/auth/require-tenant";
+import { PLANS } from "@/lib/payments/plans";
 import Annee from "@/lib/models/Annee";
 import Product from "@/lib/models/Product";
 import { Saler, Tenant } from "@/lib/models/User";
@@ -31,6 +32,7 @@ export default async function OnboardingPage() {
 
   return (
     <OnboardingClient
+      startingPriceUsd={Math.min(...Object.values(PLANS).map((p) => p.annualUsd))}
       initialActivity={activity}
       initialProducts={products.map((p) => ({ id: p._id.toString(), designation: p.designation, categorie: p.categorie }))}
       initialAgents={salers.map((a) => {

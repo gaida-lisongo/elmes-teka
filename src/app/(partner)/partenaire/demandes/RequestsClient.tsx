@@ -1,27 +1,32 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 
 import { respondToShare } from "@/actions/partner-portal.actions";
 import type { PartnerShareRow } from "@/lib/partners/portal-data";
 import TextArea from "@/components/form/input/TextArea";
-import { Avatar, Empty, PageHeader, Panel, Segmented, StatusPill, cx, list, pillButton } from "@/components/console/ui";
+import { Avatar, Empty, InlineStat, PageHeader, Panel, Segmented, StatusPill, cx, list, pillButton } from "@/components/console/ui";
 import { SHARE_STATUS_TONE, showDate } from "@/components/partner/share-ui";
 import { Drawer } from "@/components/ui/drawer";
-import { BellIcon } from "@/icons";
-import { SHARE_SCOPE_LABELS, SHARE_STATUS_LABELS } from "@/lib/partners/sharing";
+import { BellIcon, CheckCircleIcon } from "@/icons";
+import { SHARE_SCOPES, SHARE_SCOPE_LABELS, SHARE_STATUS_LABELS } from "@/lib/partners/sharing";
 
 type Filter = "EN_ATTENTE" | "TOUTES";
+const noSubscribe = () => () => {};
 
 /** Boîte des demandes d'accompagnement : accepter ou refuser. Rien du dossier n'est visible avant l'acceptation. */
-export default function RequestsClient({ shares }: { shares: PartnerShareRow[] }) {
+export default function RequestsClient({ shares, initialSelectedId = null }: { shares: PartnerShareRow[]; initialSelectedId?: string | null }) {
   const router = useRouter();
-  const [filter, setFilter] = useState<Filter>("EN_ATTENTE");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Sans demande à traiter, on montre directement l'historique plutôt qu'un écran vide.
+  const [filter, setFilter] = useState<Filter>(() => (shares.some((s) => s.status === "EN_ATTENTE") ? "EN_ATTENTE" : "TOUTES"));
+  const [selectedId, setSelectedId] = useState<string | null>(initialSelectedId);
   const [note, setNote] = useState("");
   const [confirmRefuse, setConfirmRefuse] = useState(false);
   const [busy, setBusy] = useState(false);
+  // La fiche passe par un portail : ouverte depuis l'adresse, elle doit attendre la fin de l'hydratation.
+  const mounted = useSyncExternalStore(noSubscribe, () => true, () => false);
   const [error, setError] = useState("");
 
   const pendingCount = shares.filter((s) => s.status === "EN_ATTENTE").length;
@@ -52,9 +57,15 @@ export default function RequestsClient({ shares }: { shares: PartnerShareRow[] }
         crumbs={[{ label: "Espace partenaire", href: "/partenaire" }, { label: "Demandes" }]}
         title="Demandes d'accompagnement"
         subtitle="Un commerçant vous demande d'examiner son dossier de financement. Acceptez pour le consulter en lecture seule, ou refusez."
+        aside={
+          <>
+            <InlineStat icon={<BellIcon aria-hidden="true" />} label="En attente" value={pendingCount} />
+            <InlineStat icon={<CheckCircleIcon aria-hidden="true" />} label="Partages ouverts" value={shares.filter((s) => s.status === "ACCEPTE").length} />
+          </>
+        }
       />
 
-      <Panel index={1} title="Boîte de réception" subtitle={`${pendingCount} en attente`}>
+      <Panel index={1} title="Boîte de réception" subtitle="Ouvrez une demande pour voir ce qui serait partagé avec vous.">
         <div className="mb-4">
           <Segmented<Filter>
             value={filter}
@@ -81,14 +92,17 @@ export default function RequestsClient({ shares }: { shares: PartnerShareRow[] }
                   </div>
                   <StatusPill tone={SHARE_STATUS_TONE[s.status]}>{SHARE_STATUS_LABELS[s.status]}</StatusPill>
                 </div>
-                <p className={cx("mt-3 text-[11px]", s.status === "EN_ATTENTE" ? "text-white/70" : "text-gray-500 dark:text-gray-400")}>Reçue le {showDate(s.requestedAt)} · partage de {s.durationMonths} mois</p>
+                {s.message && <p className={cx("mt-3 line-clamp-2 text-sm", s.status === "EN_ATTENTE" ? "text-white/90" : "text-gray-700 dark:text-gray-300")}>« {s.message} »</p>}
+                <p className={cx("mt-auto pt-3 text-[11px]", s.status === "EN_ATTENTE" ? "text-white/70" : "text-gray-500 dark:text-gray-400")}>
+                  Reçue le {showDate(s.requestedAt)} · partage de {s.durationMonths} mois · {s.scopes.length} sections sur {SHARE_SCOPES.length}
+                </p>
               </li>
             ))}
           </ul>
         )}
       </Panel>
 
-      <Drawer isOpen={selected !== null} onClose={close} loading={busy} title={selected?.tenantName ?? "Demande"} description="Demande d'accompagnement financier">
+      <Drawer isOpen={mounted && selected !== null} onClose={close} loading={busy} title={selected?.tenantName ?? "Demande"} description="Demande d'accompagnement financier">
         {selected && (
           <div className="space-y-5">
             <div className="rounded-2xl bg-gray-50 p-4 dark:bg-white/[0.03]">
@@ -112,6 +126,13 @@ export default function RequestsClient({ shares }: { shares: PartnerShareRow[] }
             </div>
             {selected.status !== "EN_ATTENTE" && (
               <div className="flex items-center gap-2"><StatusPill tone={SHARE_STATUS_TONE[selected.status]}>{SHARE_STATUS_LABELS[selected.status]}</StatusPill>{selected.expiresAt && selected.status === "ACCEPTE" && <span className="text-xs text-gray-500">jusqu&apos;au {showDate(selected.expiresAt)}</span>}</div>
+            )}
+            {selected.status === "ACCEPTE" && (
+              <div className="flex flex-wrap gap-2">
+                {selected.anneeIds.map((id, i) => (
+                  <Link key={id} href={`/partenaire/dossiers/${selected.id}/${id}`} className={cx(pillButton.primary, "!pl-5")}>Ouvrir : {selected.anneeLabels[i]}</Link>
+                ))}
+              </div>
             )}
             {selected.status === "EN_ATTENTE" && !confirmRefuse && (
               <>

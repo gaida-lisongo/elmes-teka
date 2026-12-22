@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { Avatar, Empty, PageHeader, Panel, StatusPill, list } from "@/components/console/ui";
-import { SHARE_STATUS_TONE, ScopePills, showDate } from "@/components/partner/share-ui";
-import { FolderIcon } from "@/icons";
+import { Avatar, Empty, InlineStat, PageHeader, Panel, StatusPill, list, pillButton } from "@/components/console/ui";
+import SharedDossierCard from "@/components/partner/SharedDossierCard";
+import { SHARE_STATUS_TONE } from "@/components/partner/share-ui";
+import { CheckCircleIcon, FolderIcon } from "@/icons";
 import { getPartnerSession } from "@/lib/auth/partner-session";
-import { loadPartnerShares } from "@/lib/partners/portal-data";
+import { loadPartnerLastViews, loadPartnerShares } from "@/lib/partners/portal-data";
 import { SHARE_STATUS_LABELS } from "@/lib/partners/sharing";
 
 export const metadata: Metadata = { title: "Dossiers partagés | Espace partenaire" };
@@ -16,44 +17,37 @@ export const dynamic = "force-dynamic";
 export default async function PartnerDossiersPage() {
   const session = await getPartnerSession();
   if (!session) redirect("/signin");
-  const shares = (await loadPartnerShares(session.partnerId)).filter((s) => s.status === "ACCEPTE" || s.status === "REVOQUE" || s.status === "EXPIRE");
-  const open = shares.filter((s) => s.status === "ACCEPTE");
-  const closed = shares.filter((s) => s.status !== "ACCEPTE");
+  const [all, lastViews] = await Promise.all([loadPartnerShares(session.partnerId), loadPartnerLastViews(session.partnerId)]);
+  const open = all
+    .filter((s) => s.status === "ACCEPTE")
+    .sort((a, b) => Number(!!lastViews[a.id]) - Number(!!lastViews[b.id]) || (a.expiresAt ?? "").localeCompare(b.expiresAt ?? ""));
+  const closed = all.filter((s) => s.status === "REVOQUE" || s.status === "EXPIRE");
+  const unread = open.filter((s) => !lastViews[s.id]).length;
 
   return (
     <div className="space-y-5 sm:space-y-6">
       <PageHeader
         crumbs={[{ label: "Espace partenaire", href: "/partenaire" }, { label: "Dossiers partagés" }]}
         title="Dossiers partagés"
-        subtitle="Lecture seule, exercice par exercice, limitée à ce que le commerçant a consenti. Chaque consultation est enregistrée."
+        subtitle="Lecture seule, exercice par exercice, limitée à ce que le commerçant a consenti."
+        aside={
+          <>
+            <InlineStat icon={<FolderIcon aria-hidden="true" />} label="Ouverts" value={open.length} />
+            <InlineStat icon={<CheckCircleIcon aria-hidden="true" />} label="Jamais consultés" value={unread} />
+          </>
+        }
       />
-      <Panel index={1} title="Partages ouverts" subtitle={`${open.length} dossier${open.length > 1 ? "s" : ""}`}>
+      <Panel index={1} title="Partages ouverts" subtitle="Les dossiers jamais ouverts en premier.">
         {open.length === 0 ? (
-          <Empty icon={<FolderIcon />} title="Aucun dossier partagé" hint="Acceptez une demande pour consulter le dossier de financement du commerçant." />
+          <Empty
+            icon={<FolderIcon aria-hidden="true" />}
+            title="Aucun dossier partagé"
+            hint="Acceptez une demande pour consulter le dossier de financement du commerçant."
+            action={<Link href="/partenaire/demandes" className={`${pillButton.primary} !pl-5`}>Voir les demandes</Link>}
+          />
         ) : (
           <ul className={list.grid}>
-            {open.map((s) => (
-              <li key={s.id} className="flex flex-col rounded-[20px] bg-gray-50 p-4 dark:bg-white/[0.03]">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <Avatar name={s.tenantName} seed={s.id} />
-                    <div className="min-w-0">
-                      <p className="truncate text-[15px] text-gray-900 dark:text-white">{s.tenantName}</p>
-                      <p className={list.sub}>Jusqu&apos;au {s.expiresAt ? showDate(s.expiresAt) : "—"}</p>
-                    </div>
-                  </div>
-                  <StatusPill tone={SHARE_STATUS_TONE[s.status]}>{SHARE_STATUS_LABELS[s.status]}</StatusPill>
-                </div>
-                <div className="mt-3"><ScopePills scopes={s.scopes} /></div>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {s.anneeIds.map((id, i) => (
-                    <Link key={id} href={`/partenaire/dossiers/${s.id}/${id}`} className="inline-flex min-h-11 items-center rounded-full bg-brand-500 px-4 text-sm text-white transition hover:bg-brand-600">
-                      {s.anneeLabels[i]}
-                    </Link>
-                  ))}
-                </div>
-              </li>
-            ))}
+            {open.map((s) => <SharedDossierCard key={s.id} share={s} lastViewedAt={lastViews[s.id]} />)}
           </ul>
         )}
       </Panel>
@@ -61,12 +55,15 @@ export default async function PartnerDossiersPage() {
         <Panel index={2} title="Partages terminés" subtitle="Révoqués ou expirés : plus aucun accès.">
           <ul className={list.grid}>
             {closed.map((s) => (
-              <li key={s.id} className="rounded-[20px] bg-gray-50 p-4 opacity-80 dark:bg-white/[0.03]">
-                <div className="flex items-start justify-between gap-3">
-                  <p className="truncate text-[15px] text-gray-900 dark:text-white">{s.tenantName}</p>
-                  <StatusPill tone={SHARE_STATUS_TONE[s.status]}>{SHARE_STATUS_LABELS[s.status]}</StatusPill>
+              <li key={s.id} className="flex items-center justify-between gap-3 rounded-[20px] bg-gray-50 p-4 dark:bg-white/[0.03]">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="opacity-60"><Avatar name={s.tenantName} seed={s.id} /></span>
+                  <div className="min-w-0">
+                    <p className="truncate text-[15px] text-gray-600 dark:text-gray-300">{s.tenantName}</p>
+                    <p className={list.sub}>{s.anneeLabels.join(", ")}</p>
+                  </div>
                 </div>
-                <p className={`${list.sub} mt-1`}>{s.anneeLabels.join(", ")}</p>
+                <StatusPill tone={SHARE_STATUS_TONE[s.status]}>{SHARE_STATUS_LABELS[s.status]}</StatusPill>
               </li>
             ))}
           </ul>

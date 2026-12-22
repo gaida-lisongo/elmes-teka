@@ -8,9 +8,10 @@ import RequestsClient from "./RequestsClient";
 export const metadata: Metadata = { title: "Demandes | Espace partenaire" };
 export const dynamic = "force-dynamic";
 
-export default async function PartnerRequestsPage() {
+export default async function PartnerRequestsPage({ searchParams }: { searchParams: Promise<{ demande?: string }> }) {
   const session = await getPartnerSession();
   if (!session) redirect("/signin");
-  const shares = await loadPartnerShares(session.partnerId);
-  return <RequestsClient shares={shares} />;
+  const [shares, { demande }] = await Promise.all([loadPartnerShares(session.partnerId), searchParams]);
+  // « ?demande= » ouvre la fiche depuis l'accueil ; seul un identifiant présent dans la liste de CE partenaire a un effet.
+  return <RequestsClient shares={shares} initialSelectedId={demande ?? null} />;
 }

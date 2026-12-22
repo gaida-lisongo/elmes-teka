@@ -16,7 +16,9 @@ const selectCls =
   "h-11 w-full appearance-none rounded-lg border border-gray-300 bg-white px-3.5 text-sm text-gray-800 focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-400 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90";
 
 /** Simulateur de crédit : calcul côté client avec la fonction pure `simulateLoan` du moteur. */
-export default function LoanSimulator({ dossier }: { dossier: CreditDossier }) {
+export default function LoanSimulator({ dossier, audience = "tenant" }: { dossier: CreditDossier; audience?: "tenant" | "partner" }) {
+  // Le même simulateur sert au commerçant et à l'institution : seuls les libellés changent.
+  const whose = audience === "partner" ? "la capacité du commerçant" : "votre capacité";
   const cur = dossier.currency;
   const loan = dossier.params.loan;
   const capacity = dossier.household.capacity.capacity;
@@ -39,7 +41,7 @@ export default function LoanSimulator({ dossier }: { dossier: CreditDossier }) {
   const ratio = sim && capacity && capacity > 0 ? sim.installment / capacity : null;
 
   return (
-    <Panel index={13} title="Simulateur de crédit" subtitle="Testez un montant, une durée et un taux : l'échéance est comparée à votre capacité.">
+    <Panel index={13} title="Simulateur de crédit" subtitle={`Testez un montant, une durée et un taux : l'échéance est comparée à ${whose}.`}>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <div>
           <Label htmlFor="sim-amount">{`Montant (${cur})`}</Label>
@@ -85,14 +87,14 @@ export default function LoanSimulator({ dossier }: { dossier: CreditDossier }) {
               <>
                 <div className="flex items-center justify-between gap-3 text-sm">
                   <span className={ratio <= 1 ? "text-success-700 dark:text-success-400" : "text-error-700 dark:text-error-400"}>
-                    {ratio <= 1 ? "Échéance dans votre capacité" : "Échéance au-dessus de votre capacité"}
+                    {ratio <= 1 ? `Échéance dans ${whose}` : `Échéance au-dessus de ${whose}`}
                   </span>
                   <span className="num text-gray-900 dark:text-white">{pct(ratio, 0)}</span>
                 </div>
                 <div className="mt-2">
                   <ProgressLine percent={Math.min(100, ratio * 100)} tone={ratio <= 1 ? "success" : "error"} />
                 </div>
-                <p className="mt-2 text-xs text-gray-600 dark:text-gray-300">Échéance divisée par la capacité mensuelle. Au-delà de 100 %, vous risquez de ne pas pouvoir rembourser.</p>
+                <p className="mt-2 text-xs text-gray-600 dark:text-gray-300">Échéance divisée par la capacité mensuelle. Au-delà de 100 %, {audience === "partner" ? "le remboursement est à risque" : "vous risquez de ne pas pouvoir rembourser"}.</p>
               </>
             )}
           </div>

@@ -41,7 +41,7 @@ export default async function SharedDossierPage({
             icon={<LockIcon />}
             title={result.message}
             hint="Seuls les dossiers dont le commerçant a accepté le partage, pour la durée et les exercices choisis, sont consultables."
-            action={<Link href="/partenaire/dossiers" className={pillButton.primary}>Retour aux dossiers</Link>}
+            action={<Link href="/partenaire/dossiers" className={`${pillButton.primary} !pl-5`}>Retour aux dossiers</Link>}
           />
         </Panel>
       </div>

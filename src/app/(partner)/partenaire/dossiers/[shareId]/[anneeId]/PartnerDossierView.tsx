@@ -23,6 +23,7 @@ const VERDICT: Record<RatioResult["verdict"], { tone: Tone; label: string }> = {
   bon: { tone: "success", label: "Bon" }, limite: { tone: "warning", label: "Limite" }, faible: { tone: "error", label: "Faible" }, indéfini: { tone: "neutral", label: "Indéfini" },
 };
 const SEVERITY: Record<Severity, Tone> = { info: "info", warning: "warning", critical: "error" };
+const SEVERITY_LABEL: Record<Severity, string> = { info: "Information", warning: "Attention", critical: "Important" };
 const CATEGORY_LABEL: Record<string, string> = { RENT: "Loyer", SALARY: "Salaires", UTILITIES: "Eau, électricité et internet", TRANSPORT: "Transport", TAX: "Taxes", OTHER: "Autres charges" };
 const COMPARATOR: Record<RatioResult["comparator"], string> = { ">": "supérieur à", ">=": "au moins", "<=": "au plus" };
 
@@ -94,20 +95,38 @@ export default function PartnerDossierView({
   const balanceActif: Array<[string, number]> = [["Liquidités", b.cash], ["Créances à encaisser", b.receivables], [b.stockValuedAtSalePrice ? "Stock (au prix de vente)" : "Stock (au coût d'achat)", b.stock], ["Immobilisations (valeur nette)", b.fixedAssets]];
   const balancePassif: Array<[string, number]> = [["Dettes à court terme", b.shortTermDebts], ["Dettes à long terme", b.longTermDebts], ["Fonds propres", b.equity]];
 
+
+  const coverage = dossier.guarantees.coverage;
+  const requiredCoverage = dossier.params.collateralCoverage;
+  const covered = coverage !== null && coverage >= requiredCoverage - 1e-6;
+  const severityOrder: Record<Severity, number> = { critical: 0, warning: 1, info: 2 };
+  const notices = [
+    // Les données manquantes figurent au PDF : on ne les montre à l'écran que si tout est partagé, comme lui.
+    ...(canExport ? dossier.dataQuality.missing.map((m) => ({ key: `m-${m.field}`, severity: m.severity, message: `Donnée manquante : ${m.field}. ${m.impact}` })) : []),
+    ...dossier.signals.map((sg) => ({ key: sg.code, severity: sg.severity, message: sg.message })),
+  ].sort((x, y) => severityOrder[x.severity] - severityOrder[y.severity]);
+  const sections: Array<{ id: string; label: string }> = [
+    { id: "resultats", label: "Résultats" }, { id: "bilan", label: "Bilan" }, { id: "ratios", label: "Ratios" },
+    { id: "garanties", label: "Garanties" }, { id: "menage", label: "Ménage" }, { id: "simulateur", label: "Simulateur" },
+  ];
+  const notShared = <span className="text-gray-400">Non partagé</span>;
+  // Les montants en francs sont longs : on réduit le chiffre des cartes pour qu'il ne soit jamais tronqué.
+  const figure = (v: React.ReactNode) => (cur === "CDF" ? <span className="text-[26px] xl:text-[23px] 2xl:text-[30px]">{v}</span> : v);
+
   return (
     <div className="space-y-5 sm:space-y-6">
       <PageHeader
         crumbs={[{ label: "Espace partenaire", href: "/partenaire" }, { label: "Dossiers partagés", href: "/partenaire/dossiers" }, { label: tenantName }]}
-        eyebrow={`${anneeLabel} · lecture seule${expiresAt ? ` · partage jusqu'au ${showDate(expiresAt)}` : ""}`}
+        eyebrow={`Dossier de financement · ${anneeLabel} · lecture seule`}
         title={tenantName}
-        subtitle="Dossier de financement partagé avec votre institution. Estimation indicative : la décision de crédit vous appartient."
+        subtitle={`${expiresAt ? `Partagé avec votre institution jusqu'au ${showDate(expiresAt)}. ` : ""}Estimation indicative : la décision de crédit vous appartient.`}
         actions={
           canExport ? (
             <a href={`/api/partner/dossier/${shareId}/${anneeId}/pdf?currency=${cur}&rate=${rate}`} className={pillButton.primary}>
               <span className={pillButton.primaryIcon}><DownloadIcon aria-hidden="true" /></span>Télécharger le PDF
             </a>
           ) : (
-            <span className="text-xs text-gray-500 dark:text-gray-400">PDF indisponible : toutes les sections ne sont pas partagées.</span>
+            <span className="max-w-xs text-xs text-gray-500 dark:text-gray-400">PDF indisponible : le commerçant n&apos;a pas partagé toutes les sections.</span>
           )
         }
       />
@@ -122,49 +141,100 @@ export default function PartnerDossierView({
         </form>
       </div>
 
-      {/* Résumé, capacité et montant recommandé */}
-      <section style={rise(1)} className="platform-rise relative overflow-hidden rounded-[26px] bg-gradient-to-br from-brand-500 via-[#1A5BB8] to-brand-800 p-6 text-white shadow-[0_24px_50px_-24px_rgba(18,74,153,0.7)] sm:p-8">
-        <span aria-hidden="true" className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/10" />
-        <div className="relative">
-          <StatusPill tone={STATUS_TONE[s.status].tone}>{STATUS_TONE[s.status].label}</StatusPill>
-          {showAmount ? (
-            <>
-              <p className="mt-5 text-base text-white/80">Montant recommandé</p>
-              <p className="num mt-1 text-[40px] font-light leading-none sm:text-[56px]"><Money amount={s.recommendedAmount ?? 0} currency={cur} /></p>
-              <p className="mt-4 text-base text-white/90">{`sur ${s.durationMonths} mois, échéance de `}<span className="num"><Money amount={s.installment ?? 0} currency={cur} /></span></p>
-              {constraintText[s.limitingConstraint] && <p className="mt-3 max-w-2xl text-sm text-white/80">{constraintText[s.limitingConstraint]}</p>}
-            </>
-          ) : (
-            <>
-              <p className="mt-5 text-base text-white/80">Montant recommandé</p>
-              <p className="mt-1 text-2xl font-light sm:text-3xl">{s.status === "INSUFFISANT" ? "Pas encore calculable" : s.status === "PROVISOIRE" ? "À confirmer" : "Aucun montant"}</p>
-              <p className="mt-3 max-w-2xl text-sm text-white/80">{dossier.recommendation.reason}</p>
-            </>
-          )}
-        </div>
-      </section>
+      {/* L'essentiel pour l'agent de crédit : montant finançable et garanties, côte à côte. */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <section style={rise(1)} className="platform-rise relative flex flex-col overflow-hidden rounded-[26px] bg-gradient-to-br from-brand-500 via-[#1A5BB8] to-brand-800 p-6 text-white shadow-[0_24px_50px_-24px_rgba(18,74,153,0.7)] sm:p-8 lg:col-span-8">
+          <span aria-hidden="true" className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/10" />
+          <div className="relative flex flex-1 flex-col">
+            <span className="self-start rounded-full bg-white dark:bg-brand-900"><StatusPill tone={STATUS_TONE[s.status].tone}>{STATUS_TONE[s.status].label}</StatusPill></span>
+            <p className="mt-5 text-base text-white/80">Montant finançable recommandé</p>
+            {showAmount ? (
+              <>
+                <p className="num mt-2 text-[34px] font-light leading-none sm:text-[56px]"><Money amount={s.recommendedAmount ?? 0} currency={cur} /></p>
+                {constraintText[s.limitingConstraint] && <p className="mt-4 max-w-2xl text-sm text-white/80">{constraintText[s.limitingConstraint]}</p>}
+                <dl className="mt-auto grid grid-cols-1 gap-2 pt-6 sm:grid-cols-3">
+                  {[
+                    { label: "Échéance mensuelle", value: <Money amount={s.installment ?? 0} currency={cur} /> },
+                    { label: "Durée", value: `${s.durationMonths} mois` },
+                    { label: "Part de la capacité utilisée", value: pct(s.installmentToCapacity, 0) },
+                  ].map((f) => (
+                    <div key={f.label} className="rounded-2xl bg-white/10 px-4 py-3 ring-1 ring-white/15">
+                      <dt className="text-xs text-white/70">{f.label}</dt>
+                      <dd className="num mt-1 text-xl font-light">{f.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </>
+            ) : (
+              <>
+                <p className="mt-2 text-3xl font-light sm:text-4xl">{s.status === "INSUFFISANT" ? "Pas encore calculable" : s.status === "PROVISOIRE" ? "À confirmer" : "Aucun montant"}</p>
+                <p className="mt-4 max-w-2xl text-sm text-white/80">
+                  {s.status === "PROVISOIRE" ? "Des informations essentielles manquent au dossier : voir les points à vérifier ci-dessous." : dossier.recommendation.reason}
+                </p>
+              </>
+            )}
+          </div>
+        </section>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard index={2} icon={<DollarLineIcon aria-hidden="true" />} label="CA mensuel retenu" value={has("RESULTATS") ? <Money amount={dossier.results.revenue.retained} currency={cur} /> : <span className="text-gray-400">Non partagé</span>} />
-        <StatCard index={3} icon={<PieChartIcon aria-hidden="true" />} label="Marge brute" value={has("RESULTATS") ? M(t.grossMargin) : <span className="text-gray-400">Non partagé</span>} hint={has("RESULTATS") && t.grossMargin !== null && rev > 0 ? `${pct(t.grossMargin / rev)} du CA` : undefined} />
-        <StatCard index={4} icon={<TaskIcon aria-hidden="true" />} label="Revenu disponible" value={M(hh.capacity.disposableIncome)} />
-        <StatCard index={5} icon={<BoltIcon aria-hidden="true" />} iconColor="success" label="Capacité de remboursement" value={M(hh.capacity.capacity)} hint={hh.capacity.capacity !== null ? "par mois" : undefined} />
+        <Panel index={2} className="lg:col-span-4" title="Garanties retenues" subtitle="Après décote.">
+          {!has("GARANTIES") ? (
+            <Empty icon={<LockIcon aria-hidden="true" />} title="Non partagées" hint="Le commerçant n'a pas inclus les garanties." />
+          ) : (
+            <div className="flex h-full flex-col">
+              <p className="num text-[34px] font-light leading-none text-gray-900 dark:text-white"><Money amount={dossier.guarantees.total} currency={cur} /></p>
+              {showAmount && coverage !== null && (
+                <div className="mt-4">
+                  <div className="mb-2 flex items-center justify-between gap-2 text-sm">
+                    <span className="text-gray-700 dark:text-gray-200">Couverture {pct(coverage, 0)}</span>
+                    <StatusPill tone={covered ? "success" : "warning"}>{`exigée ${pct(requiredCoverage, 0)}`}</StatusPill>
+                  </div>
+                  <ProgressLine percent={(coverage / requiredCoverage) * 100} tone={covered ? "success" : "warning"} />
+                </div>
+              )}
+              {dossier.guarantees.items.length === 0 ? (
+                <p className="mt-4 text-sm text-gray-500 dark:text-gray-400">Aucune garantie mobilisable déclarée.</p>
+              ) : (
+                <ul className="mt-4 space-y-2">
+                  {[...dossier.guarantees.items].sort((x, y) => y.value - x.value).slice(0, 3).map((g) => (
+                    <li key={`${g.kind}-${g.label}`} className="flex justify-between gap-3 rounded-2xl bg-gray-50 px-4 py-2.5 text-sm dark:bg-white/[0.03]">
+                      <span className="truncate text-gray-700 dark:text-gray-200">{g.label}</span>
+                      <span className="num shrink-0 text-gray-900 dark:text-white"><Money amount={g.value} currency={cur} /></span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <a href="#garanties" className="mt-auto inline-flex min-h-11 items-center self-start pt-2 text-sm text-brand-600 underline underline-offset-4 dark:text-brand-300">Voir le détail</a>
+            </div>
+          )}
+        </Panel>
       </div>
 
-      {dossier.signals.length > 0 && (
-        <Panel index={6} title="Signaux" subtitle="Points d'attention relevés par l'analyse.">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard index={3} icon={<DollarLineIcon aria-hidden="true" />} label="CA mensuel retenu" value={figure(has("RESULTATS") ? <Money amount={dossier.results.revenue.retained} currency={cur} /> : notShared)} />
+        <StatCard index={4} icon={<PieChartIcon aria-hidden="true" />} label="Marge brute" value={figure(has("RESULTATS") ? M(t.grossMargin) : notShared)} hint={has("RESULTATS") && t.grossMargin !== null && rev > 0 ? `${pct(t.grossMargin / rev)} du CA` : undefined} />
+        <StatCard index={5} icon={<TaskIcon aria-hidden="true" />} label="Revenu disponible" value={figure(M(hh.capacity.disposableIncome))} hint={hh.capacity.disposableIncome !== null ? "par mois" : undefined} />
+        <StatCard index={6} icon={<BoltIcon aria-hidden="true" />} iconColor="success" label="Capacité de remboursement" value={figure(M(hh.capacity.capacity))} hint={hh.capacity.capacity !== null ? "par mois" : undefined} />
+      </div>
+
+      {notices.length > 0 && (
+        <Panel index={7} title="Points à vérifier" subtitle="Relevés par l'analyse, les plus importants en premier.">
           <ul className="grid gap-2 md:grid-cols-2">
-            {dossier.signals.map((sg) => (
-              <li key={sg.code} className="flex items-start gap-3 rounded-2xl bg-gray-50 p-3.5 dark:bg-white/[0.03]">
-                <StatusPill tone={SEVERITY[sg.severity]} dot={false}><AlertIcon aria-hidden="true" className="h-3.5 w-3.5" /></StatusPill>
-                <p className="text-sm text-gray-700 dark:text-gray-200">{sg.message}</p>
+            {notices.map((n) => (
+              <li key={n.key} className="flex items-start gap-3 rounded-2xl bg-gray-50 p-3.5 dark:bg-white/[0.03]">
+                <StatusPill tone={SEVERITY[n.severity]} dot={false}><AlertIcon aria-hidden="true" className="h-3.5 w-3.5" /><span className="sr-only">{SEVERITY_LABEL[n.severity]}</span></StatusPill>
+                <p className="text-sm text-gray-700 dark:text-gray-200">{n.message}</p>
               </li>
             ))}
           </ul>
         </Panel>
       )}
 
+      <nav aria-label="Sections du dossier" className="flex flex-wrap gap-2">
+        {sections.map((sec) => <a key={sec.id} href={`#${sec.id}`} className={cx(pillButton.ghost, "!px-4")}>{sec.label}</a>)}
+      </nav>
+
       {/* Tableau de résultats */}
+      <div id="resultats" className="scroll-mt-24">
       {has("RESULTATS") ? (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
           <Panel className="lg:col-span-7" index={7} title="Tableau de résultats" subtitle="Montants mensuels et part du chiffre d'affaires.">
@@ -206,8 +276,10 @@ export default function PartnerDossierView({
           </Panel>
         </div>
       ) : <NotShared scope="RESULTATS" />}
+      </div>
 
       {/* Bilan */}
+      <div id="bilan" className="scroll-mt-24">
       {has("BILAN") ? (
         <Panel index={9} title="Bilan" subtitle="Situation du commerce à la date de référence.">
           <div className="grid gap-4 md:grid-cols-2">
@@ -218,15 +290,17 @@ export default function PartnerDossierView({
                   {col.rows.map(([label, value]) => (
                     <li key={label} className="flex justify-between gap-3 rounded-2xl bg-gray-50 px-4 py-3 text-sm dark:bg-white/[0.03]"><span className="text-gray-700 dark:text-gray-200">{label}</span><span className="num text-gray-900 dark:text-white"><Money amount={value} currency={cur} /></span></li>
                   ))}
-                  <li className="flex justify-between gap-3 rounded-2xl bg-brand-25 px-4 py-3 text-sm font-medium dark:bg-white/[0.06]"><span>Total {col.title.toLowerCase()}</span><span className="num"><Money amount={col.total} currency={cur} /></span></li>
+                  <li className="flex justify-between gap-3 rounded-2xl bg-brand-25 px-4 py-3 text-sm font-medium text-gray-900 dark:bg-white/[0.06] dark:text-white"><span>Total {col.title.toLowerCase()}</span><span className="num"><Money amount={col.total} currency={cur} /></span></li>
                 </ul>
               </div>
             ))}
           </div>
         </Panel>
       ) : <NotShared scope="BILAN" />}
+      </div>
 
       {/* Ratios */}
+      <div id="ratios" className="scroll-mt-24">
       {has("RATIOS") ? (
         <Panel index={10} title="Ratios" subtitle="Comparés aux seuils usuels des institutions.">
           {dossier.ratios.length === 0 ? <Empty icon={<PieChartIcon aria-hidden="true" />} title="Aucun ratio calculable" /> : (
@@ -242,8 +316,10 @@ export default function PartnerDossierView({
           )}
         </Panel>
       ) : <NotShared scope="RATIOS" />}
+      </div>
 
       {/* Garanties */}
+      <div id="garanties" className="scroll-mt-24">
       {has("GARANTIES") ? (
         <Panel index={11} title="Garanties" subtitle={dossier.guarantees.coverage !== null ? `Couverture : ${pct(dossier.guarantees.coverage, 0)}` : "Valeur retenue des garanties mobilisables."}>
           {dossier.guarantees.items.length === 0 ? <Empty icon={<LockIcon aria-hidden="true" />} title="Aucune garantie déclarée" /> : (
@@ -251,16 +327,20 @@ export default function PartnerDossierView({
               {dossier.guarantees.items.map((g) => (
                 <li key={`${g.kind}-${g.label}`} className="rounded-2xl bg-gray-50 p-3.5 dark:bg-white/[0.03]">
                   <div className="flex items-start justify-between gap-3"><p className="text-sm text-gray-900 dark:text-white">{g.label}</p><span className="num text-sm text-gray-900 dark:text-white"><Money amount={g.value} currency={cur} /></span></div>
-                  <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{g.note}</p>
+                  <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    Valeur <Money amount={g.baseValue} currency={cur} />, retenue à {pct(g.factor, 0)}{g.note && g.kind !== "IMMOBILISATION" ? ` · ${g.note}` : ""}
+                  </p>
                 </li>
               ))}
-              <li className="rounded-2xl bg-brand-25 p-3.5 text-sm font-medium dark:bg-white/[0.06]"><div className="flex justify-between"><span>Total retenu</span><span className="num"><Money amount={dossier.guarantees.total} currency={cur} /></span></div></li>
+              <li className="rounded-2xl bg-brand-25 p-3.5 text-sm font-medium text-gray-900 dark:bg-white/[0.06] dark:text-white"><div className="flex justify-between"><span>Total retenu</span><span className="num"><Money amount={dossier.guarantees.total} currency={cur} /></span></div></li>
             </ul>
           )}
         </Panel>
       ) : <NotShared scope="GARANTIES" />}
+      </div>
 
       {/* Ménage */}
+      <div id="menage" className="scroll-mt-24">
       {has("MENAGE") ? (
         <Panel index={12} title="Dépenses du ménage" subtitle={hh.declared ? "Déclarées par le commerçant." : "Non renseignées par le commerçant."}>
           {!hh.declared ? <Empty icon={<TaskIcon aria-hidden="true" />} title="Ménage non renseigné" hint="La capacité de remboursement reste provisoire tant que les charges du ménage ne sont pas déclarées." /> : (
@@ -268,14 +348,20 @@ export default function PartnerDossierView({
               {hh.lines.map((l) => (
                 <li key={l.key} className="flex justify-between gap-3 rounded-2xl bg-gray-50 px-4 py-3 text-sm dark:bg-white/[0.03]"><span className="text-gray-700 dark:text-gray-200">{l.label}</span><span className="num text-gray-900 dark:text-white"><Money amount={l.amount} currency={cur} /></span></li>
               ))}
-              <li className="flex justify-between gap-3 rounded-2xl bg-brand-25 px-4 py-3 text-sm font-medium dark:bg-white/[0.06]"><span>Total avec imprévus</span><span className="num"><Money amount={hh.total} currency={cur} /></span></li>
+              <li className="flex justify-between gap-3 rounded-2xl bg-gray-50 px-4 py-3 text-sm dark:bg-white/[0.03]"><span className="text-gray-700 dark:text-gray-200">Imprévus</span><span className="num text-gray-900 dark:text-white"><Money amount={hh.unforeseen} currency={cur} /></span></li>
+              <li className="flex justify-between gap-3 rounded-2xl bg-brand-25 px-4 py-3 text-sm font-medium text-gray-900 dark:bg-white/[0.06] dark:text-white"><span>Total du ménage</span><span className="num"><Money amount={hh.total} currency={cur} /></span></li>
+              {hh.otherIncome > 0 && <li className="flex justify-between gap-3 rounded-2xl bg-gray-50 px-4 py-3 text-sm dark:bg-white/[0.03]"><span className="text-gray-700 dark:text-gray-200">Autres revenus du foyer (hors activité)</span><span className="num text-gray-900 dark:text-white"><Money amount={hh.otherIncome} currency={cur} /></span></li>}
             </ul>
           )}
         </Panel>
       ) : <NotShared scope="MENAGE" />}
+      </div>
 
       {/* Simulateur */}
-      {has("SIMULATEUR") ? <LoanSimulator dossier={dossier} /> : <NotShared scope="SIMULATEUR" />}
+      <div id="simulateur" className="scroll-mt-24">
+      {/* La clé remonte le simulateur quand la devise ou le taux changent : il ne garde pas un montant saisi dans l'autre monnaie. */}
+      {has("SIMULATEUR") ? <LoanSimulator key={`${cur}-${rate}`} dossier={dossier} audience="partner" /> : <NotShared scope="SIMULATEUR" />}
+      </div>
 
       <p className="text-xs text-gray-500 dark:text-gray-400">
         Cette consultation est enregistrée et visible du commerçant. Aucune donnée personnelle de ses clients n&apos;est partagée.{" "}

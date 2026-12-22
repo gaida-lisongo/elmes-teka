@@ -17,6 +17,17 @@ export const showDate = (iso: string) =>
 export const showDateTime = (iso: string) =>
   new Date(iso).toLocaleString("fr-FR", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
+/** Jours restants avant la fin d'un partage (0 le dernier jour). */
+export function daysLeft(iso: string): number {
+  return Math.max(0, Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000) - 1);
+}
+
+export function expiryText(iso: string | null): string {
+  if (!iso) return "Sans date de fin";
+  const d = daysLeft(iso);
+  return `Jusqu'au ${showDate(iso)}${d <= 14 ? ` · ${d === 0 ? "dernier jour" : `plus que ${d} j`}` : ""}`;
+}
+
 export function ScopePills({ scopes }: { scopes: ShareScope[] }) {
   return (
     <ul className="flex flex-wrap gap-1.5">

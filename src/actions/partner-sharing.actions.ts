@@ -9,8 +9,10 @@ import Annee from "@/lib/models/Annee";
 import FinancingAccessLog from "@/lib/models/FinancingAccessLog";
 import FinancingShare from "@/lib/models/FinancingShare";
 import Partner from "@/lib/models/Partner";
+import PartnerAgent from "@/lib/models/PartnerAgent";
 import { Tenant } from "@/lib/models/User";
 import type { IPartner } from "@/lib/partners/constants";
+import { resolveStage, type Approval, type MeetingMode, type MissionStage } from "@/lib/partners/missions";
 import {
   CONSENT_VERSION,
   SHARE_DURATIONS_MONTHS,
@@ -53,6 +55,10 @@ export interface TenantShareRow {
   respondedAt: string | null;
   expiresAt: string | null;
   revokedAt: string | null;
+  stage: MissionStage;
+  rendezVous: { at: string; mode: MeetingMode; place: string; note: string } | null;
+  approval: Approval | null;
+  agent: { fullName: string; phone: string } | null;
 }
 
 export interface TenantAccessLogRow { id: string; partnerName: string; anneeLabel: string; action: "CONSULTATION" | "EXPORT_PDF"; at: string }
@@ -140,6 +146,9 @@ export async function listTenantShares(): Promise<ActionResult<{ shares: TenantS
   ]);
   const partners = await Partner.find({ _id: { $in: shares.map((s) => s.partnerId) } }).select("institutionName").lean();
   const nameOf = new Map(partners.map((p) => [p._id.toString(), p.institutionName]));
+  const agents = await PartnerAgent.find({ _id: { $in: shares.flatMap((s) => (s.agentId ? [s.agentId] : [])) } }).select("partnerId fullName phone").lean();
+  // Clé partenaire + agent : un agent n'est montré qu'au titre de sa propre institution.
+  const agentOf = new Map(agents.map((a) => [`${a.partnerId}:${a._id}`, { fullName: a.fullName, phone: a.phone ?? "" }]));
   const labelOf = new Map(annees.map((a) => [a._id.toString(), exerciceLabel(a.debut, a.fin)]));
   const now = new Date();
   return {
@@ -160,6 +169,10 @@ export async function listTenantShares(): Promise<ActionResult<{ shares: TenantS
         respondedAt: s.respondedAt?.toISOString() ?? null,
         expiresAt: s.expiresAt?.toISOString() ?? null,
         revokedAt: s.revokedAt?.toISOString() ?? null,
+        stage: resolveStage(s, now),
+        rendezVous: s.rendezVous ? { at: s.rendezVous.at.toISOString(), mode: s.rendezVous.mode, place: s.rendezVous.place, note: s.rendezVous.note ?? "" } : null,
+        approval: s.approval ? { amount: s.approval.amount, currency: s.approval.currency, durationMonths: s.approval.durationMonths, note: s.approval.note ?? "" } : null,
+        agent: agentOf.get(`${s.partnerId}:${s.agentId}`) ?? null,
       })),
       log: logs.map((l) => ({
         id: l._id.toString(),

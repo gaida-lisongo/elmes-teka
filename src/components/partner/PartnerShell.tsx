@@ -73,7 +73,11 @@ export default function PartnerShell({
     {
       menuType: "Dossiers",
       plainTitle: true,
-      navItems: [{ icon: "folder", name: "Dossiers partagés", path: "/partenaire/dossiers", activePrefix: "/partenaire/dossiers" }],
+      navItems: [
+        { icon: "folder", name: "Dossiers partagés", path: "/partenaire/dossiers", activePrefix: "/partenaire/dossiers" },
+        { icon: "task", name: "Missions", path: "/partenaire/missions", activePrefix: "/partenaire/missions" },
+        { icon: "group", name: "Agents superviseurs", path: "/partenaire/agents", activePrefix: "/partenaire/agents" },
+      ],
     },
   ];
 

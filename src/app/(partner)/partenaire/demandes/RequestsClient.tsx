@@ -4,9 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
 
-import { respondToShare } from "@/actions/partner-portal.actions";
 import type { PartnerShareRow } from "@/lib/partners/portal-data";
-import TextArea from "@/components/form/input/TextArea";
+import { ResponseForm, type ResponseKind } from "@/components/partner/mission-forms";
 import { Avatar, Empty, InlineStat, PageHeader, Panel, Segmented, StatusPill, cx, list, pillButton } from "@/components/console/ui";
 import { SHARE_STATUS_TONE, showDate } from "@/components/partner/share-ui";
 import { Drawer } from "@/components/ui/drawer";
@@ -16,18 +15,16 @@ import { SHARE_SCOPES, SHARE_SCOPE_LABELS, SHARE_STATUS_LABELS } from "@/lib/par
 type Filter = "EN_ATTENTE" | "TOUTES";
 const noSubscribe = () => () => {};
 
-/** Boîte des demandes d'accompagnement : accepter ou refuser. Rien du dossier n'est visible avant l'acceptation. */
+/** Boîte des demandes : rendez-vous, validation, analyse ou refus. Rien du dossier n'est visible avant l'acceptation. */
 export default function RequestsClient({ shares, initialSelectedId = null }: { shares: PartnerShareRow[]; initialSelectedId?: string | null }) {
   const router = useRouter();
   // Sans demande à traiter, on montre directement l'historique plutôt qu'un écran vide.
   const [filter, setFilter] = useState<Filter>(() => (shares.some((s) => s.status === "EN_ATTENTE") ? "EN_ATTENTE" : "TOUTES"));
   const [selectedId, setSelectedId] = useState<string | null>(initialSelectedId);
-  const [note, setNote] = useState("");
-  const [confirmRefuse, setConfirmRefuse] = useState(false);
+  const [response, setResponse] = useState<ResponseKind | null>(null);
   const [busy, setBusy] = useState(false);
   // La fiche passe par un portail : ouverte depuis l'adresse, elle doit attendre la fin de l'hydratation.
   const mounted = useSyncExternalStore(noSubscribe, () => true, () => false);
-  const [error, setError] = useState("");
 
   const pendingCount = shares.filter((s) => s.status === "EN_ATTENTE").length;
   const shown = filter === "EN_ATTENTE" ? shares.filter((s) => s.status === "EN_ATTENTE") : shares;
@@ -35,20 +32,7 @@ export default function RequestsClient({ shares, initialSelectedId = null }: { s
 
   function close() {
     setSelectedId(null);
-    setNote("");
-    setConfirmRefuse(false);
-    setError("");
-  }
-
-  async function answer(decision: "ACCEPTE" | "REFUSE") {
-    if (!selected) return;
-    setBusy(true);
-    setError("");
-    const res = await respondToShare(selected.id, decision, note);
-    setBusy(false);
-    if (!res.success) return setError(res.message);
-    close();
-    router.refresh();
+    setResponse(null);
   }
 
   return (
@@ -56,7 +40,7 @@ export default function RequestsClient({ shares, initialSelectedId = null }: { s
       <PageHeader
         crumbs={[{ label: "Espace partenaire", href: "/partenaire" }, { label: "Demandes" }]}
         title="Demandes d'accompagnement"
-        subtitle="Un commerçant vous demande d'examiner son dossier de financement. Acceptez pour le consulter en lecture seule, ou refusez."
+        subtitle="Un commerçant vous demande d'examiner son dossier de financement. Répondez par un rendez-vous ou une validation, acceptez pour analyser, ou refusez."
         aside={
           <>
             <InlineStat icon={<BellIcon aria-hidden="true" />} label="En attente" value={pendingCount} />
@@ -134,28 +118,16 @@ export default function RequestsClient({ shares, initialSelectedId = null }: { s
                 ))}
               </div>
             )}
-            {selected.status === "EN_ATTENTE" && !confirmRefuse && (
-              <>
-                <div>
-                  <label className="mb-1.5 block text-sm text-gray-700 dark:text-gray-300" htmlFor="response-note">Note au commerçant (facultatif)</label>
-                  <TextArea rows={3} value={note} onChange={setNote} placeholder="Ex. : nous revenons vers vous sous 48 h." />
-                </div>
-                {error && <p role="alert" className="text-sm text-error-500">{error}</p>}
-                <div className="flex flex-wrap justify-end gap-3">
-                  <button type="button" disabled={busy} onClick={() => setConfirmRefuse(true)} className={pillButton.ghost}>Refuser</button>
-                  <button type="button" disabled={busy} onClick={() => answer("ACCEPTE")} className={pillButton.primary}>{busy ? "Enregistrement…" : "Accepter la demande"}</button>
-                </div>
-              </>
-            )}
-            {selected.status === "EN_ATTENTE" && confirmRefuse && (
-              <div className="space-y-3 rounded-2xl bg-error-50 p-4 dark:bg-error-500/10">
-                <p className="text-sm text-error-700 dark:text-error-300">Refuser cette demande ? Le commerçant en sera informé et vous n&apos;aurez aucun accès à son dossier.</p>
-                {error && <p role="alert" className="text-sm text-error-600">{error}</p>}
-                <div className="flex flex-wrap justify-end gap-3">
-                  <button type="button" disabled={busy} onClick={() => setConfirmRefuse(false)} className={pillButton.ghost}>Annuler</button>
-                  <button type="button" disabled={busy} onClick={() => answer("REFUSE")} className="inline-flex h-11 items-center justify-center rounded-full bg-error-600 px-5 text-sm text-white transition hover:bg-error-700 disabled:opacity-60">Refuser définitivement</button>
-                </div>
+            {selected.status === "EN_ATTENTE" && response === null && (
+              <div className="flex flex-col gap-2">
+                <button type="button" onClick={() => setResponse("RDV")} className={cx(pillButton.primary, "justify-center !pl-5")}>Accepter et proposer un rendez-vous</button>
+                <button type="button" onClick={() => setResponse("VALIDE")} className={cx(pillButton.ghost, "justify-center")}>Valider le dossier</button>
+                <button type="button" onClick={() => setResponse("ANALYSE")} className={cx(pillButton.ghost, "justify-center")}>Accepter pour analyse</button>
+                <button type="button" onClick={() => setResponse("CLOS")} className={cx(pillButton.ghost, "justify-center !text-error-600 dark:!text-error-400")}>Refuser</button>
               </div>
+            )}
+            {selected.status === "EN_ATTENTE" && response !== null && (
+              <ResponseForm key={`${selected.id}-${response}`} shareId={selected.id} kind={response} refusing={response === "CLOS"} onBusy={setBusy} onCancel={() => setResponse(null)} onDone={() => { close(); router.refresh(); }} />
             )}
           </div>
         )}

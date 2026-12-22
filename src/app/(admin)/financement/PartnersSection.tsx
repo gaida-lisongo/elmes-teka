@@ -5,11 +5,13 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { revokePartnerShare, type ShareableAnnee, type ShowcasePartner, type TenantAccessLogRow, type TenantShareRow } from "@/actions/partner-sharing.actions";
+import Money from "@/components/common/Money";
 import { Avatar, Empty, Panel, StatusPill, cx, list, pillButton } from "@/components/console/ui";
 import { SHARE_STATUS_TONE, ScopePills, showDate, showDateTime } from "@/components/partner/share-ui";
 import { Drawer } from "@/components/ui/drawer";
 import { EyeIcon, GroupIcon, PlugInIcon, PlusIcon } from "@/icons";
 import { PARTNER_TYPE_LABELS } from "@/lib/partners/constants";
+import { MEETING_MODE_LABELS, STAGE_STATE_LABELS, formatMeeting } from "@/lib/partners/missions";
 import { SHARE_STATUS_LABELS } from "@/lib/partners/sharing";
 import PartnerShareDrawer from "./PartnerShareDrawer";
 
@@ -43,6 +45,10 @@ export default function PartnersSection({
     const channel = pusher.subscribe(`private-tenant-${tenantId}-partenaires`);
     channel.bind("share-responded", (d: { decision?: string; partnerName?: string }) => {
       setNotice(d.decision === "ACCEPTE" ? `${d.partnerName ?? "L'institution"} a accepté votre demande.` : `${d.partnerName ?? "L'institution"} a refusé votre demande.`);
+      router.refresh();
+    });
+    channel.bind("share-updated", (d: { partnerName?: string }) => {
+      setNotice(`${d.partnerName ?? "L'institution"} a mis à jour le suivi de votre demande.`);
       router.refresh();
     });
     return () => {
@@ -93,6 +99,35 @@ export default function PartnersSection({
                   </div>
                   <StatusPill tone={SHARE_STATUS_TONE[s.status]}>{SHARE_STATUS_LABELS[s.status]}</StatusPill>
                 </div>
+                {(s.status === "ACCEPTE" || s.status === "EXPIRE") && (
+                  <dl className="mt-3 space-y-2 rounded-2xl bg-white p-3 text-sm text-gray-900 dark:bg-white/[0.05] dark:text-white">
+                    <div>
+                      <dt className={list.meta}>Étape actuelle</dt>
+                      <dd>{STAGE_STATE_LABELS[s.stage]}</dd>
+                    </div>
+                    {s.stage !== "CLOS" && s.rendezVous && (
+                      <div>
+                        <dt className={list.meta}>Rendez-vous (heure de Kinshasa)</dt>
+                        <dd>{formatMeeting(s.rendezVous.at)}</dd>
+                        <dd className="break-words text-xs text-gray-600 dark:text-gray-300">{MEETING_MODE_LABELS[s.rendezVous.mode]} · {s.rendezVous.place}</dd>
+                      </div>
+                    )}
+                    {s.agent && s.stage !== "CLOS" && (
+                      <div>
+                        <dt className={list.meta}>Agent superviseur</dt>
+                        <dd>{s.agent.fullName}</dd>
+                        {s.agent.phone && <dd className="text-xs"><a href={`tel:${s.agent.phone.replace(/\s/g, "")}`} className="text-brand-600 dark:text-brand-300">{s.agent.phone}</a></dd>}
+                      </div>
+                    )}
+                    {s.stage === "VALIDE" && s.approval && (
+                      <div>
+                        <dt className={list.meta}>Montant accordé</dt>
+                        <dd className={list.amount}><Money amount={s.approval.amount} currency={s.approval.currency} /></dd>
+                        <dd className="text-xs text-gray-600 dark:text-gray-300">sur {s.approval.durationMonths} mois</dd>
+                      </div>
+                    )}
+                  </dl>
+                )}
                 <div className="mt-3"><ScopePills scopes={s.scopes} /></div>
                 <p className={`${list.meta} mt-3`}>
                   Demandée le {showDate(s.requestedAt)} · {s.durationMonths} mois

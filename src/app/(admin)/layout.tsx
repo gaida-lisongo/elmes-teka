@@ -83,10 +83,10 @@ export default async function AdminLayout({
   }
 
   // État d'abonnement calculé une seule fois : sans exercice payé et en cours, seule la configuration reste ouverte.
-  const subscribed = shell.account.tenantId
-    ? (await getSubscriptionState(shell.account.tenantId)).active
-    : false;
-  const locked = !subscribed;
+  const subscription = shell.account.tenantId
+    ? await getSubscriptionState(shell.account.tenantId)
+    : null;
+  const locked = !subscription?.active;
 
   const exercices = annees.map((annee) => ({
     slug: annee.slug,
@@ -163,6 +163,16 @@ export default async function AdminLayout({
       name: "Analyses",
       path: "/intelligence",
       activePrefix: "/intelligence",
+    });
+  }
+
+  // Même critère que la page Conseiller (abonnement Premium payé et en cours).
+  if (subscription?.plan === "PREMIUM") {
+    bilanItems.push({
+      icon: "chat",
+      name: "Conseiller",
+      path: "/advisor",
+      activePrefix: "/advisor",
     });
   }
 

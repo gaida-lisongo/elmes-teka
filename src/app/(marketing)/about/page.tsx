@@ -340,7 +340,7 @@ export default function AboutPage() {
               </article>
             ))}
           </div>
-          <p className="mt-6 text-sm leading-6 text-gray-600">Les tarifs couvrent l’exercice comptable choisi, jusqu’au 31 décembre. Les codes promo et le parrainage s’appliquent à la souscription. L’upgrade est calculé au prorata du temps restant. Les fonctions IA Premium sont à venir.</p>
+          <p className="mt-6 text-sm leading-6 text-gray-600">Les tarifs couvrent l’exercice comptable choisi, jusqu’au 31 décembre. Les codes promo et le parrainage s’appliquent à la souscription. L’upgrade est calculé au prorata du temps restant. Le Conseiller est inclus dans Premium.</p>
 
           {/* CTA sous les cards */}
           <div className="et-reveal et-delay-2 mt-10 text-center">

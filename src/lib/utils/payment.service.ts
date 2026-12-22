@@ -61,6 +61,14 @@ export interface StatusResponse {
   raw?: any;
 }
 
+/**
+ * Initiation sans réponse exploitable (réseau coupé) : le téléphone a pu recevoir la demande.
+ * L'ordre reste alors en attente, le callback peut encore le confirmer.
+ */
+export function isUncertainInitiation(result: PaymentResponse): boolean {
+  return !(result.success && result.orderNumber) && !result.raw && !/n.est pas d.fini/.test(result.error ?? '');
+}
+
 // ── Configuration ──────────────────────────────────────────────────
 
 function requireEnv(key: string): string {

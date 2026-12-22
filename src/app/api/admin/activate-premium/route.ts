@@ -1,7 +1,8 @@
 /**
  * POST /api/admin/activate-premium  { "tenantId": "<id>" }
  *
- * Active le plan PREMIUM + 100 crédits IA sur tous les exercices ACTIVE du tenant désigné.
+ * Active le plan PREMIUM sur tous les exercices ACTIVE du tenant désigné, avec 100 crédits IA
+ * pour ceux qui n'en ont pas encore (les crédits existants sont conservés).
  * Réservé à l'administrateur plateforme (lien magique) ; le tenant cible est vérifié en base.
  */
 import { NextResponse } from "next/server";
@@ -11,6 +12,7 @@ import { getPlatformAdmin } from "@/lib/auth/platform-admin";
 import connectToDb from "@/lib/utils/db";
 import { Tenant } from "@/lib/models/User";
 import Annee from "@/lib/models/Annee";
+import { grantPremiumCredits } from "@/lib/payments/flexpay-results";
 
 export async function POST(request: Request) {
   if (!(await getPlatformAdmin())) {
@@ -30,21 +32,15 @@ export async function POST(request: Request) {
 
   const result = await Annee.updateMany(
     { tenantId: tenant._id, status: "ACTIVE" },
-    {
-      $set: {
-        plan: "PREMIUM",
-        "aiCredits.total": 100,
-        "aiCredits.used": 0,
-        "aiCredits.lastResetAt": new Date(),
-      },
-    },
+    { $set: { plan: "PREMIUM" } },
   );
+  await grantPremiumCredits({ tenantId: tenant._id, status: "ACTIVE" });
 
   await Tenant.updateOne({ _id: tenant._id }, { $set: { preferredPlan: "PREMIUM" } });
 
   return NextResponse.json({
     ok: true,
     modifiedAnnees: result.modifiedCount,
-    message: `${result.modifiedCount} exercice(s) passé(s) en PREMIUM avec 100 crédits IA.`,
+    message: `${result.modifiedCount} exercice(s) passé(s) en PREMIUM avec leurs crédits IA.`,
   });
 }

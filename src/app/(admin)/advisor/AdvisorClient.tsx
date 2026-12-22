@@ -1,8 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { sendChatMessage, getRecommendations, generateEnrichedDossier } from "@/actions/advisor.actions";
-import { initiateRecharge } from "@/actions/credits.actions";
+import { initiateRecharge, verifyRecharge } from "@/actions/credits.actions";
+import Input from "@/components/form/input/InputField";
+import Label from "@/components/form/Label";
+import { RECHARGE_PACKS, type RechargePack } from "@/lib/payments/plans";
 import { Empty, PageHeader, Panel, ProgressLine, Segmented, StatusPill, cx, pillButton, type Tone } from "@/components/console/ui";
 import StatCard from "@/components/console/StatCard";
 import { Drawer } from "@/components/ui/drawer";
@@ -12,12 +16,6 @@ import type { Recommendation } from "@/lib/advisor/recommendations";
 type Message = { role: "user" | "assistant"; content: string };
 type RoleOption = { id: string; label: string; description: string; suggestions: string[] };
 type RecoState = { items: Recommendation[]; cached: boolean; at: string; loading: boolean; error: string | null };
-
-const RECHARGE_PACKS = [
-  { label: "50 crédits", pack: "50cr" as const, usd: 2 },
-  { label: "200 crédits", pack: "200cr" as const, usd: 6 },
-  { label: "500 crédits", pack: "500cr" as const, usd: 12 },
-];
 
 const COST = { chat: 2, recommendations: 5, dossier: 10 } as const;
 const PRIORITY_TONE: Record<Recommendation["priorite"], Tone> = { haute: "error", moyenne: "warning", basse: "info" };
@@ -48,6 +46,8 @@ export default function AdvisorClient({
   const [rechargeOpen, setRechargeOpen] = useState(false);
   const [rechargeStatus, setRechargeStatus] = useState<string | null>(null);
   const [rechargeLoading, setRechargeLoading] = useState(false);
+  const [phone, setPhone] = useState("");
+  const router = useRouter();
   const [dossier, setDossier] = useState<{ loading: boolean; text: string | null; disclaimer: string; error: string | null }>({ loading: false, text: null, disclaimer: "", error: null });
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -115,12 +115,24 @@ export default function AdvisorClient({
     }
   }
 
-  async function handleRecharge(pack: (typeof RECHARGE_PACKS)[number]) {
+  async function handleRecharge(pack: RechargePack) {
+    if (phone.trim().length < 8) {
+      setRechargeStatus("Saisissez d'abord le numéro Mobile Money qui paie.");
+      return;
+    }
     setRechargeLoading(true);
-    setRechargeStatus("Redirection vers FlexPay…");
-    const result = await initiateRecharge(anneeId, pack.pack);
+    setRechargeStatus("Envoi de la demande à FlexPay…");
+    const result = await initiateRecharge(anneeId, pack, phone);
     setRechargeLoading(false);
-    setRechargeStatus(result.success ? `Paiement initié. Référence : ${result.data.orderNumber}` : `Erreur : ${result.message}`);
+    setRechargeStatus(result.success ? `${result.message} Référence : ${result.data.orderNumber}` : result.message);
+  }
+
+  async function handleVerify() {
+    setRechargeLoading(true);
+    const result = await verifyRecharge(anneeId);
+    setRechargeLoading(false);
+    setRechargeStatus(result.message);
+    if (result.success) router.refresh();
   }
 
   const usedPercent = creditsTotal > 0 ? (used / creditsTotal) * 100 : 0;
@@ -319,21 +331,28 @@ export default function AdvisorClient({
         title="Recharger vos crédits"
         description="Le paiement se fait par mobile money via FlexPay."
       >
+        <div className="mb-4">
+          <Label htmlFor="advisor-recharge-phone">Numéro Mobile Money</Label>
+          <Input id="advisor-recharge-phone" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} />
+        </div>
         <ul className="flex flex-col gap-3">
-          {RECHARGE_PACKS.map((pack) => (
-            <li key={pack.pack}>
+          {(Object.keys(RECHARGE_PACKS) as RechargePack[]).map((pack) => (
+            <li key={pack}>
               <button
                 type="button"
                 onClick={() => handleRecharge(pack)}
                 disabled={rechargeLoading}
                 className="flex min-h-14 w-full items-center justify-between rounded-[20px] bg-gray-50 px-5 py-3 text-left transition hover:-translate-y-0.5 hover:bg-brand-25 disabled:opacity-50 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
               >
-                <span className="text-[15px] text-gray-900 dark:text-white">{pack.label}</span>
-                <span className="num text-sm text-gray-500 dark:text-gray-400">{pack.usd} USD</span>
+                <span className="text-[15px] text-gray-900 dark:text-white">{RECHARGE_PACKS[pack].credits} crédits</span>
+                <span className="num text-sm text-gray-500 dark:text-gray-400">{RECHARGE_PACKS[pack].usd} USD</span>
               </button>
             </li>
           ))}
         </ul>
+        <button type="button" onClick={handleVerify} disabled={rechargeLoading} className={cx(pillButton.ghost, "mt-4 w-full justify-center")}>
+          Vérifier le paiement
+        </button>
         {rechargeStatus && <p className="mt-4 rounded-2xl bg-brand-50 px-4 py-3 text-sm text-brand-700 dark:bg-white/[0.04] dark:text-brand-200">{rechargeStatus}</p>}
       </Drawer>
     </div>

@@ -3,6 +3,7 @@ import { PLANS } from "@/lib/payments/plans";
 import type { Metadata } from "next";
 import Link from "next/link";
 import HeroSection from "@/components/marketing/HeroSection";
+import PackComparison from "@/components/marketing/PackComparison";
 import PromoBanner from "@/components/marketing/PromoBanner";
 import ScrollRevealInit from "@/components/marketing/ScrollRevealInit";
 
@@ -68,10 +69,10 @@ const BENEFIT_CARDS = [
   {
     tag: "Financement",
     tagColor: "#38bdf8",
-    metric: "Premium",
-    metricLabel: "l’accompagnement IA en préparation",
+    metric: "Dossier",
+    metricLabel: "de financement avec Business et Premium",
     title: "Construisez progressivement votre historique financier",
-    body: "Les rapports Business et Premium documentent votre activité. Les recommandations IA et la préparation du financement sont à venir dans Premium.",
+    body: "Vos ventes et vos charges enregistrées préparent un dossier à présenter à une institution financière, qui reste seule à décider.",
     delay: "et-delay-3",
   },
 ];
@@ -337,12 +338,7 @@ export default function HomePage() {
                 </p>
               </div>
               <ul className="mb-8 flex-1 space-y-3">
-                {[
-                  "Ventes, stocks et clients",
-                  "Tableau de bord essentiel",
-                  "Dépenses",
-                  "1 boutique",
-                ].map((f) => (
+                {PLANS.STARTER.features.map((f) => (
                   <li key={f} className="flex items-start gap-3 text-sm leading-6 text-white/80">
                     <CheckLineIcon aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-brand-300" />
                     {f}
@@ -373,12 +369,7 @@ export default function HomePage() {
                 </p>
               </div>
               <ul className="mb-8 flex-1 space-y-3">
-                {[
-                  "Tout Starter",
-                  "Jusqu'à 5 boutiques",
-                  "Analyses mining (BCG, RFM, benchmark)",
-                  "Exports Excel et dossier PDF",
-                ].map((f) => (
+                {PLANS.BUSINESS.features.map((f) => (
                   <li key={f} className="flex items-start gap-3 text-sm leading-6 text-white/90">
                     <CheckLineIcon aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-brand-300" />
                     {f}
@@ -397,21 +388,14 @@ export default function HomePage() {
             <article className="flex flex-1 flex-col rounded-2xl bg-gradient-to-br from-brand-900 to-brand-800 p-7 ring-1 ring-white/10 md:order-3 lg:p-8">
               <div>
                 <h3 className="text-xl font-bold text-white">Premium</h3>
-                <p className="mt-1.5 text-sm leading-6 text-white/65">Business, puis l’assistant IA quand il sera ouvert.</p>
+                <p className="mt-1.5 text-sm leading-6 text-white/65">Sans limite de boutiques, avec le Conseiller.</p>
                 <p className="mt-5 mb-6">
                   <strong className="text-4xl font-extrabold text-white">{PLANS.PREMIUM.annualUsd} $</strong>
                   <span className="ml-2 text-sm text-white/60">/ exercice</span>
                 </p>
               </div>
               <ul className="mb-8 flex-1 space-y-3">
-                {[
-                  "Tout Business",
-                  "Boutiques illimitées",
-                  "Assistant IA (à venir)",
-                  "Recommandations IA (à venir)",
-                  "Préparation du financement (à venir)",
-                  "Crédits IA rechargeables (à venir)",
-                ].map((f) => (
+                {PLANS.PREMIUM.features.map((f) => (
                   <li key={f} className="flex items-start gap-3 text-sm leading-6 text-white/80">
                     <CheckLineIcon aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-brand-300" />
                     {f}
@@ -433,6 +417,21 @@ export default function HomePage() {
             Prix par exercice comptable (12 mois), pas par mois. Passez à un pack supérieur en payant la différence au prorata du temps restant.
           </p>
 
+          <p className="mt-4 text-center">
+            <a href="#comparer" className="inline-flex min-h-11 items-center text-sm font-semibold text-white underline underline-offset-4 hover:text-brand-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+              Voir le détail des fonctionnalités par pack
+            </a>
+          </p>
+
+          {/* Comparatif */}
+          <section id="comparer" aria-labelledby="comparer-heading" className="mx-auto mt-14 max-w-5xl scroll-mt-24">
+            <h3 id="comparer-heading" className="mb-2 text-center text-2xl font-bold text-white lg:text-3xl">Comparer les packs</h3>
+            <p className="mb-6 text-center text-sm leading-6 text-white/70">
+              Repérez ce dont votre commerce a besoin, puis choisissez le pack qui le contient.
+            </p>
+            <PackComparison />
+          </section>
+
           {/* FAQ */}
           <div className="mx-auto mt-16 max-w-3xl">
             <h3 className="mb-6 text-center text-lg font-semibold text-white">Questions fréquentes</h3>
@@ -447,8 +446,8 @@ export default function HomePage() {
                   a: "Oui. L’upgrade est proraté au jour près selon la durée restante de votre exercice. Vous payez uniquement la différence.",
                 },
                 {
-                  q: "L’assistant IA est-il disponible ?",
-                  a: "Pas encore. Il est prévu dans le pack Premium. Ses conditions, dont les crédits, seront annoncées à son ouverture.",
+                  q: "Que fait le Conseiller ?",
+                  a: "Inclus dans Premium, il lit les chiffres que vous enregistrez, propose des actions et répond à vos questions. Il peut se tromper et ne remplace ni un comptable ni une institution financière.",
                 },
               ].map(({ q, a }) => (
                 <div key={q} className="rounded-xl border border-white/10 bg-white/5 px-6 py-4">

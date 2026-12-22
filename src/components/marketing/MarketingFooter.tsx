@@ -7,6 +7,7 @@ import { LockIcon } from "@/icons";
 const QUICK_LINKS = [
   { href: "/", label: "Accueil" },
   { href: "/#pricing", label: "Packs et tarifs" },
+  { href: "/#comparer", label: "Comparer les packs" },
   { href: "/guide", label: "Guide et formation" },
   { href: "/evenements", label: "Événements TEKA-Talk" },
   { href: "/about", label: "Qui sommes-nous" },

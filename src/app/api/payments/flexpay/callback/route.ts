@@ -5,6 +5,8 @@ import {
   PROMO_PREFIX,
   applyAnneePayment,
   applyPromotionRecharge,
+  applyAiRecharge,
+  AI_RECHARGE_PREFIX,
   type AppliedPayment,
 } from "@/lib/payments/flexpay-results";
 import { checkStatus, isValidCallbackKey } from "@/lib/utils/payment.service";
@@ -60,6 +62,8 @@ export async function POST(request: NextRequest) {
     applied = await applyAnneePayment(reference.slice(ANNEE_PREFIX.length), status);
   } else if (reference.startsWith(PROMO_PREFIX)) {
     applied = await applyPromotionRecharge(orderNumber, status);
+  } else if (reference.startsWith(AI_RECHARGE_PREFIX)) {
+    applied = await applyAiRecharge(reference, status);
   } else {
     return NextResponse.json({ received: true, ignored: true });
   }

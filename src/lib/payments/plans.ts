@@ -1,9 +1,16 @@
 export const PLANS = {
-  STARTER: { name: "Starter", annualUsd: 50, features: ["Ventes, produits et stocks", "Clients et dépenses", "Une boutique", "Tableau de bord essentiel"] },
-  BUSINESS: { name: "Business", annualUsd: 120, features: ["Toutes les fonctions Starter", "Jusqu'à 5 boutiques", "Exports et rapports avancés"] },
-  PREMIUM: { name: "Premium", annualUsd: 200, features: ["Toutes les fonctions Business", "Boutiques illimitées", "Assistant et recommandations IA (à venir)", "Préparation du financement (à venir)"] },
+  STARTER: { name: "Starter", annualUsd: 50, features: ["Ventes, factures et stocks", "Clients, créances et dettes", "Dépenses, entrées et sorties d'argent", "Une boutique"] },
+  BUSINESS: { name: "Business", annualUsd: 120, features: ["Toutes les fonctions Starter", "Jusqu'à 5 boutiques", "Analyses et exports Excel", "Dossier de financement"] },
+  PREMIUM: { name: "Premium", annualUsd: 200, features: ["Toutes les fonctions Business", "Boutiques illimitées", "Le Conseiller, avec 100 crédits à l'activation"] },
 } as const;
 export type Plan = keyof typeof PLANS;
+/** Recharges de crédits du Conseiller : seul barème, le serveur y lit le montant à prélever. */
+export const RECHARGE_PACKS = {
+  "50cr": { credits: 50, usd: 2 },
+  "200cr": { credits: 200, usd: 6 },
+  "500cr": { credits: 500, usd: 12 },
+} as const;
+export type RechargePack = keyof typeof RECHARGE_PACKS;
 export function isPlan(value: unknown): value is Plan {
   return typeof value === "string" && Object.hasOwn(PLANS, value);
 }

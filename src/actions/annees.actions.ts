@@ -19,12 +19,13 @@ import { Tenant } from "@/lib/models/User";
 import {
   applyAnneePayment,
   claimPromoUse,
+  newAiCredits,
   PROMO_QUOTA_REACHED,
   releaseAnneePromoClaim,
   releasePromoUse,
 } from "@/lib/payments/flexpay-results";
 import { computeSubscriptionPrice, type SubscriptionPrice } from "@/lib/payments/pricing";
-import { checkStatus, initiateCollection } from "@/lib/utils/payment.service";
+import { checkStatus, initiateCollection, isUncertainInitiation } from "@/lib/utils/payment.service";
 import { getMetaRequestContext, mergeMarketing } from "@/lib/meta/request-context";
 import { scheduleCheckout } from "@/lib/events/conversion";
 
@@ -436,6 +437,7 @@ export async function createAnnee(input: {
         fin,
         slug,
         status: "ACTIVE",
+        ...(input.plan === "PREMIUM" ? { aiCredits: newAiCredits() } : {}),
         provider: {
           name: "FLEXPAY",
           orderNumber: null,
@@ -845,7 +847,7 @@ export async function upgradeSubscription(input: { anneeId: string; target: Plan
     try {
       const result = await initiateCollection({ phone: input.phone.trim(), amount: quote.amount, currency: "USD", reference });
       const initiated = Boolean(result.success && result.orderNumber);
-      const uncertain = !initiated && !result.raw && !/n.est pas d.fini/.test(result.error ?? "");
+      const uncertain = isUncertainInitiation(result);
       await Annee.updateOne({ _id: input.anneeId, tenantId, "upgrade.reference": reference, "upgrade.status": "PENDING" }, { $set: {
         "upgrade.orderNumber": result.orderNumber ?? null,
         "upgrade.status": initiated || uncertain ? "PENDING" : "FAILED",

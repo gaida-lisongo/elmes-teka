@@ -1,4 +1,4 @@
-import { Types } from "mongoose";
+import { Types, type PipelineStage } from "mongoose";
 import connectToDb from "@/lib/utils/db";
 import Commande from "@/lib/models/Commande";
 import Customer from "@/lib/models/Customer";
@@ -180,18 +180,15 @@ export async function getCustomerRanking(input: { currency?: string; page?: numb
   const page = Math.max(1, Math.floor(input.page ?? 1));
   const search = (input.search ?? "").trim().slice(0, 100);
 
-  const match: Record<string, unknown> = { tenantId: tid };
+  // La recherche s'applique après le classement : le rang affiché reste le rang réel du client.
+  const searchStages: PipelineStage.FacetPipelineStage[] = [];
   if (search) {
     const regex = { $regex: escapeRegex(search), $options: "i" };
-    match.$or = [{ name: regex }, { phone: regex }, { matricule: regex }];
+    searchStages.push({ $match: { $or: [{ name: regex }, { phone: regex }, { matricule: regex }] } });
   }
 
-  const [result] = await Customer.aggregate<{
-    items: Array<{ _id: Types.ObjectId; name: string; phone: string; email?: string; matricule: string; promotions?: Types.ObjectId[]; createdAt: Date; revenue: number; orders: number; products: number; lastOrder: Date | null }>;
-    meta: Array<{ total: number }>;
-    top: Array<{ revenue: number; name: string; orders: number }>;
-  }>([
-    { $match: match },
+  const rankingStages: PipelineStage.FacetPipelineStage[] = [
+    { $match: { tenantId: tid } },
     {
       $lookup: {
         from: "commandes",
@@ -214,15 +211,24 @@ export async function getCustomerRanking(input: { currency?: string; page?: numb
       },
     },
     { $sort: { revenue: -1, orders: -1, createdAt: -1, _id: 1 } },
-    {
-      $facet: {
-        items: [{ $skip: (page - 1) * RANKING_PAGE_SIZE }, { $limit: RANKING_PAGE_SIZE }],
-        meta: [{ $count: "total" }],
-        top: [{ $limit: 1 }, { $project: { revenue: 1, name: 1, orders: 1 } }],
-      },
-    },
-  ]);
+  ];
 
+  const [result] = await Customer.aggregate<{
+    items: Array<{ _id: Types.ObjectId; name: string; phone: string; email?: string; matricule: string; promotions?: Types.ObjectId[]; createdAt: Date; revenue: number; orders: number; products: number; lastOrder: Date | null }>;
+    meta: Array<{ total: number }>;
+    top: Array<{ revenue: number; name: string; orders: number }>;
+  }>([...rankingStages, ...searchStages, { $facet: {
+    items: [{ $skip: (page - 1) * RANKING_PAGE_SIZE }, { $limit: RANKING_PAGE_SIZE }],
+    meta: [{ $count: "total" }],
+    top: [{ $limit: 1 }, { $project: { revenue: 1, name: 1, orders: 1 } }],
+  } }]);
+
+  // Avec une recherche, le rang reste celui du classement complet (identifiants seuls, dans le même ordre).
+  const positions = search
+    ? new Map(
+        (await Customer.aggregate<{ _id: Types.ObjectId }>([...rankingStages, { $project: { _id: 1 } }])).map((c, i) => [c._id.toString(), i + 1]),
+      )
+    : null;
   const total = result?.meta?.[0]?.total ?? 0;
   // Avec une recherche, le premier résultat n'est pas forcément le meilleur client : on le recalcule sans filtre.
   let bestRow: { revenue: number; name: string; orders: number } | null = result?.top?.[0] ?? null;
@@ -240,7 +246,7 @@ export async function getCustomerRanking(input: { currency?: string; page?: numb
     currency,
     currencies,
     items: (result?.items ?? []).map((c, i) => ({
-      rank: (page - 1) * RANKING_PAGE_SIZE + i + 1,
+      rank: positions?.get(c._id.toString()) ?? (page - 1) * RANKING_PAGE_SIZE + i + 1,
       id: c._id.toString(),
       name: c.name,
       phone: c.phone ?? "",

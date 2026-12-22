@@ -29,7 +29,7 @@ export interface IFinancingShare {
   rendezVous?: RendezVous | null;
   approval?: (Approval & { validatedAt: Date }) | null;
   agentId?: Types.ObjectId | null;
-  history?: { at: Date; by: string; label: string }[];
+  history?: { at: Date; by: string; label: string; note?: string }[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -56,7 +56,7 @@ const ApprovalSchema = new Schema(
 );
 
 const HistorySchema = new Schema(
-  { at: { type: Date, required: true }, by: { type: String, default: "" }, label: { type: String, maxlength: 400, required: true } },
+  { at: { type: Date, required: true }, by: { type: String, default: "" }, label: { type: String, maxlength: 400, required: true }, note: { type: String, trim: true, maxlength: 600 } },
   { _id: false }
 );
 
@@ -93,7 +93,8 @@ FinancingShareSchema.index({ tenantId: 1, requestedAt: -1 });
 FinancingShareSchema.index({ partnerId: 1, status: 1, requestedAt: -1 });
 
 // Rechargement à chaud : un modèle compilé avant ces champs les ignorerait à l'écriture.
-if (models.FinancingShare && !models.FinancingShare.schema.path("stage")) deleteModel("FinancingShare");
+const compiled = models.FinancingShare?.schema;
+if (compiled && (!compiled.path("stage") || !(compiled.path("history") as unknown as { schema?: Schema }).schema?.path("note"))) deleteModel("FinancingShare");
 
 const FinancingShare =
   (models.FinancingShare as Model<IFinancingShare>) || model<IFinancingShare>("FinancingShare", FinancingShareSchema);

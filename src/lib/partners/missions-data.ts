@@ -15,7 +15,7 @@ export interface MissionRow extends PartnerShareRow {
   approval: Approval | null;
   agentId: string | null;
   agentName: string | null;
-  history: { at: string; by: string; label: string }[];
+  history: { at: string; by: string; label: string; note: string }[];
 }
 
 export async function loadPartnerAgents(partnerId: string): Promise<AgentRow[]> {
@@ -59,7 +59,7 @@ export async function loadPartnerMissions(partnerId: string): Promise<MissionRow
       approval: a ? { amount: a.amount, currency: a.currency, durationMonths: a.durationMonths, note: a.note ?? "" } : null,
       agentId,
       agentName: agentId ? nameOf.get(agentId) ?? null : null,
-      history: (d.history ?? []).map((h) => ({ at: h.at.toISOString(), by: h.by, label: h.label })).reverse(),
+      history: (d.history ?? []).map((h) => ({ at: h.at.toISOString(), by: h.by, label: h.label, note: h.note ?? "" })).reverse(),
     }];
   });
 }

@@ -134,6 +134,30 @@ export async function listShowcasePartners(): Promise<ActionResult<{ partners: S
   };
 }
 
+export interface TenantPartnerEventRow { id: string; partnerName: string; label: string; note: string; at: string }
+
+/** Événements récents (30 jours) posés par les partenaires sur les demandes du tenant : rendez-vous, étape, agent, validation. */
+export async function listTenantPartnerEvents(): Promise<ActionResult<TenantPartnerEventRow[]>> {
+  const g = await guard();
+  if (!g.ok) return { success: false, message: g.message };
+  await connectToDb();
+  const since = new Date(Date.now() - 30 * 86_400_000);
+  const shares = await FinancingShare.find({ tenantId: new Types.ObjectId(g.tenantId), "history.at": { $gte: since } })
+    .select("partnerId history")
+    .lean();
+  const partners = await Partner.find({ _id: { $in: shares.map((s) => s.partnerId) } }).select("institutionName").lean();
+  const nameOf = new Map(partners.map((p) => [p._id.toString(), p.institutionName]));
+  const events = shares.flatMap((s) =>
+    (s.history ?? []).flatMap((h, i) =>
+      h.at >= since
+        ? [{ id: `${s._id}-${i}`, partnerName: nameOf.get(s.partnerId.toString()) ?? "Institution", label: h.label, note: h.note ?? "", at: h.at.toISOString() }]
+        : [],
+    ),
+  );
+  events.sort((a, b) => b.at.localeCompare(a.at));
+  return { success: true, message: "ok", data: events.slice(0, 20) };
+}
+
 export async function listTenantShares(): Promise<ActionResult<{ shares: TenantShareRow[]; log: TenantAccessLogRow[] }>> {
   const g = await guard();
   if (!g.ok) return { success: false, message: g.message };

@@ -192,3 +192,15 @@ test("conversion explicite CDF → USD au taux saisi", () => {
   assert.equal(a.convertAmount(2000000, "CDF", "USD", 2000), 1000);
   assert.equal(a.convertAmount(5, "USD", "CDF", 2000), 10000);
 });
+
+test("échéance du montant recommandé : dans la capacité, à la précision de la devise", () => {
+  const capacity = 312.456789;
+  const max = a.amountForInstallment(capacity, 0.03, 6, "D");
+  const sim = a.simulateLoan(Math.floor(max), 6, 0.03, "D", "USD");
+  assert.equal(a.installmentFit(sim.installment, capacity, "USD").within, true);
+  // échéance arrondie au centime supérieur : ni rouge, ni plus de 100 %
+  const fit = a.installmentFit(312.46, capacity, "USD");
+  assert.deepEqual(fit, { within: true, ratio: 1 });
+  assert.equal(a.installmentFit(312.47, capacity, "USD").within, false);
+  assert.equal(a.installmentFit(100, null, "USD"), null);
+});

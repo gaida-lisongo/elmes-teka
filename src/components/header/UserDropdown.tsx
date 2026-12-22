@@ -31,7 +31,7 @@ export default function UserDropdown() {
     });
   }
 
-  const settingsLabel = account.type === "TENANT" ? "Annees" : "Ma Boutique";
+  const settingsLabel = account.type === "TENANT" ? "Années" : "Ma Boutique";
   const settingsHref = account.type === "TENANT" ? "/annees" : "/";
   const accountLabel =
     account.type === "TENANT"
@@ -126,7 +126,7 @@ export default function UserDropdown() {
                   fill=""
                 />
               </svg>
-              Profile
+              Profil
             </DropdownItem>
           </li>
           <li>
@@ -202,7 +202,7 @@ export default function UserDropdown() {
               fill=""
             />
           </svg>
-          {isPending ? "Deconnexion..." : "Deconnecter"}
+          {isPending ? "Déconnexion…" : "Se déconnecter"}
         </button>
       </Dropdown>
     </div>

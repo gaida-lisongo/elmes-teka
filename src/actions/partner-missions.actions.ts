@@ -112,7 +112,7 @@ async function transition(shareId: string, change: Change): Promise<ActionResult
   // Le statut et l'étape lus sont dans le filtre : une révocation ou un changement concurrent gagne.
   const updated = await FinancingShare.findOneAndUpdate(
     { _id: shareId, partnerId: partner.partnerId, status: current.status, stage: current.stage ?? null },
-    { $set: set, $push: { history: { at: now, by: partner.email, label } } },
+    { $set: set, $push: { history: { at: now, by: partner.email, label, ...(responseNote ? { note: responseNote } : {}) } } },
   ).select("_id").lean();
   if (!updated) return { success: false, message: "La demande a changé entre-temps. Actualisez la page." };
 

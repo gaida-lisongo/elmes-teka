@@ -430,6 +430,17 @@ export function simulateLoan(
   };
 }
 
+/**
+ * Échéance rapportée à la capacité, comparées dans la précision de la devise : l'échéance est
+ * arrondie, la capacité doit l'être aussi, sinon le montant recommandé lui-même paraît la dépasser.
+ */
+export function installmentFit(installment: number, capacity: number | null, currency: string): { within: boolean; ratio: number } | null {
+  if (capacity === null || !(capacity > 0)) return null;
+  const limit = roundMoney(capacity, currency);
+  const within = roundMoney(installment, currency) <= limit;
+  return { within, ratio: within ? Math.min(1, installment / capacity) : installment / capacity };
+}
+
 /* ── 7. Garanties ────────────────────────────────────────────────────── */
 
 export function computeGuarantees(

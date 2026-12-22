@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type DragEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent } from "react";
 
 import { assignAgent } from "@/actions/partner-missions.actions";
 import Money from "@/components/common/Money";
@@ -43,6 +43,16 @@ export default function MissionsClient({ missions, agents }: { missions: Mission
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+
+  const boardRef = useRef<HTMLDivElement>(null);
+
+  // Sur téléphone, une seule colonne est visible : ouvrir sur la première qui contient des cartes.
+  useEffect(() => {
+    const board = boardRef.current;
+    if (!board || window.innerWidth >= 640) return;
+    const column = board.querySelector<HTMLElement>('[data-cards="true"]');
+    if (column) board.scrollLeft = column.offsetLeft;
+  }, []);
 
   const selected = missions.find((m) => m.id === panel?.id) ?? null;
   const activeAgents = agents.filter((a) => a.active);
@@ -86,7 +96,7 @@ export default function MissionsClient({ missions, agents }: { missions: Mission
         </Panel>
       ) : (
         /* Défilement horizontal propre au tableau : la page elle-même ne défile jamais de côté. */
-        <div className="platform-rise relative flex min-w-0 snap-x gap-3 overflow-x-auto pb-3">
+        <div ref={boardRef} className="platform-rise relative flex min-w-0 snap-x gap-3 overflow-x-auto pb-3">
           {MISSION_STAGES.map((stage) => {
             const cards = missions.filter((m) => m.stage === stage);
             const droppable = dragged !== null && stage !== "NOUVELLE" && dragged.stage !== stage && dragged.targets.includes(stage);
@@ -94,6 +104,7 @@ export default function MissionsClient({ missions, agents }: { missions: Mission
               <section
                 key={stage}
                 aria-label={STAGE_LABELS[stage]}
+                data-cards={cards.length > 0}
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={(e) => drop(e, stage)}
                 className={cx(
@@ -120,7 +131,7 @@ export default function MissionsClient({ missions, agents }: { missions: Mission
                     >
                       <div className="flex items-start justify-between gap-1">
                         <div className="min-w-0">
-                          <button type="button" onClick={() => open({ type: "detail", id: m.id })} className={cx("block max-w-full text-left", list.title, list.stretched)}>{m.tenantName}</button>
+                          <button type="button" onClick={() => open({ type: "detail", id: m.id })} className={cx("block max-w-full text-left", list.title, "!whitespace-normal break-words", list.stretched)}>{m.tenantName}</button>
                           <p className={list.sub}>{m.anneeLabels.join(", ")}</p>
                         </div>
                         <div className="relative z-10 -mr-2 -mt-1.5">
@@ -142,7 +153,7 @@ export default function MissionsClient({ missions, agents }: { missions: Mission
                       {m.agentName && (
                         <p className="mt-2 flex min-w-0 items-center gap-2 text-xs text-gray-700 dark:text-gray-300">
                           <Avatar name={m.agentName} seed={m.agentId ?? undefined} size="sm" />
-                          <span className="truncate">{m.agentName}</span>
+                          <span className="min-w-0 break-words">{m.agentName}</span>
                         </p>
                       )}
                       {stage === "CLOS" && <div className="mt-2"><StatusPill tone={SHARE_STATUS_TONE[m.status]}>{m.status === "ACCEPTE" ? "Close" : SHARE_STATUS_LABELS[m.status]}</StatusPill></div>}
@@ -181,7 +192,7 @@ export default function MissionsClient({ missions, agents }: { missions: Mission
               {selected.status === "ACCEPTE" && selected.anneeIds.map((id, i) => (
                 <Link key={id} href={`/partenaire/dossiers/${selected.id}/${id}`} className={cx(pillButton.primary, "!pl-5")}>Ouvrir : {selected.anneeLabels[i]}</Link>
               ))}
-              {selected.stage !== "CLOS" && <button type="button" onClick={() => open({ type: "agent", id: selected.id })} className={pillButton.ghost}>Assigner un agent</button>}
+              {selected.stage !== "CLOS" && <button type="button" onClick={() => open({ type: "agent", id: selected.id })} className={pillButton.ghost}>{selected.agentId ? "Changer d'agent" : "Assigner un agent"}</button>}
             </div>
             <div>
               <p className="mb-2 text-sm text-gray-900 dark:text-white">Historique</p>
@@ -192,6 +203,7 @@ export default function MissionsClient({ missions, agents }: { missions: Mission
                   {selected.history.map((h, i) => (
                     <li key={`${h.at}-${i}`} className="rounded-2xl bg-gray-50 px-4 py-3 dark:bg-white/[0.03]">
                       <p className="break-words text-sm text-gray-900 dark:text-white">{h.label}</p>
+                      {h.note && <p className="mt-1 whitespace-pre-line break-words text-sm text-gray-600 dark:text-gray-300">Note : {h.note}</p>}
                       <p className={cx(list.meta, "break-words")}>{showDateTime(h.at)} · {h.by}</p>
                     </li>
                   ))}
@@ -202,7 +214,7 @@ export default function MissionsClient({ missions, agents }: { missions: Mission
         )}
       </Drawer>
 
-      <Drawer isOpen={panel?.type === "agent" && !!selected} onClose={close} loading={busy} title="Assigner un agent" description={selected?.tenantName}>
+      <Drawer isOpen={panel?.type === "agent" && !!selected} onClose={close} loading={busy} title={selected?.agentId ? "Changer d'agent" : "Assigner un agent"} description={selected?.tenantName}>
         {selected && (
           <div className="space-y-3">
             {activeAgents.length === 0 ? (

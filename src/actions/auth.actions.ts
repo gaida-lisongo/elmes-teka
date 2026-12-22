@@ -288,7 +288,7 @@ export async function searchUsers(query: string): Promise<ActionResponse<UserSea
       })
     );
 
-    return { success: true, message: "Recherche effectuee.", data };
+    return { success: true, message: "Recherche effectuée.", data };
   } catch (error) {
     console.error("SEARCH_USERS_ERROR", error);
     return { success: false, message: "Impossible de rechercher les utilisateurs." };
@@ -319,7 +319,7 @@ export async function checkTenantIdentityAvailability(input: {
     if (existingUser) {
       return {
         success: false,
-        message: "Impossible de creer le compte avec ces informations.",
+        message: "Impossible de créer le compte avec ces informations.",
       };
     }
 
@@ -332,7 +332,7 @@ export async function checkTenantIdentityAvailability(input: {
     console.error("CHECK_TENANT_IDENTITY_AVAILABILITY_ERROR", error);
     return {
       success: false,
-      message: "Impossible de verifier ces informations.",
+      message: "Impossible de vérifier ces informations.",
     };
   }
 }
@@ -400,7 +400,7 @@ export async function createTenantAccount(
       await cleanupUploads(input.uploadedPublicIds);
       return {
         success: false,
-        message: "Impossible de creer le compte avec ces informations.",
+        message: "Impossible de créer le compte avec ces informations.",
       };
     }
 
@@ -460,7 +460,7 @@ export async function createTenantAccount(
 
     return {
       success: true,
-      message: "Le compte entrepreneur a ete cree.",
+      message: "Le compte entrepreneur a été créé.",
       data: {
         userId: user._id.toString(),
         tenantId: tenant._id.toString(),
@@ -483,7 +483,7 @@ export async function createTenantAccount(
 
     return {
       success: false,
-      message: "Impossible de creer le compte entrepreneur.",
+      message: "Impossible de créer le compte entrepreneur.",
     };
   }
 }
@@ -529,7 +529,7 @@ export async function authenticateUser(
       // Aucun compte tenant / vendeur : peut-être un partenaire (IF/IMF), avec sa propre session.
       if (!input.userId && (await loginPartner(identifier, password))) {
         await attempt.succeed();
-        return { success: true, message: "Connexion reussie.", data: { redirectTo: "/partenaire", accountType: "PARTNER" } };
+        return { success: true, message: "Connexion réussie.", data: { redirectTo: "/partenaire", accountType: "PARTNER" } };
       }
       return { success: false, message: GENERIC_LOGIN_ERROR };
     }
@@ -579,7 +579,7 @@ export async function authenticateUser(
 
     return {
       success: true,
-      message: "Connexion reussie.",
+      message: "Connexion réussie.",
       data: {
         redirectTo,
         accountType: account.accountType,
@@ -679,7 +679,7 @@ export async function logoutUser(): Promise<ActionResponse<null>> {
   try {
     await deleteSession();
     await clearPartnerSession();
-    return { success: true, message: "Deconnexion reussie.", data: null };
+    return { success: true, message: "Déconnexion réussie.", data: null };
   } catch (error) {
     console.error("LOGOUT_USER_ERROR", error);
     return { success: false, message: "Impossible de fermer la session." };

@@ -6,7 +6,7 @@ import Label from "@/components/form/Label";
 import Money from "@/components/common/Money";
 import { Empty, Panel, ProgressLine, cx } from "@/components/console/ui";
 import { AngleDownIcon, AngleUpIcon, DollarLineIcon } from "@/icons";
-import { simulateLoan, type CreditDossier } from "@/lib/credit/analysis";
+import { installmentFit, simulateLoan, type CreditDossier } from "@/lib/credit/analysis";
 import type { RepaymentMode } from "@/lib/credit/params";
 
 const pct = (v: number | null, digits = 1) => (v === null ? "—" : `${(v * 100).toFixed(digits).replace(".", ",")} %`);
@@ -38,7 +38,8 @@ export default function LoanSimulator({ dossier, audience = "tenant" }: { dossie
     () => (P > 0 && n >= 1 && n <= 120 ? simulateLoan(P, n, r, mode, cur, fee, loan.feeFixed) : null),
     [P, n, r, mode, cur, fee, loan.feeFixed],
   );
-  const ratio = sim && capacity && capacity > 0 ? sim.installment / capacity : null;
+  const fit = sim ? installmentFit(sim.installment, capacity, cur) : null;
+  const ratio = fit?.ratio ?? null;
 
   return (
     <Panel index={13} title="Simulateur de crédit" subtitle={`Testez un montant, une durée et un taux : l'échéance est comparée à ${whose}.`}>
@@ -80,19 +81,19 @@ export default function LoanSimulator({ dossier, audience = "tenant" }: { dossie
             <Figure label="Intérêts et frais" value={<Money amount={sim.totalInterest + sim.fees} currency={cur} />} />
             <Figure label="Taux effectif" value={sim.tieMonthly === null ? "—" : `${pct(sim.tieMonthly, 2)} / mois`} hint={sim.tieAnnualEffective === null ? undefined : `${pct(sim.tieAnnualEffective, 0)} par an`} />
           </div>
-          <div className={cx("mt-3 rounded-2xl p-4", ratio === null ? "bg-gray-50 dark:bg-white/[0.03]" : ratio <= 1 ? "bg-success-50 dark:bg-success-500/10" : "bg-error-50 dark:bg-error-500/10")}>
-            {ratio === null ? (
+          <div className={cx("mt-3 rounded-2xl p-4", fit === null ? "bg-gray-50 dark:bg-white/[0.03]" : fit.within ? "bg-success-50 dark:bg-success-500/10" : "bg-error-50 dark:bg-error-500/10")}>
+            {fit === null || ratio === null ? (
               <p className="text-sm text-gray-600 dark:text-gray-300">Capacité de remboursement non calculable : l&apos;échéance ne peut pas être comparée.</p>
             ) : (
               <>
                 <div className="flex items-center justify-between gap-3 text-sm">
-                  <span className={ratio <= 1 ? "text-success-700 dark:text-success-400" : "text-error-700 dark:text-error-400"}>
-                    {ratio <= 1 ? `Échéance dans ${whose}` : `Échéance au-dessus de ${whose}`}
+                  <span className={fit.within ? "text-success-700 dark:text-success-400" : "text-error-700 dark:text-error-400"}>
+                    {fit.within ? `Échéance dans ${whose}` : `Échéance au-dessus de ${whose}`}
                   </span>
                   <span className="num text-gray-900 dark:text-white">{pct(ratio, 0)}</span>
                 </div>
                 <div className="mt-2">
-                  <ProgressLine percent={Math.min(100, ratio * 100)} tone={ratio <= 1 ? "success" : "error"} />
+                  <ProgressLine percent={Math.min(100, ratio * 100)} tone={fit.within ? "success" : "error"} />
                 </div>
                 <p className="mt-2 text-xs text-gray-600 dark:text-gray-300">Échéance divisée par la capacité mensuelle. Au-delà de 100 %, {audience === "partner" ? "le remboursement est à risque" : "vous risquez de ne pas pouvoir rembourser"}.</p>
               </>

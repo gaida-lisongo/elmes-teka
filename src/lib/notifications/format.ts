@@ -32,16 +32,18 @@ export function relativeTime(iso: string, nowMs: number): string {
   return new Intl.DateTimeFormat("fr-FR", { timeZone: TZ, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 }
 
-export type NotificationKind = "supply" | "expense" | "cancel";
+export type NotificationKind = "supply" | "expense" | "cancel" | "partner";
 
 export const KIND_LABEL: Record<NotificationKind, string> = {
   supply: "Approvisionnement",
   expense: "Dépense",
   cancel: "Annulation de vente",
+  partner: "Partenaire",
 };
 
 export const KIND_FILTER_LABEL: Record<NotificationKind, string> = {
   supply: "Approvisionnements",
   expense: "Dépenses",
   cancel: "Annulations",
+  partner: "Partenaire",
 };

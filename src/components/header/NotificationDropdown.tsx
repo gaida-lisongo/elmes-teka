@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, useCallback, useRef, useSyncExternalStore } from "react";
 import Pusher from "pusher-js";
-import { BellIcon, CheckLineIcon, CloseLineIcon, BoxIcon, DollarLineIcon, AlertIcon } from "@/icons";
+import { BellIcon, CheckLineIcon, CloseLineIcon, BoxIcon, DollarLineIcon, AlertIcon, GroupIcon } from "@/icons";
 import { Drawer } from "@/components/ui/drawer";
 import Money from "@/components/common/Money";
 import { Empty, Segmented, StatusPill, cx } from "@/components/console/ui";
@@ -27,6 +27,7 @@ import {
   getTenantSaleCancellations,
   reviewSaleCancellation,
 } from "@/actions/workspace.actions";
+import { listTenantPartnerEvents } from "@/actions/partner-sharing.actions";
 
 interface NotificationItem {
   id: string;
@@ -39,6 +40,9 @@ interface NotificationItem {
   amount?: number;
   currency?: Currency;
   reason?: string;
+  /** Événement du partenaire : texte et note éventuelle. Information seule, rien à valider. */
+  detail?: string;
+  note?: string;
   createdAt: string;
 }
 
@@ -48,7 +52,10 @@ const KIND_STYLE: Record<NotificationKind, { icon: typeof BoxIcon; chip: string 
   supply: { icon: BoxIcon, chip: "bg-brand-50 text-brand-600 dark:bg-brand-400/15 dark:text-brand-300" },
   expense: { icon: DollarLineIcon, chip: "bg-warning-50 text-warning-600 dark:bg-warning-500/15 dark:text-warning-400" },
   cancel: { icon: AlertIcon, chip: "bg-error-50 text-error-600 dark:bg-error-500/15 dark:text-error-400" },
+  partner: { icon: GroupIcon, chip: "bg-success-50 text-success-600 dark:bg-success-500/15 dark:text-success-400" },
 };
+
+const seenKey = (tenantId: string) => `elmes:notifications:partenaire:${tenantId}`;
 
 const nowMs = () => Date.now();
 
@@ -72,6 +79,8 @@ export default function NotificationDropdown() {
   const [now, setNow] = useState(nowMs);
   const [muted, setMuted] = useState(false);
   const seenRef = useRef<Set<string> | null>(null);
+  /** Date de dernière lecture des événements partenaire (préférence locale de cet appareil). */
+  const [partnerSeenAt, setPartnerSeenAt] = useState("");
   const wrapRef = useRef<HTMLDivElement>(null);
   const isMobile = useSyncExternalStore(
     subscribeMobile,
@@ -81,10 +90,11 @@ export default function NotificationDropdown() {
 
   const load = useCallback(async () => {
     if (account.type !== "TENANT") return;
-    const [supplyRes, expenseRes, cancelRes] = await Promise.all([
+    const [supplyRes, expenseRes, cancelRes, partnerRes] = await Promise.all([
       getTenantSupplyRequests(),
       getTenantExpenses(),
       getTenantSaleCancellations(),
+      listTenantPartnerEvents(),
     ]);
     const merged: NotificationItem[] = [
       ...(supplyRes.success
@@ -123,6 +133,17 @@ export default function NotificationDropdown() {
             createdAt: c.createdAt,
           }))
         : []),
+      ...(partnerRes.success
+        ? partnerRes.data.map((p) => ({
+            id: p.id,
+            type: "partner" as const,
+            reference: p.partnerName,
+            store: "",
+            detail: p.label,
+            note: p.note || undefined,
+            createdAt: p.at,
+          }))
+        : []),
     ];
     merged.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     const ids = new Set(merged.map((m) => m.type + "-" + m.id));
@@ -139,10 +160,25 @@ export default function NotificationDropdown() {
   }, []);
 
   useEffect(() => {
+    if (!account.tenantId) return;
+    const key = seenKey(account.tenantId);
+    queueMicrotask(() => setPartnerSeenAt(window.localStorage.getItem(key) ?? ""));
+  }, [account.tenantId]);
+
+  const closePanel = useCallback(() => {
+    setOpen(false);
+    if (!account.tenantId) return;
+    const at = new Date().toISOString();
+    window.localStorage.setItem(seenKey(account.tenantId), at);
+    setPartnerSeenAt(at);
+  }, [account.tenantId]);
+
+  useEffect(() => {
     queueMicrotask(load);
     const key = process.env.NEXT_PUBLIC_PUSHER_KEY;
     const cluster = process.env.NEXT_PUBLIC_PUSHER_CLUSTER;
-    if (!key || !cluster || !account.tenantId) return;
+    // Canaux du tenant : réservés au patron. Le vendeur y recevrait un refus (403) de /api/pusher/auth.
+    if (!key || !cluster || account.type !== "TENANT" || !account.tenantId) return;
     const p = new Pusher(key, {
       cluster,
       channelAuthorization: {
@@ -150,7 +186,7 @@ export default function NotificationDropdown() {
         transport: "ajax",
       },
     });
-    const channels = ["stocks", "commandes", "depenses"].map((resource) =>
+    const channels = ["stocks", "commandes", "depenses", "partenaires"].map((resource) =>
       p.subscribe("private-tenant-" + account.tenantId + "-" + resource),
     );
     channels.forEach((channel) => channel.bind_global(() => load()));
@@ -163,10 +199,10 @@ export default function NotificationDropdown() {
   useEffect(() => {
     if (!open || isMobile) return;
     const onDown = (e: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) closePanel();
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") closePanel();
     };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
@@ -174,9 +210,10 @@ export default function NotificationDropdown() {
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("keydown", onKey);
     };
-  }, [open, isMobile]);
+  }, [open, isMobile, closePanel]);
 
   const decide = async (item: NotificationItem, decision: "APPROVED" | "REJECTED") => {
+    if (item.type === "partner") return;
     if (item.type === "supply") await reviewSupplyRequest(item.id, decision);
     else if (item.type === "expense") await reviewExpense(item.id, decision);
     else await reviewSaleCancellation(item.id, decision);
@@ -185,7 +222,11 @@ export default function NotificationDropdown() {
 
   if (account.type !== "TENANT") return null;
 
-  const count = items.length;
+  const isNew = (it: NotificationItem) => it.type !== "partner" || it.createdAt > partnerSeenAt;
+  const pendingCount = items.filter((i) => i.type !== "partner").length;
+  const newPartner = items.filter((i) => i.type === "partner" && isNew(i)).length;
+  // Pastille de la cloche : demandes à traiter + nouvelles du partenaire non lues.
+  const count = pendingCount + newPartner;
   const countOf = (k: NotificationKind) => items.filter((i) => i.type === k).length;
   const visible = filter === "ALL" ? items : items.filter((i) => i.type === filter);
 
@@ -198,9 +239,15 @@ export default function NotificationDropdown() {
   }
 
   const hrefOf = (it: NotificationItem) =>
-    it.type === "supply" && currentSlug ? `/stocks/${currentSlug}` : "/comptabilite/journal";
+    it.type === "partner" ? "/financement?vue=demandes" : it.type === "supply" && currentSlug ? `/stocks/${currentSlug}` : "/comptabilite/journal";
 
-  const subtitle = count > 0 ? `${plural(count, "demande", "demandes")} à traiter` : "Tout est à jour";
+  const subtitle =
+    [
+      pendingCount > 0 ? `${plural(pendingCount, "demande", "demandes")} à traiter` : "",
+      newPartner > 0 ? `${plural(newPartner, "nouvelle", "nouvelles")} du partenaire` : "",
+    ]
+      .filter(Boolean)
+      .join(" · ") || "Tout est à jour";
 
   const soundToggle = (
     <button
@@ -222,8 +269,8 @@ export default function NotificationDropdown() {
         value={filter}
         onChange={setFilter}
         options={[
-          { value: "ALL", label: "Toutes", count },
-          ...(["expense", "supply", "cancel"] as const)
+          { value: "ALL", label: "Toutes", count: items.length },
+          ...(["expense", "supply", "cancel", "partner"] as const)
             .filter((k) => countOf(k) > 0 || filter === k)
             .map((k) => ({ value: k as Filter, label: KIND_FILTER_LABEL[k], count: countOf(k) })),
         ]}
@@ -238,8 +285,8 @@ export default function NotificationDropdown() {
         <div className="px-2 pt-2">
           <Empty
             icon={<BellIcon />}
-            title="Aucune demande à traiter"
-            hint="Les dépenses, approvisionnements et annulations de vente à valider apparaîtront ici."
+            title="Aucune notification"
+            hint="Les demandes à valider et les nouvelles de vos partenaires apparaîtront ici."
           />
         </div>
       )}
@@ -251,7 +298,9 @@ export default function NotificationDropdown() {
               const st = KIND_STYLE[it.type];
               const Icon = st.icon;
               const sentence =
-                it.type === "supply"
+                it.type === "partner"
+                  ? (it.detail ?? "")
+                  : it.type === "supply"
                   ? `${it.store} · ${plural(it.productCount ?? 0, "produit", "produits")}`
                   : it.type === "expense"
                     ? `${it.store}${it.agent ? " · " + it.agent : ""} · ${plural(it.lineCount ?? 0, "ligne", "lignes")}`
@@ -269,17 +318,17 @@ export default function NotificationDropdown() {
                       <div className="flex items-start justify-between gap-2">
                         <Link
                           href={hrefOf(it)}
-                          onClick={() => setOpen(false)}
+                          onClick={closePanel}
                           className="truncate text-sm font-medium text-brand-800 after:absolute after:inset-0 after:rounded-2xl dark:text-white"
                         >
                           {KIND_LABEL[it.type]} · {it.reference}
                         </Link>
                         <span className="flex shrink-0 items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
                           {relativeTime(it.createdAt, now)}
-                          <span className="h-2 w-2 rounded-full bg-brand-400" aria-label="À traiter" />
+                          {isNew(it) && <span className="h-2 w-2 rounded-full bg-brand-400" aria-label={it.type === "partner" ? "Non lu" : "À traiter"} />}
                         </span>
                       </div>
-                      <p className="mt-0.5 line-clamp-2 text-sm text-gray-600 dark:text-gray-300">
+                      <p className={cx("mt-0.5 text-sm text-gray-600 dark:text-gray-300", it.type === "partner" ? "break-words" : "line-clamp-2")}>
                         {sentence}
                         {it.amount !== undefined && it.currency && (
                           <>
@@ -288,7 +337,8 @@ export default function NotificationDropdown() {
                           </>
                         )}
                       </p>
-                      <div className="relative z-10 mt-2.5 flex flex-wrap items-center gap-2">
+                      {it.note && <p className="mt-1 line-clamp-3 break-words text-xs text-gray-500 dark:text-gray-400">Note : {it.note}</p>}
+                      {it.type !== "partner" && <div className="relative z-10 mt-2.5 flex flex-wrap items-center gap-2">
                         <button
                           type="button"
                           onClick={() => decide(it, "APPROVED")}
@@ -306,7 +356,7 @@ export default function NotificationDropdown() {
                           Rejeter
                         </button>
                         <StatusPill tone="warning">En attente</StatusPill>
-                      </div>
+                      </div>}
                     </div>
                   </div>
                 </li>
@@ -322,7 +372,7 @@ export default function NotificationDropdown() {
     <div ref={wrapRef} className="relative">
       <button
         type="button"
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => (open ? closePanel() : setOpen(true))}
         aria-label={count > 0 ? `Notifications, ${count} à traiter` : "Notifications"}
         aria-expanded={open}
         className="relative flex h-11 w-11 items-center justify-center rounded-full bg-white text-gray-600 shadow-[0_1px_2px_rgba(16,43,80,0.08)] transition hover:bg-gray-50 dark:bg-white/[0.08] dark:text-gray-200 dark:hover:bg-white/[0.12]"
@@ -353,7 +403,7 @@ export default function NotificationDropdown() {
       )}
 
       {isMobile && (
-        <Drawer isOpen={open} onClose={() => setOpen(false)} title="Notifications" description={subtitle}>
+        <Drawer isOpen={open} onClose={closePanel} title="Notifications" description={subtitle}>
           <div className="-mx-5 -mt-1">
             <div className="flex justify-end px-5 pb-2">{soundToggle}</div>
             {filters}

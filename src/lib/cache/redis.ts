@@ -13,7 +13,8 @@ import { unstable_rethrow } from "next/navigation";
 
 let client: Redis | null | undefined;
 
-function getRedis(): Redis | null {
+/** Client partagé, ou null si Upstash n'est pas configuré. */
+export function getRedis(): Redis | null {
   if (client !== undefined) return client;
   const url = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
@@ -33,7 +34,7 @@ function getRedis(): Redis | null {
 }
 
 // Production, préversions et postes locaux ont chacun leur base : ils ne partagent pas leurs clés.
-const NAMESPACE = `teka:${process.env.VERCEL_ENV ?? "local"}:`;
+export const NAMESPACE = `teka:${process.env.VERCEL_ENV ?? "local"}:`;
 
 const OBJECT_ID = /^[a-f0-9]{24}$/i;
 const SAFE_PART = /^[a-zA-Z0-9_.-]{1,120}$/;
@@ -55,6 +56,14 @@ export function tenantCacheKey(tenantId: string, ...parts: string[]): string {
   if (!OBJECT_ID.test(tenantId)) throw new Error("Identifiant de tenant invalide pour le cache.");
   assertSafeParts(parts);
   return ["tenant", tenantId.toLowerCase(), ...parts].join(":");
+}
+
+/**
+ * Clé de tenant qui survit à invalidateCachePrefix(tenantCacheKey(tenantId) + ":") (appelé à chaque changement
+ * de données par le temps réel) : pour un plafond d'appels ou un résultat payé. Commence par persist:tenant:{tenantId}:.
+ */
+export function persistentTenantKey(tenantId: string, ...parts: string[]): string {
+  return `persist:${tenantCacheKey(tenantId, ...parts)}`;
 }
 
 /**

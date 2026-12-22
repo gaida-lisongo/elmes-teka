@@ -17,9 +17,10 @@ Lis d'abord `AGENTS.md`, `CONTEXT.md`, `src/lib/business/rules.ts` (seule règle
 | `src/lib/advisor/format.ts` | Met le contexte en texte, un chiffre par ligne avec identifiant. Pur, testé. |
 | `src/lib/advisor/recommendations.ts` | Schéma JSON et validation des recommandations. Pur, testé. |
 | `src/lib/advisor/llm.ts` | Appel OpenRouter, jamais d'exception. |
-| `src/lib/advisor/cache.ts` | Caches mémoire et plafond d'appels par jour. |
+| `src/lib/advisor/cache.ts` | Caches et plafond d'appels par jour : Redis Upstash partagé, repli mémoire. |
+| `src/lib/advisor/credits.ts` | Débit atomique des crédits (jamais dans un fichier « use server »). |
 | `src/lib/advisor/access.ts` | Contrôle serveur : session patron, abonnement, Premium. |
-| `src/lib/advisor/promotions-bridge.ts` | Import défensif du moteur de promotions RFM. |
+| `src/lib/advisor/promotions-bridge.ts` | Pont typé vers le moteur de promotions RFM (`lib/promotions`). |
 | `src/actions/advisor.actions.ts` | Actions : `getRecommendations`, `sendChatMessage`, `generateEnrichedDossier`. |
 | `src/app/(admin)/advisor/` | Page (serveur) et `AdvisorClient.tsx`. |
 
@@ -39,12 +40,14 @@ Ne recopie jamais un seuil : utilise `{{variable}}` (`playbookVariables`). Garde
 `checkAdvisorAccess()` dans CHAQUE action et dans la page : session patron (`getTenantSession`), abonnement payé en cours, plan avec la fonction `ai` (`hasPlanFeature`, donc Premium). Les autres plans voient l'invitation Premium, sans aucun appel au modèle. Le rôle et l'historique venus du client sont revalidés côté serveur.
 
 ## Économie de crédit OpenRouter
-Modèles payants peu coûteux (`z-ai/glm-5.3-flash`, repli `deepseek/deepseek-v4-flash`), jamais `:free` ni `openrouter/free`. Réglables par `AI_MODEL_CHAT`, `AI_MODEL_ANALYSIS`, `AI_MODEL_DOSSIER`, `AI_MODEL_FALLBACK`, `AI_MODEL`. `temperature` 0,2, `max_tokens` bornés, raisonnement `low`. Contexte en cache 10 min, recommandations en cache 6 h par tenant et rôle (bouton « Actualiser »), historique de chat à 8 messages, plafond `AI_DAILY_LIMIT` (40) appels par tenant et par jour. Les crédits Annee ne sont débités qu'après une réponse réussie.
+Modèles payants peu coûteux (`z-ai/glm-5.3-flash`, repli `deepseek/deepseek-v4-flash`), jamais `:free` ni `openrouter/free`. Réglables par `AI_MODEL_CHAT`, `AI_MODEL_ANALYSIS`, `AI_MODEL_DOSSIER`, `AI_MODEL_FALLBACK`, `AI_MODEL`. `temperature` 0,2, `max_tokens` bornés, raisonnement `low`. Contexte en cache 10 min, recommandations en cache 6 h par tenant et rôle (bouton « Actualiser »), historique de chat à 8 messages, plafond `AI_DAILY_LIMIT` (40) appels par tenant et par jour. Les crédits Annee ne sont débités qu'après une réponse réussie, jamais pour une réponse en cache ; le débit est conditionnel (`debitCredits`) et, si le solde ne suffit plus, la réponse n'est pas livrée.
+
+Caches et compteur passent par le Redis de `lib/cache/redis.ts` (`persistentTenantKey` : `persist:tenant:{id}:advisor:…`), pas par `tenantCacheKey` seul, que le temps réel purge à chaque changement de données. Redis absent, lent (1,5 s) ou en erreur : repli sur la mémoire de l'instance, sans exception.
 
 ## Confidentialité
 Le contexte est construit côté serveur avec le `tenantId` de la session. Pas de numéro de téléphone ni d'e-mail de client (clients = prénom + initiale, `clientLabel`), pas de secret, pas d'identifiant interne. Les libellés libres passent par `scrubPII`. Le conseiller n'écrit rien en base.
 
 ## Tests
-- `node --test --test-isolation=none tests/advisor/*.test.mjs` (playbooks, rejet d'un identifiant inconnu, contexte sans téléphone ni e-mail).
+- `node --test --test-isolation=none tests/advisor/*.test.mjs` (playbooks, rejet d'un identifiant inconnu, contexte sans téléphone ni e-mail ; `parcours.test.mjs` : actions de bout en bout sans clé ni réseau, cache Redis et repli, débit).
 - `node node_modules/typescript/bin/tsc --noEmit -p .` et `node node_modules/eslint/bin/eslint.js src/lib/advisor src/actions/advisor.actions.ts "src/app/(admin)/advisor"`.
 - `pnpm test`. Vérification à l'écran : voir la règle n°1 de `elmes-ui`.

@@ -1,0 +1,37 @@
+import { TZ, eventLocationLabel } from "@/lib/events/constants";
+import type { EventFormat } from "@/lib/events/enums";
+
+/** Morceaux d'une date, à l'heure de Kinshasa, pour l'afficher en très grand. */
+export function morceauxDate(iso: string) {
+  const date = new Date(iso);
+  const lire = (options: Intl.DateTimeFormatOptions) => date.toLocaleDateString("fr-FR", { timeZone: TZ, ...options });
+  return {
+    semaine: lire({ weekday: "long" }),
+    jour: lire({ day: "numeric" }),
+    mois: lire({ month: "long" }),
+    annee: lire({ year: "numeric" }),
+  };
+}
+
+export function dureeLisible(totalMinutes: number): string {
+  const heures = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return `${heures ? `${heures} h` : ""}${minutes ? ` ${minutes} min` : ""}`.trim();
+}
+
+/** Le vrai format de l'événement : un présentiel n'est jamais présenté comme un webinaire. */
+export function lieuLisible(e: { format: EventFormat; province?: string; commune?: string }): string {
+  return e.format === "WEBINAIRE" ? "En ligne" : `En salle · ${eventLocationLabel(e)}`;
+}
+
+type Datee = { startsAt: string; durationMinutes: number; status: string; format: EventFormat };
+
+/** Prochain rendez-vous à mettre en vitrine : le prochain webinaire, sinon la prochaine date en salle. */
+export function choisirProchain<T extends Datee>(events: T[], maintenant: number = Date.now()): T | null {
+  const actifs = events.filter(
+    (e) =>
+      (e.status === "OPEN" || e.status === "SCHEDULED") &&
+      new Date(e.startsAt).getTime() + e.durationMinutes * 60_000 > maintenant,
+  );
+  return actifs.find((e) => e.format === "WEBINAIRE") ?? actifs[0] ?? null;
+}

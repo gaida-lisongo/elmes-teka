@@ -1,0 +1,49 @@
+/* Kit de l'avenue : décor collé, étapes, surfaces. Classes préfixées `av-`. */
+.av-monde {
+  --av-h: calc(100svh - var(--st-menu-h, 4.5rem));
+  position: relative;
+  background: #1a1019;
+  color: #fff3d6;
+}
+
+/* ── Décor 3D : collé sous le menu, derrière tout le reste ── */
+.av-decor { position: absolute; inset: 0; opacity: 0; transition: opacity 0.7s ease; }
+.av-3d > .av-decor { opacity: 1; }
+.av-decor-colle { position: sticky; top: var(--st-menu-h, 4.5rem); height: var(--av-h); overflow: hidden; }
+.av-toile, .av-toile canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.av-voile { position: absolute; inset: 0; background: #0a0508; opacity: 0; pointer-events: none; }
+
+/* ── Sans 3D : images fixes et textes empilés (c'est aussi ce que rend le serveur) ── */
+.av-parcours, .av-scene { position: relative; }
+.av-etape { position: relative; display: flex; min-height: var(--av-h); overflow: hidden; }
+.av-affiche { position: absolute; inset: 0; }
+.av-affiche img { width: 100%; height: 100%; object-fit: cover; }
+.av-etape-contenu {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  width: min(100%, 78rem);
+  margin-inline: auto;
+  padding: clamp(1.25rem, 4vw, 3rem) clamp(1rem, 4vw, 2.5rem) clamp(2rem, 6vw, 4rem);
+}
+.av-surface { width: 100%; max-width: 30rem; }
+
+/* ── Avec la 3D ── */
+.av-3d .av-parcours { height: calc(var(--av-ecrans) * var(--av-h)); pointer-events: none; }
+.av-3d .av-scene { position: sticky; top: var(--st-menu-h, 4.5rem); height: var(--av-h); overflow: clip; }
+.av-3d .av-etape { position: absolute; inset: 0; display: block; min-height: 0; overflow: visible; }
+.av-3d .av-affiche { display: none; }
+.av-3d .av-etape-contenu { position: static; display: block; width: auto; padding: 0; }
+.av-3d .av-surface { position: absolute; top: 0; left: 0; max-width: none; transform-origin: 0 0; opacity: 0; backface-visibility: hidden; }
+.av-ancre { position: absolute; left: 0; top: calc(var(--k) * var(--av-h)); }
+
+@media (max-aspect-ratio: 1/1) {
+  .av-etape-contenu { align-content: flex-end; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .av-decor { transition: none; }
+}

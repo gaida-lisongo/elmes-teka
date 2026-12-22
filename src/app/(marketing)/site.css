@@ -1,0 +1,236 @@
+/* Fondations du site public (« L'avenue »). Classes préfixées `st-`.
+   Les pages encore anciennes continuent d'utiliser marketing.css. */
+
+.st-root {
+  --st-bleu: #124a99;
+  --st-accent: #3988ff;
+  --st-encre: #102b50;
+  --st-fond: #f2f6fc;
+  --st-blanc: #ffffff;
+  --st-nuit: #081a33;
+  --st-nuit-profonde: #040d1a;
+  --st-lumiere: #f59e0b;
+  --st-bois: #3a1f14;
+  --st-creme: #fff3d6;
+
+  --st-marge: clamp(1rem, 4vw, 2rem);
+  --st-espace: clamp(3.5rem, 8vw, 7rem);
+  --st-largeur: 80rem;
+  --st-menu-h: 4.5rem;
+
+  --st-t1: clamp(2.375rem, 1.4rem + 4.4vw, 5rem);
+  --st-t2: clamp(1.875rem, 1.3rem + 2.4vw, 3.25rem);
+  --st-t3: clamp(1.375rem, 1.2rem + 0.8vw, 1.75rem);
+  --st-corps-grand: clamp(1.0625rem, 1rem + 0.35vw, 1.25rem);
+}
+
+/* Deux classes : l'emporte sur la pile « DejaVu Sans » de .et-marketing. */
+.st-root,
+.et-marketing.st-root {
+  font-family: var(--st-police-texte), system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.st-root .ec-ecran { font-family: var(--st-police-ecran), system-ui, sans-serif; }
+
+/* Les ancres ne passent pas sous le menu collant (hauteur = --st-menu-h). */
+html:has(.st-root) {
+  scroll-padding-top: 4.5rem;
+}
+
+@layer components {
+  .st-root :is(h1, h2, h3) {
+    font-family: var(--st-police-titre), var(--st-police-texte), system-ui, sans-serif;
+  }
+
+  .st-conteneur {
+    width: 100%;
+    max-width: calc(var(--st-largeur) + 2 * var(--st-marge));
+    margin-inline: auto;
+    padding-inline: var(--st-marge);
+  }
+
+  /* ── Sections ── */
+  .st-section { padding-block: var(--st-espace); }
+  .st-section--blanc { background: var(--st-blanc); color: var(--st-encre); }
+  .st-section--clair { background: var(--st-fond); color: var(--st-encre); }
+  .st-section--nuit { background: var(--st-nuit); color: var(--st-blanc); }
+
+  /* ── Titres : alignés à gauche, la couleur suit la section ── */
+  .st-titre {
+    max-width: 22ch;
+    font-weight: 700;
+    letter-spacing: 0.005em;
+    text-wrap: balance;
+  }
+  .st-titre--1 { font-size: var(--st-t1); line-height: 0.98; font-weight: 900; }
+  .st-titre--2 { font-size: var(--st-t2); line-height: 1.1; }
+  .st-titre--3 { font-size: var(--st-t3); line-height: 1.2; }
+  .st-chapeau {
+    max-width: 58ch;
+    margin-top: 1rem;
+    font-size: var(--st-corps-grand);
+    line-height: 1.6;
+    opacity: 0.85;
+  }
+
+  /* ── Boutons ── */
+  .st-bouton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 3rem;
+    padding: 0.625rem 1.375rem;
+    border: 2px solid transparent;
+    border-radius: 0.25rem;
+    font-family: var(--st-police-texte), system-ui, sans-serif;
+    font-size: 1.0625rem;
+    font-weight: 700;
+    line-height: 1.25;
+    text-align: center;
+    cursor: pointer;
+    transition: background-color 0.2s ease, transform 0.2s ease;
+  }
+  .st-bouton:active { transform: translateY(2px); }
+  .st-bouton:disabled { cursor: not-allowed; opacity: 0.5; }
+  /* Une plaque peinte : l'épaisseur est visible dessous */
+  .st-bouton--principal { background: #f59e0b; color: #102b50; box-shadow: 0 0.1875rem 0 #a3560a; }
+  .st-bouton--principal:active { box-shadow: 0 0.0625rem 0 #a3560a; }
+  .st-bouton--principal:hover { background: #fbb13c; }
+  .st-bouton--secondaire { border-color: currentColor; color: inherit; }
+  .st-bouton--secondaire:hover { background: rgb(57 136 255 / 0.14); }
+  .st-bouton--lien {
+    min-height: 2.75rem;
+    padding-inline: 0;
+    border: 0;
+    border-radius: 0.25rem;
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.3em;
+  }
+  .st-bouton--compact { min-height: 2.75rem; padding: 0.5rem 1rem; font-size: 1rem; white-space: nowrap; }
+  .st-bouton--lien.st-bouton--compact { padding-inline: 0; }
+
+  /* ── Menu : dans le flux (sticky), il ne recouvre pas le début d'une page ── */
+  .st-menu {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    height: var(--st-menu-h);
+    background: url("/images/avenue/mur.webp"), var(--st-bois);
+    background-blend-mode: soft-light;
+    color: var(--st-creme);
+  }
+  /* Le lambrequin de l'auvent, cousu sous la planche */
+  .st-menu::after {
+    content: "";
+    position: absolute;
+    inset: 100% 0 auto;
+    height: 0.75rem;
+    background: repeating-linear-gradient(90deg, #a8261a 0 1.5rem, var(--st-creme) 1.5rem 3rem);
+    -webkit-mask: radial-gradient(0.75rem at 50% 0, #000 97%, transparent) 0 0 / 1.5rem 100%;
+    mask: radial-gradient(0.75rem at 50% 0, #000 97%, transparent) 0 0 / 1.5rem 100%;
+    pointer-events: none;
+  }
+  .st-menu-lien {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding-inline: 0.5rem;
+    border-bottom: 2px solid transparent;
+    font-size: 1rem;
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--st-creme);
+  }
+  .st-menu-lien:hover { border-bottom-color: rgb(255 243 214 / 0.5); }
+  .st-menu-lien[aria-current="page"] { color: #ffd25a; border-bottom-color: var(--st-lumiere); }
+  .st-menu-icone {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    flex-shrink: 0;
+    border-radius: 0.25rem;
+    border: 2px solid rgb(255 243 214 / 0.55);
+    cursor: pointer;
+  }
+  .st-menu-icone svg { width: 1.5rem; height: 1.5rem; }
+
+  .st-menu-panneau {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: url("/images/avenue/mur.webp"), var(--st-bois);
+    background-blend-mode: soft-light;
+    color: var(--st-creme);
+  }
+  .st-menu-panneau .st-menu-lien {
+    display: flex;
+    min-height: 3.5rem;
+    border-bottom: 1px solid rgb(255 255 255 / 0.12);
+    padding-inline: 0;
+    font-family: var(--st-police-titre), system-ui, sans-serif;
+    font-size: 1.75rem;
+    font-weight: 900;
+  }
+  .st-menu-panneau .st-menu-lien[aria-current="page"] { color: var(--st-lumiere); }
+}
+
+/* ── Promotions : une étiquette de carton, un billet à souche ── */
+.st-promo-bande { background: url("/images/avenue/grain.webp"), #c9a063; background-blend-mode: multiply; color: #2b1a0d; }
+.st-promo-bande li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 1.5rem; padding-block: 0.875rem; font-size: 1.0625rem; line-height: 1.4; }
+.st-promo-bande b { padding: 0.125rem 0.5rem; border: 2px dashed currentColor; white-space: nowrap; }
+.st-promo { display: grid; padding-block: 2.5rem; color: #2b1a0d; }
+.st-promo-billet, .st-promo-talon { padding: 1.5rem; background: url("/images/avenue/grain.webp"), #ecd9ab; background-blend-mode: multiply; }
+.st-promo-talon { display: flex; flex-direction: column; justify-content: center; gap: 0.75rem; border-top: 3px dashed #8f6a3a; }
+.st-promo-nom, .st-promo-reste { font-weight: 700; }
+.st-root .st-promo h2 { margin-block: 0.25rem 0.875rem; max-width: 20ch; font-size: clamp(1.875rem, 1.3rem + 2.4vw, 3.25rem); font-weight: 900; line-height: 0.98; color: #a8261a; text-wrap: balance; }
+.st-promo-temps { display: flex; gap: 1.5rem; }
+.st-promo-temps div { display: flex; flex-direction: column-reverse; }
+.st-promo-temps dt { font-size: 0.9375rem; }
+.st-promo-temps dd { font-family: var(--st-police-titre); font-weight: 900; font-size: 2.25rem; line-height: 1; color: #124a99; font-variant-numeric: tabular-nums; }
+.st-promo-reste { margin-top: 0.75rem; }
+.st-promo-talon button { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3rem; padding: 0.5rem 0.875rem; border: 2px dashed #2b1a0d; cursor: pointer; }
+.st-promo-talon strong { font-family: var(--st-police-titre); font-size: 1.625rem; line-height: 1; }
+@media (min-width: 48rem) {
+  .st-promo { grid-template-columns: 1fr 22rem; }
+  .st-promo-billet { padding: 2rem 2.25rem; }
+  .st-promo-talon { padding: 2rem; border-top: 0; border-left: 3px dashed #8f6a3a; }
+}
+
+.st-root :focus-visible {
+  outline: 3px solid var(--st-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .st-root *,
+  .st-root *::before,
+  .st-root *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ── Attente entre deux pages : trois ampoules de guirlande ── */
+.st-attente { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 1rem 1.25rem; min-height: calc(100svh - var(--st-menu-h)); background: #1a1019; color: var(--st-creme); }
+.st-attente span { width: 1.125rem; height: 1.125rem; border-radius: 50%; background: #ffcf7a; box-shadow: 0 0 1.5rem 0.25rem rgb(255 170 60 / 0.6); animation: st-ampoule 1.2s ease-in-out infinite alternate; }
+.st-attente span:nth-child(2) { animation-delay: 0.3s; }
+.st-attente span:nth-child(3) { animation-delay: 0.6s; }
+.st-attente p { width: 100%; text-align: center; font-weight: 600; }
+@keyframes st-ampoule { from { opacity: 0.25; } }

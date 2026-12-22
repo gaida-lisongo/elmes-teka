@@ -1,0 +1,80 @@
+/* Le logo animé. Au repos, seul le dessin officiel est visible : tout le reste n'existe que pendant le mouvement. */
+.logo { --duree: 1.2s; overflow: visible; }
+.grand { --duree: 1.8s; }
+
+.fonce { fill: var(--st-bleu); }
+.clair { fill: var(--st-accent); }
+.nom { fill: var(--st-encre); }
+.blanc :is(.fonce, .clair, .nom) { fill: var(--st-blanc); }
+.chaud { stop-color: var(--st-lumiere); }
+
+.auvent { transform-box: fill-box; transform-origin: 50% 0; }
+.lambrequin { transform-box: fill-box; transform-origin: 50% 0; transform: scaleY(0); visibility: hidden; }
+.lumiere, .neon { opacity: 0; }
+.neon { fill: none; stroke: var(--st-lumiere); stroke-width: 15; stroke-dasharray: 1.2 3; stroke-dashoffset: 0.1; }
+
+/* Le pinceau : un trait large suivi, une pointe plus fine devant */
+.trait { fill: none; stroke: #fff; stroke-width: 124; stroke-dasharray: 1.2 3; stroke-dashoffset: 0.1; }
+.trait:is(.b, .t) { stroke-width: 142; }
+.trait.pointe { stroke-width: 56; stroke-linecap: round; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .logo[data-joue="pret"] * { animation-play-state: paused !important; }
+  .logo[data-joue] :is(.fonce, .clair, .nom)[style] { mask: var(--masque); }
+
+  /* 1. L'auvent : le rouleau s'étire, puis la toile tombe et son lambrequin se balance */
+  .logo[data-joue] .auvent { animation: derouler calc(var(--duree) * 0.42) both; }
+  .logo[data-joue] .lambrequin { animation: lambrequin calc(var(--duree) * 0.62) both; }
+  /* 2. Les formes, puis le nom, d'un geste de pinceau */
+  .logo[data-joue] .trait { animation: peindre calc(var(--duree) * var(--long)) calc(var(--duree) * var(--debut)) cubic-bezier(0.45, 0.05, 0.35, 1) backwards; }
+  .logo[data-joue] .pointe { animation-name: peindre-pointe; }
+  .trait.e { --debut: 0.24; --long: 0.3; }
+  .trait.b { --debut: 0.42; --long: 0.22; }
+  .trait.t { --debut: 0.36; --long: 0.28; }
+  .trait.nom { --debut: 0.5; --long: 0.3; }
+  /* 3. La lumière */
+  .logo[data-joue] :is(.lumiere, .neon) { animation: allumer calc(var(--duree) * 0.28) calc(var(--duree) * 0.72) linear; }
+
+  /* Au survol et au focus du lien : l'auvent se soulève à peine, la lumière passe */
+  .menu .auvent { transition: transform 0.2s ease-out; }
+  :is(a, button):is(:hover, :focus-visible) > .menu:not([data-joue]) .auvent { transform: translateY(-9px) rotate(-1.5deg); }
+  :is(a, button):is(:hover, :focus-visible) > .menu:not([data-joue]) .neon { animation: passer 0.6s ease-in-out; }
+  :is(a, button):is(:hover, :focus-visible) > .menu:not([data-joue]) .lumiere { animation: lueur 0.6s ease-in-out; }
+
+  /* Attente : le logo reste entier, la boutique s'allume et s'éteint. Le départ laisse finir le logo du menu. */
+  .attente :is(.lumiere, .neon) { animation: veiller 3.2s 1.2s ease-in-out infinite; }
+  .attente .lambrequin { animation: respirer 3.2s 1.2s ease-in-out infinite; }
+}
+
+@keyframes derouler {
+  0% { transform: scale(0, 0.14); animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1); }
+  42% { transform: scale(1, 0.14); animation-timing-function: cubic-bezier(0.4, 0, 0.3, 1); }
+  82% { transform: scale(1, 1.12); animation-timing-function: ease-in-out; }
+  100% { transform: none; }
+}
+@keyframes lambrequin {
+  0%, 28% { visibility: visible; transform: scaleY(0.4); }
+  52% { transform: scaleY(1.25); }
+  66% { transform: scaleY(0.85); }
+  78% { transform: scaleY(1); }
+  100% { visibility: visible; transform: scaleY(0); }
+}
+@keyframes peindre { 0%, 12% { stroke-dashoffset: 1.3; } }
+@keyframes peindre-pointe { 0% { stroke-dashoffset: 1.3; } 88%, 100% { stroke-dashoffset: 0.1; } }
+@keyframes allumer {
+  0% { opacity: 0; }
+  12% { opacity: 0.9; }
+  22% { opacity: 0.25; }
+  36%, 62% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes passer {
+  0% { opacity: 1; stroke-dasharray: 0.3 3; stroke-dashoffset: 0.3; }
+  100% { opacity: 1; stroke-dasharray: 0.3 3; stroke-dashoffset: -1; }
+}
+@keyframes lueur { 50% { opacity: 0.8; } }
+@keyframes veiller { 0%, 100% { opacity: 0; } 40%, 65% { opacity: 1; } }
+@keyframes respirer {
+  0%, 100% { visibility: visible; transform: scaleY(0); }
+  40%, 65% { transform: scaleY(0.9); }
+}

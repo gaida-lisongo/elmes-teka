@@ -1,0 +1,20 @@
+/* Le sol de l'avenue : la terre remonte sur ce qui précède (scène de nuit ou mur clair), sans ligne de coupe. */
+.sol {
+  --bord: clamp(8.5rem, 17vw, 15rem);
+  --terre: color-mix(in srgb, var(--st-bois) 86%, #000);
+  position: relative;
+  z-index: 3;
+  background: var(--terre);
+  color: var(--st-creme);
+}
+.sol::before {
+  content: "";
+  z-index: -1;
+  position: absolute;
+  inset: calc(var(--bord) * -0.44) 0 auto;
+  height: var(--bord);
+  background: url("/images/avenue/sol.webp") 50% 0 / max(100%, calc(var(--bord) * 5.3)) 100% no-repeat;
+  pointer-events: none;
+}
+/* Deux sols qui se suivent n'en font qu'un */
+.sol + .sol::before { display: none; }

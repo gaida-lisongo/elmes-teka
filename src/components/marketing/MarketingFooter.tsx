@@ -82,7 +82,7 @@ export default function MarketingFooter() {
             <LockIcon className="h-4 w-4 [&_path]:fill-current" /> Espace gestionnaire
           </h2>
           <p className="mb-4 text-sm" style={muted}>Recevez votre lien de connexion sécurisé par e-mail.</p>
-          <PlatformLoginForm tone="dark" />
+          <PlatformLoginForm tone="site" />
         </div>
       </div>
 

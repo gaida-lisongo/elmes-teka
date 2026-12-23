@@ -7,9 +7,11 @@ import Input from "@/components/form/input/InputField";
 import Label from "@/components/form/Label";
 import Button from "@/components/ui/button/Button";
 import { Drawer } from "@/components/ui/drawer";
+import PromoPlansField from "@/components/platform/PromoPlansField";
 import ActionMenu from "@/components/console/ActionMenu";
 import { Empty, PageHeader, Panel, ProgressLine, StatusPill, cx, list, pillButton, type Tone } from "@/components/console/ui";
 import { BoltIcon, PlusIcon } from "@/icons";
+import { PLAN_KEYS, promoPlansLabel, type Plan } from "@/lib/payments/plans";
 import type { PlatformPromoRow } from "@/lib/platform/data";
 
 const stateBadge: Record<PlatformPromoRow["state"], { label: string; color: "success" | "warning" | "error" | "light" | "info" }> = {
@@ -25,7 +27,7 @@ const TZ = "Africa/Kinshasa";
 const toDay = (iso: string | Date) => new Date(iso).toLocaleDateString("en-CA", { timeZone: TZ });
 const showDay = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { timeZone: TZ });
 const today = () => toDay(new Date());
-const emptyForm = () => ({ code: "", label: "", reduction: "20", startsAt: today(), endsAt: "", maxUses: "", isPublic: true });
+const emptyForm = () => ({ code: "", label: "", reduction: "20", startsAt: today(), endsAt: "", maxUses: "", isPublic: true, plans: [...PLAN_KEYS] });
 
 const STEPS = [
   { title: "Le code", hint: "Le code que les participants saisiront et la reduction accordee." },
@@ -52,6 +54,7 @@ export default function PromosClient({ promos }: { promos: PlatformPromoRow[] })
       endsAt: toDay(promo.endsAt),
       maxUses: promo.maxUses === null ? "" : String(promo.maxUses),
       isPublic: promo.isPublic,
+      plans: promo.plans.length ? promo.plans : [...PLAN_KEYS],
     });
     setErrors({});
     setMessage("");
@@ -60,7 +63,7 @@ export default function PromosClient({ promos }: { promos: PlatformPromoRow[] })
     setOpen(true);
   };
 
-  const update = (field: keyof ReturnType<typeof emptyForm>, value: string | boolean) => {
+  const update = (field: keyof ReturnType<typeof emptyForm>, value: string | boolean | Plan[]) => {
     setForm((current) => ({ ...current, [field]: value }));
     setErrors((current) => ({ ...current, [field]: "" }));
   };
@@ -72,6 +75,7 @@ export default function PromosClient({ promos }: { promos: PlatformPromoRow[] })
       if (form.label.trim().length < 2) next.label = "Donnez un nom a ce code.";
       const r = Number(form.reduction);
       if (!Number.isFinite(r) || r < 1 || r > 100) next.reduction = "Entre 1 et 100 %.";
+      if (!form.plans.length) next.plans = "Choisissez au moins un pack.";
     } else {
       if (!form.startsAt) next.startsAt = "Date de debut obligatoire.";
       if (!form.endsAt) next.endsAt = "Date de fin obligatoire.";
@@ -93,6 +97,7 @@ export default function PromosClient({ promos }: { promos: PlatformPromoRow[] })
       endsAt: form.endsAt,
       maxUses: form.maxUses ? Number(form.maxUses) : null,
       isPublic: form.isPublic,
+      plans: form.plans,
     };
     const res = editingId ? await updatePlatformPromo(editingId, fields) : await createPlatformPromo({ code: form.code, ...fields });
     setSaving(false);
@@ -100,7 +105,7 @@ export default function PromosClient({ promos }: { promos: PlatformPromoRow[] })
       setMessage(res.message);
       if (res.errors) {
         setErrors(res.errors);
-        if (res.errors.code || res.errors.label || res.errors.reduction) setStep(0);
+        if (res.errors.code || res.errors.label || res.errors.reduction || res.errors.plans) setStep(0);
       }
       return;
     }
@@ -166,6 +171,7 @@ export default function PromosClient({ promos }: { promos: PlatformPromoRow[] })
                   </div>
                   <p className={cx(list.sub, "mt-3")}>
                     {p.label}
+                    {promoPlansLabel(p.plans) ? ` · ${promoPlansLabel(p.plans)}` : ""}
                     {p.isPublic ? " · public" : ""}
                   </p>
                   <div className="mt-3">
@@ -215,6 +221,7 @@ export default function PromosClient({ promos }: { promos: PlatformPromoRow[] })
                 <Label>Reduction sur l&apos;abonnement (%) *</Label>
                 <Input type="number" min="1" max="100" value={form.reduction} onChange={(e) => update("reduction", e.target.value)} error={!!errors.reduction} hint={errors.reduction || "100 % = exercice offert."} />
               </div>
+              <PromoPlansField value={form.plans} onChange={(plans) => update("plans", plans)} error={errors.plans} />
             </>
           ) : (
             <>

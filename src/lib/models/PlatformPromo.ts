@@ -1,5 +1,7 @@
 import { Schema, model, models, type Model, type Types } from "mongoose";
 
+import type { Plan } from "@/lib/payments/plans";
+
 /**
  * Code promo créé par l'administrateur de la plateforme (ex. conférence),
  * appliqué à l'abonnement annuel d'un exercice.
@@ -13,6 +15,8 @@ export interface IPlatformPromo {
   /** Nombre maximal d'utilisations payées ; null = illimité */
   maxUses: number | null;
   uses: number;
+  /** Packs concernés ; vide ou absent = tous les packs */
+  plans?: Plan[];
   /** Affiché sur le site public */
   isPublic: boolean;
   status: "ACTIVE" | "INACTIVE";
@@ -32,6 +36,7 @@ const PlatformPromoSchema = new Schema<IPlatformPromo>(
     endsAt: { type: Date, required: true },
     maxUses: { type: Number, min: 1, default: null },
     uses: { type: Number, min: 0, default: 0 },
+    plans: { type: [{ type: String, enum: ["STARTER", "BUSINESS", "PREMIUM"] }], default: [] },
     isPublic: { type: Boolean, default: false },
     status: { type: String, enum: ["ACTIVE", "INACTIVE"], default: "ACTIVE" },
     createdBy: { type: String, required: true, trim: true },

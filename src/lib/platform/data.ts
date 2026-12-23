@@ -8,6 +8,7 @@ import Store from "@/lib/models/Store";
 import { Tenant, User } from "@/lib/models/User";
 import { Types } from "mongoose";
 import { PARRAIN_MAX_REDUCTION, PARRAIN_STEP, countPaidReferrals, parrainReduction } from "@/lib/payments/pricing";
+import type { Plan } from "@/lib/payments/plans";
 import connectToDb from "@/lib/utils/db";
 import { BUSINESS_TIMEZONE } from "@/lib/business/rules";
 
@@ -155,6 +156,8 @@ export interface PlatformPromoRow {
   maxUses: number | null;
   uses: number;
   isPublic: boolean;
+  /** Vide = tous les packs */
+  plans: Plan[];
   status: "ACTIVE" | "INACTIVE";
   state: "A_VENIR" | "EN_COURS" | "EXPIRE" | "EPUISE" | "DESACTIVE";
   signups: number;
@@ -179,6 +182,7 @@ export async function getPlatformPromos(): Promise<PlatformPromoRow[]> {
     maxUses: p.maxUses ?? null,
     uses: p.uses,
     isPublic: p.isPublic,
+    plans: [...(p.plans ?? [])],
     status: p.status,
     state:
       p.status === "INACTIVE"
@@ -611,7 +615,7 @@ export async function getTenantStats(): Promise<TenantStats> {
   return { total, active, suspended, pending };
 }
 
-export type PublicPromo = { code: string; label: string; reduction: number; endsAt: string; remaining: number | null };
+export type PublicPromo = { code: string; label: string; reduction: number; endsAt: string; remaining: number | null; plans?: Plan[] };
 
 /** Clé de cache des codes promo publics (invalidée par les actions promo et les utilisations). */
 export const PUBLIC_PROMOS_CACHE_KEY = publicCacheKey("promos", "active");
@@ -630,7 +634,7 @@ async function loadPublicPromos(): Promise<PublicPromo[]> {
   await connectToDb();
   const now = new Date();
   const promos = await PlatformPromo.find({ status: "ACTIVE", isPublic: true, startsAt: { $lte: now }, endsAt: { $gte: now } })
-    .select("code label reduction endsAt maxUses uses")
+    .select("code label reduction endsAt maxUses uses plans")
     .sort({ endsAt: 1 })
     .limit(3)
     .lean();
@@ -642,5 +646,6 @@ async function loadPublicPromos(): Promise<PublicPromo[]> {
       reduction: p.reduction,
       endsAt: p.endsAt.toISOString(),
       remaining: p.maxUses === null ? null : p.maxUses - p.uses,
+      plans: [...(p.plans ?? [])],
     }));
 }

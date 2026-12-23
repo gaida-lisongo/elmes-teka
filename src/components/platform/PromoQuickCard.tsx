@@ -9,7 +9,9 @@ import Badge from "@/components/ui/badge/Badge";
 import Button from "@/components/ui/button/Button";
 import { Drawer } from "@/components/ui/drawer";
 import { BoltIcon, PlusIcon } from "@/icons";
+import { PLAN_KEYS, type Plan } from "@/lib/payments/plans";
 import type { PlatformPromoRow } from "@/lib/platform/data";
+import PromoPlansField from "./PromoPlansField";
 
 const stateBadge: Record<PlatformPromoRow["state"], { label: string; color: "success" | "warning" | "error" | "light" | "info" }> = {
   EN_COURS: { label: "En cours", color: "success" },
@@ -22,7 +24,7 @@ const stateBadge: Record<PlatformPromoRow["state"], { label: string; color: "suc
 // Dates manipulées dans le fuseau de Kinshasa, comme côté serveur.
 const TZ = "Africa/Kinshasa";
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: TZ });
-const emptyForm = () => ({ code: "", label: "", reduction: "20", startsAt: today(), endsAt: "", maxUses: "", isPublic: true });
+const emptyForm = () => ({ code: "", label: "", reduction: "20", startsAt: today(), endsAt: "", maxUses: "", isPublic: true, plans: [...PLAN_KEYS] });
 
 /**
  * Carte "Codes promo" de la Supervision : liste compacte des codes actifs/récents
@@ -38,7 +40,7 @@ export default function PromoQuickCard({ promos }: { promos: PlatformPromoRow[] 
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
 
-  const update = (field: keyof ReturnType<typeof emptyForm>, value: string | boolean) => {
+  const update = (field: keyof ReturnType<typeof emptyForm>, value: string | boolean | Plan[]) => {
     setForm((current) => ({ ...current, [field]: value }));
     setErrors((current) => ({ ...current, [field]: "" }));
   };
@@ -57,6 +59,7 @@ export default function PromoQuickCard({ promos }: { promos: PlatformPromoRow[] 
     const reduction = Number(form.reduction);
     if (!Number.isFinite(reduction) || reduction < 1 || reduction > 100) next.reduction = "Entre 1 et 100 %.";
     if (!form.startsAt) next.startsAt = "Date de debut obligatoire.";
+    if (!form.plans.length) next.plans = "Choisissez au moins un pack.";
     if (!form.endsAt) next.endsAt = "Date de fin obligatoire.";
     else if (form.endsAt < form.startsAt) next.endsAt = "La fin doit etre apres le debut.";
     if (form.maxUses && (!Number.isInteger(Number(form.maxUses)) || Number(form.maxUses) < 1)) {
@@ -77,6 +80,7 @@ export default function PromoQuickCard({ promos }: { promos: PlatformPromoRow[] 
       endsAt: form.endsAt,
       maxUses: form.maxUses ? Number(form.maxUses) : null,
       isPublic: form.isPublic,
+      plans: form.plans,
     });
     setSaving(false);
     if (!res.success) {
@@ -219,6 +223,7 @@ export default function PromoQuickCard({ promos }: { promos: PlatformPromoRow[] 
               />
             </div>
           </div>
+          <PromoPlansField value={form.plans} onChange={(plans) => update("plans", plans)} error={errors.plans} />
           <label className="flex items-center gap-3 text-sm text-gray-700 dark:text-gray-300">
             <input
               type="checkbox"

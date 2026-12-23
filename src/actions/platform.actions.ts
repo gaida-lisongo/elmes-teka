@@ -15,6 +15,7 @@ import {
 import { invalidateCache } from "@/lib/cache/redis";
 import PlatformPromo from "@/lib/models/PlatformPromo";
 import { PUBLIC_PROMOS_CACHE_KEY } from "@/lib/platform/data";
+import { PLAN_KEYS, type Plan } from "@/lib/payments/plans";
 import { normalizeCode } from "@/lib/payments/pricing";
 import { Tenant, User } from "@/lib/models/User";
 import Annee from "@/lib/models/Annee";
@@ -87,6 +88,8 @@ export interface PlatformPromoInput {
   endsAt: string;
   maxUses: number | null;
   isPublic: boolean;
+  /** Packs concernés, au moins un */
+  plans: Plan[];
 }
 
 /* Les dates saisies (AAAA-MM-JJ) sont des dates de Kinshasa (UTC+1, sans heure d'été). */
@@ -105,14 +108,17 @@ function validatePromoFields(input: Omit<PlatformPromoInput, "code" | "isPublic"
   const endsAt = parseKinshasaDay(input.endsAt, true);
   const maxUses = input.maxUses === null || input.maxUses === undefined || `${input.maxUses}` === "" ? null : Number(input.maxUses);
 
+  const plans = PLAN_KEYS.filter((key) => Array.isArray(input.plans) && input.plans.includes(key));
+
   const errors: Record<string, string> = {};
+  if (!plans.length) errors.plans = "Choisissez au moins un pack.";
   if (label.length < 2) errors.label = "Donnez un nom a ce code (ex. Conference Kinshasa 2026).";
   if (!Number.isFinite(reduction) || reduction < 1 || reduction > 100) errors.reduction = "Entre 1 et 100 %.";
   if (Number.isNaN(startsAt.getTime())) errors.startsAt = "Date de debut invalide.";
   if (Number.isNaN(endsAt.getTime())) errors.endsAt = "Date de fin invalide.";
   else if (!errors.startsAt && endsAt <= startsAt) errors.endsAt = "La fin doit etre apres le debut.";
   if (maxUses !== null && (!Number.isInteger(maxUses) || maxUses < 1)) errors.maxUses = "Nombre entier superieur a 0, ou vide pour illimite.";
-  return { errors, values: { label, reduction, startsAt, endsAt, maxUses } };
+  return { errors, values: { label, reduction, startsAt, endsAt, maxUses, plans: plans.length === PLAN_KEYS.length ? [] : plans } };
 }
 
 export async function createPlatformPromo(input: PlatformPromoInput): Promise<PlatformActionResponse> {

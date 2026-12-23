@@ -1,4 +1,4 @@
-import { PLANS, type Plan } from "./plans";
+import { PLANS, promoCoversPlan, promoPlansLabel, type Plan } from "./plans";
 import crypto from "node:crypto";
 import { Types } from "mongoose";
 import Annee, { type DiscountSource } from "@/lib/models/Annee";
@@ -9,7 +9,7 @@ import connectToDb from "@/lib/utils/db";
 /*
  * Prix de l'abonnement annuel d'un exercice et réductions.
  * Règles :
- *  - code promo plateforme (créé par l'admin) : % défini, période et quota d'utilisations ;
+ *  - code promo plateforme (créé par l'admin) : % défini, période, quota d'utilisations et packs concernés ;
  *  - filleul : 10 % sur son premier exercice payé ;
  *  - parrain : +5 % par tranche de 5 filleuls ayant payé, plafonné à 50 % ;
  *  - une seule réduction s'applique : la plus élevée.
@@ -44,8 +44,8 @@ function basePrice(currency: "USD" | "CDF", plan: Plan = "STARTER") {
     : { amount: annualUsd, currency: "USD" as const };
 }
 
-/** Code promo plateforme utilisable maintenant, ou la raison du refus. */
-export async function findUsablePromo(code: string) {
+/** Code promo plateforme utilisable maintenant (et sur ce pack, s'il est précisé), ou la raison du refus. */
+export async function findUsablePromo(code: string, plan?: Plan) {
   await connectToDb();
   const promo = await PlatformPromo.findOne({ code: normalizeCode(code) }).lean();
   const now = new Date();
@@ -54,6 +54,8 @@ export async function findUsablePromo(code: string) {
   if (promo.endsAt < now) return { promo: null, error: "Ce code promo a expire." } as const;
   if (promo.maxUses !== null && promo.uses >= promo.maxUses)
     return { promo: null, error: "Le quota de ce code promo est atteint." } as const;
+  if (plan && !promoCoversPlan(promo.plans, plan))
+    return { promo: null, error: `Ce code promo est valable seulement sur ${promoPlansLabel(promo.plans)}.` } as const;
   return { promo, error: null } as const;
 }
 
@@ -96,7 +98,7 @@ export async function computeSubscriptionPrice(input: {
   const typed = normalizeCode(input.promoCode);
   const promoCode = typed || (!hasPaid ? normalizeCode(tenant?.signupPromoCode) : "");
   if (promoCode) {
-    const found = await findUsablePromo(promoCode);
+    const found = await findUsablePromo(promoCode, input.plan ?? "STARTER");
     if (found.promo) {
       candidates.push({ percent: found.promo.reduction, source: "PROMO", code: found.promo.code, label: `Code ${found.promo.code}` });
     } else if (typed) {

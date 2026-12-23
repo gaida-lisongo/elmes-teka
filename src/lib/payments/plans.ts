@@ -4,6 +4,17 @@ export const PLANS = {
   PREMIUM: { name: "Premium", annualUsd: 200, features: ["Toutes les fonctions Business", "Boutiques illimitées", "Le Conseiller, avec 100 crédits à l'activation"] },
 } as const;
 export type Plan = keyof typeof PLANS;
+export const PLAN_KEYS = Object.keys(PLANS) as Plan[];
+/** Packs d'un code promo : liste vide ou absente (anciens codes) = tous les packs. */
+export function promoCoversPlan(plans: readonly Plan[] | null | undefined, plan: Plan): boolean {
+  return !plans?.length || plans.includes(plan);
+}
+/** « le pack Starter », « les packs Starter et Business », ou null si le code vaut pour tous. */
+export function promoPlansLabel(plans: readonly Plan[] | null | undefined): string | null {
+  const names = PLAN_KEYS.filter((key) => plans?.includes(key)).map((key) => PLANS[key].name);
+  if (!names.length || names.length === PLAN_KEYS.length) return null;
+  return names.length === 1 ? `le pack ${names[0]}` : `les packs ${names.join(" et ")}`;
+}
 /** Recharges de crédits du Conseiller : seul barème, le serveur y lit le montant à prélever. */
 export const RECHARGE_PACKS = {
   "50cr": { credits: 50, usd: 2 },

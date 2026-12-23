@@ -3,9 +3,10 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import Bouton from "@/components/site/Bouton";
+import { promoPlansLabel, type Plan } from "@/lib/payments/plans";
 import sol from "@/components/site/sol.module.css";
 
-type Promo = { code: string; label: string; reduction: number; endsAt: string; remaining: number | null };
+type Promo = { code: string; label: string; reduction: number; endsAt: string; remaining: number | null; plans?: Plan[] };
 
 function remainingParts(endsAt: string, now: number) {
   const diff = Math.max(0, new Date(endsAt).getTime() - now);
@@ -58,7 +59,7 @@ export default function PromoSpotlightCard({ promo }: { promo: Promo }) {
       <div className="st-conteneur st-promo">
         <div className="st-promo-billet">
           <p className="st-promo-nom">{promo.label}</p>
-          <h2>{promo.reduction} % de moins sur votre abonnement ELMES-TEKA</h2>
+          <h2>{promo.reduction} % de moins sur {promoPlansLabel(promo.plans) ?? "votre abonnement"} ELMES-TEKA</h2>
           <dl className="st-promo-temps" aria-live="off">
             {["Jours", "Heures", "Min", "Sec"].map((nom, i) => (
               <div key={nom}>

@@ -20,6 +20,7 @@ import { inviteStageEventId, isTrackedInviteStage, scheduleInviteStage } from "@
 import Event, { EVENT_PACKS, EVENT_STATUSES, type EventPack, type EventStatus } from "@/lib/models/Event";
 import EventRequest, { REQUEST_STATUSES, type RequestStatus } from "@/lib/models/EventRequest";
 import PlatformPromo from "@/lib/models/PlatformPromo";
+import { isPlan, promoCoversPlan } from "@/lib/payments/plans";
 import { normalizeCode } from "@/lib/payments/pricing";
 import { appOrigin } from "@/lib/utils/app-url";
 import type { ActionResult } from "@/lib/utils/action-result";
@@ -103,7 +104,11 @@ async function parseEventInput(input: EventInput) {
   else if (format === "PRESENTIEL" && !isLocalityOf(province, commune)) errors.commune = "Choisissez la commune, la ville ou le territoire.";
   if (format === "WEBINAIRE" && meetingUrl && !isWebUrl(meetingUrl)) errors.meetingUrl = "Lien https:// attendu (Zoom, Meet, Teams…).";
   if (coverUrl && !isCloudinaryUrl(coverUrl)) errors.coverUrl = "Image a televerser depuis ce formulaire.";
-  if (promoCode && !(await PlatformPromo.exists({ code: promoCode }))) errors.promoCode = "Ce code promo n'existe pas. Creez-le d'abord dans Codes promo.";
+  if (promoCode) {
+    const promo = await PlatformPromo.findOne({ code: promoCode }).select("plans").lean();
+    if (!promo) errors.promoCode = "Ce code promo n'existe pas. Creez-le d'abord dans Codes promo.";
+    else if (isPlan(pack) && !promoCoversPlan(promo.plans, pack)) errors.promoCode = "Ce code promo ne vaut pas pour le pack de cet evenement.";
+  }
 
   const programme = lines(input.programme, 30).map((line) => {
     const [time, ...rest] = line.split("|");

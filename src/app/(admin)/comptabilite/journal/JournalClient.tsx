@@ -14,6 +14,7 @@ import type { Currency } from "@/lib/utils/money";
 import type { ExerciseSummary } from "@/lib/bilan/summary";
 import { exportDossierFinancement } from "@/actions/exports.actions";
 import FlowChart from "./FlowChart";
+import StatementsDrawer from "./StatementsDrawer";
 import { DIRECTION_LABEL, OPERATION_TYPES, TYPE_LABEL, TYPE_PLURAL, moduleHref, statusLabel, type Direction, type OperationType } from "./labels";
 
 export interface JournalItem {
@@ -94,6 +95,7 @@ export default function JournalClient({
   const [open, setOpen] = useState<JournalItem | null>(null);
   const [pdfLoading, setPdfLoading] = useState(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
+  const [statementsOpen, setStatementsOpen] = useState(false);
 
   const navigate = (next: Partial<{ type: string; sens: string; q: string; page: number }>) => {
     const v = { type: filters.type as string, sens: filters.sens as string, q: filters.q, page: 1, ...next };
@@ -138,22 +140,30 @@ export default function JournalClient({
       title="Journal"
       subtitle="Toutes les opérations de l'exercice, des plus récentes aux plus anciennes. Chaque montant reste dans la devise où il a été saisi, sans conversion."
       actions={
-        exercice ? (
-          <button type="button" onClick={handlePdfExport} disabled={pdfLoading} className={pillButton.primary}>
+        <>
+          <button type="button" onClick={() => setStatementsOpen(true)} className={pillButton.primary}>
             <span className={pillButton.primaryIcon}>
               <DownloadIcon aria-hidden="true" />
             </span>
-            {pdfLoading ? "Génération du PDF…" : "Dossier PDF"}
+            États financiers
           </button>
-        ) : undefined
+          {exercice && (
+            <button type="button" onClick={handlePdfExport} disabled={pdfLoading} className={cx(pillButton.ghost, "disabled:opacity-50")}>
+              {pdfLoading ? "Génération du PDF…" : "Dossier PDF"}
+            </button>
+          )}
+        </>
       }
     />
   );
+
+  const statements = <StatementsDrawer isOpen={statementsOpen} onClose={() => setStatementsOpen(false)} />;
 
   if (!exercice) {
     return (
       <div className="flex flex-col gap-5 sm:gap-6">
         {header}
+        {statements}
         <Panel index={1}>
           <Empty
             icon={<CalenderIcon />}
@@ -174,6 +184,7 @@ export default function JournalClient({
   return (
     <div className="flex flex-col gap-5 sm:gap-6">
       {header}
+      {statements}
 
       {pdfError && (
         <p role="alert" className="platform-rise flex items-center gap-3 rounded-[20px] bg-error-50 px-4 py-3 text-sm text-error-700 dark:bg-error-500/10 dark:text-error-300 [&_svg]:h-5 [&_svg]:w-5">

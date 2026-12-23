@@ -80,12 +80,15 @@ export default function JournalClient({
   data,
   summary,
   loadError,
+  canExportDossier,
   filters,
   exercice,
 }: {
   data: JournalData | null;
   summary: ExerciseSummary | null;
   loadError: boolean;
+  /** Dossier de financement : Business et Premium seulement. */
+  canExportDossier: boolean;
   filters: { type: OperationType | ""; sens: Direction | ""; q: string };
   exercice: Exercice | null;
 }) {
@@ -147,7 +150,7 @@ export default function JournalClient({
             </span>
             États financiers
           </button>
-          {exercice && (
+          {exercice && canExportDossier && (
             <button type="button" onClick={handlePdfExport} disabled={pdfLoading} className={cx(pillButton.ghost, "disabled:opacity-50")}>
               {pdfLoading ? "Génération du PDF…" : "Dossier PDF"}
             </button>

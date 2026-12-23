@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Types } from "mongoose";
 
 import { redirectIfNoSubscription } from "@/lib/payments/subscription-access";
+import { hasPlanFeature } from "@/lib/payments/plans";
 import { requireTenantSession } from "@/lib/auth/require-tenant";
 import connectToDb from "@/lib/utils/db";
 import Store from "@/lib/models/Store";
@@ -23,7 +24,7 @@ export default async function JournalPage({
 }: {
   searchParams: Promise<{ type?: string; sens?: string; q?: string; page?: string; exercice?: string | string[] }>;
 }) {
-  await redirectIfNoSubscription();
+  const subscription = await redirectIfNoSubscription();
   let tenantId: string;
   try {
     tenantId = (await requireTenantSession()).tenantId;
@@ -125,6 +126,7 @@ export default async function JournalPage({
       data={data}
       summary={summary}
       loadError={loadError}
+      canExportDossier={hasPlanFeature(subscription.plan, "advancedReports")}
       filters={{ type: typeFilter, sens: sensFilter, q: query }}
       exercice={
         annee

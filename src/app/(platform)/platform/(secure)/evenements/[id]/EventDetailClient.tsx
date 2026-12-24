@@ -11,7 +11,6 @@ import {
   inviteRequest,
   inviteRequestBySms,
   setEventStatus,
-  setRequestStatus,
   updateEventMemories,
 } from "@/actions/events.actions";
 import { uploadEventImage } from "@/actions/cloudinary.actions";
@@ -20,44 +19,22 @@ import TextArea from "@/components/form/input/TextArea";
 import Label from "@/components/form/Label";
 import Button from "@/components/ui/button/Button";
 import { Drawer } from "@/components/ui/drawer";
-import { ChatIcon, CheckCircleIcon, CopyIcon, DownloadIcon, EyeIcon, PaperPlaneIcon, PencilIcon, TrashBinIcon } from "@/icons";
-import { EVENT_FORMAT_LABELS, EVENT_STATUS_LABELS, PACK_LABELS, eventLocationLabel, PLACE_LABELS, REQUEST_STATUS_LABELS, TZ, whatsappLink } from "@/lib/events/constants";
+import { ChatIcon, DownloadIcon, EyeIcon, PencilIcon, TrashBinIcon } from "@/icons";
+import { EVENT_FORMAT_LABELS, EVENT_STATUS_LABELS, PACK_LABELS, eventLocationLabel, TZ } from "@/lib/events/constants";
 import type { AdminEventRow, AdminRequestRow } from "@/lib/events/data";
-import { EVENT_STATUSES, PLACES, REQUEST_STATUSES, type EventStatus, type Place, type RequestStatus } from "@/lib/events/enums";
+import { EVENT_STATUSES, PLACES, type EventStatus, type Place } from "@/lib/events/enums";
 import ConfirmDeleteModal from "../ConfirmDeleteModal";
 import EventFormDrawer from "../EventFormDrawer";
+import RequestsKanban, { showPhone } from "./RequestsKanban";
 import { Breadcrumb, Empty, Panel, StatusPill, cx, pillButton, rise, searchInput, type Tone } from "@/components/console/ui";
 import CommuneChart from "@/components/platform/CommuneChart";
 import RadialStat from "@/components/console/RadialStat";
 import { deleteEventText } from "../EventsClient";
 
-const selectClass =
-  "h-9 rounded-lg border border-gray-300 bg-transparent px-2 text-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300";
-const showDate = (iso: string) => new Date(iso).toLocaleString("fr-FR", { timeZone: TZ, day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
-const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("");
-const actionClass =
-  "inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium text-gray-600 transition hover:bg-gray-100 hover:text-gray-900 disabled:opacity-40 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-white";
 const EVENT_TONE: Record<EventStatus, Tone> = { DRAFT: "neutral", OPEN: "success", SCHEDULED: "info", DONE: "brand", POSTPONED: "warning", CANCELLED: "error" };
 const FUNNEL_COLORS = ["bg-brand-200 dark:bg-brand-400/40", "bg-brand-300 dark:bg-brand-400/60", "bg-brand-400", "bg-brand-500", "bg-success-500"];
 const PLACE_DOT: Record<Place, string> = { GOLD: "bg-amber-400", ARGENT: "bg-slate-300", BRONZE: "bg-orange-700" };
 const PLACE_SHORT: Record<Place, string> = { GOLD: "Gold", ARGENT: "Argent", BRONZE: "Bronze" };
-const PLACE_STYLE: Record<Place, string> = {
-  GOLD: "bg-amber-400 text-amber-950",
-  ARGENT: "bg-slate-300 text-slate-900",
-  BRONZE: "bg-orange-700 text-white",
-};
-// Bande de couleur en haut de chaque carte : avancement de la demande.
-const STATUS_BAR: Record<RequestStatus, string> = {
-  REQUESTED: "bg-gray-300 dark:bg-gray-600",
-  QUALIFIED: "bg-blue-light-500",
-  INVITED: "bg-brand-500",
-  CONFIRMED: "bg-success-500",
-  ATTENDED: "bg-success-600",
-  CUSTOMER: "bg-warning-500",
-  DECLINED: "bg-error-500",
-};
-const showPhone = (phone: string) => `+${phone.slice(0, 3)} ${phone.slice(3, 6)} ${phone.slice(6, 9)} ${phone.slice(9)}`;
-
 export default function EventDetailClient({ event, requests, hasWhatsapp }: { event: AdminEventRow; requests: AdminRequestRow[]; hasWhatsapp: boolean }) {
   const router = useRouter();
   const [editOpen, setEditOpen] = useState(false);
@@ -65,7 +42,6 @@ export default function EventDetailClient({ event, requests, hasWhatsapp }: { ev
   const [statusMessage, setStatusMessage] = useState(event.statusMessage);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [filterStatus, setFilterStatus] = useState("");
   const [filterCommune, setFilterCommune] = useState("");
   const [search, setSearch] = useState("");
   // Suppression : l'événement entier ou une seule demande.
@@ -119,7 +95,6 @@ export default function EventDetailClient({ event, requests, hasWhatsapp }: { ev
 
   const visible = requests.filter(
     (r) =>
-      (!filterStatus || r.status === filterStatus) &&
       (!filterCommune || r.commune === filterCommune) &&
       (!search || `${r.fullName} ${r.phone} ${r.metier}`.toLowerCase().includes(search.toLowerCase())),
   );
@@ -387,115 +362,22 @@ export default function EventDetailClient({ event, requests, hasWhatsapp }: { ev
             </p>
           </div>
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Nom, numéro, activité" aria-label="Rechercher une demande" className={cx(searchInput, "w-full pl-4 sm:w-56")} />
-          <select className={cx(selectClass, "h-11 rounded-full px-4")} value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} aria-label="Filtrer par statut">
-            <option value="">Tous les statuts</option>
-            {REQUEST_STATUSES.map((s) => <option key={s} value={s}>{REQUEST_STATUS_LABELS[s]}</option>)}
-          </select>
         </div>
         {visible.length === 0 ? (
           <p className="p-6 text-sm text-gray-500">Aucune demande pour ces filtres.</p>
         ) : (
-          <div className="grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {visible.map((r, index) => {
-              const locked = busy === r.id || r.status === "DECLINED";
-              const toConfirm = r.place && ["REQUESTED", "QUALIFIED", "INVITED"].includes(r.status);
-              return (
-                <article
-                  key={r.id}
-                  style={{ animationDelay: `${Math.min(index, 12) * 40}ms` }}
-                  className={`request-card-in group relative flex flex-col overflow-hidden rounded-2xl border bg-white shadow-theme-xs transition duration-200 hover:-translate-y-0.5 hover:shadow-theme-lg dark:bg-gray-900 ${toConfirm ? "border-success-300 dark:border-success-800" : "border-gray-200 dark:border-gray-800"} ${busy === r.id ? "pointer-events-none opacity-60" : ""}`}
-                >
-                  <span className={`h-1 w-full ${STATUS_BAR[r.status]}`} aria-hidden />
-
-                  <div className="flex items-start justify-between gap-2 px-4 pt-3">
-                    <button
-                      disabled={busy === r.id}
-                      onClick={() => askDelete({ kind: "request", request: r })}
-                      className="-ml-1 flex h-8 w-8 items-center justify-center rounded-full text-gray-400 transition hover:bg-error-50 hover:text-error-500 focus-visible:outline-2 focus-visible:outline-error-500 disabled:opacity-40 dark:hover:bg-error-500/10"
-                      title="Supprimer la demande"
-                      aria-label={`Supprimer la demande de ${r.fullName}`}
-                    >
-                      <TrashBinIcon className="h-4 w-4" />
-                    </button>
-                    <select
-                      className="h-8 rounded-full border border-gray-200 bg-gray-50 px-2.5 text-xs font-medium text-gray-700 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300"
-                      value={r.status}
-                      disabled={busy === r.id}
-                      aria-label="Statut de la demande"
-                      onChange={(e) => run(r.id, () => setRequestStatus(r.id, e.target.value as RequestStatus))}
-                    >
-                      {REQUEST_STATUSES.map((s) => <option key={s} value={s}>{REQUEST_STATUS_LABELS[s]}</option>)}
-                    </select>
-                  </div>
-
-                  <div className="flex items-center gap-3 px-4 pt-2">
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-50 text-sm font-bold text-brand-600 dark:bg-brand-500/15 dark:text-brand-400">
-                      {initials(r.fullName)}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-gray-800 dark:text-white/90" title={r.fullName}>{r.fullName}</p>
-                      <a href={whatsappLink(r.phone, `Bonjour ${r.fullName.split(" ")[0]}, `)} target="_blank" rel="noopener noreferrer" className="text-xs text-brand-500 hover:underline">
-                        {showPhone(r.phone)}
-                      </a>
-                    </div>
-                  </div>
-
-                  <div className="space-y-1 px-4 pt-3 text-sm text-gray-600 dark:text-gray-300">
-                    <p className="truncate" title={`${r.metier} · ${r.commune}`}>{r.metier} · <span className="text-gray-500">{r.commune}</span></p>
-                    <p className="text-xs text-gray-500">{r.sellers} · {r.stores}</p>
-                    <p className="text-xs text-gray-400">{r.source} · {showDate(r.createdAt)}{r.inviteCode ? ` · ${r.inviteCode}` : ""}</p>
-                  </div>
-
-                  <div className="mt-auto px-4 pt-4">
-                    <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-gray-400">Place</p>
-                    {/* Choisir une place confirme la demande et ouvre WhatsApp avec le QR. */}
-                    <div className="grid grid-cols-3 gap-1 rounded-xl bg-gray-100 p-1 dark:bg-gray-800" role="radiogroup" aria-label={`Place de ${r.fullName}`}>
-                      {PLACES.map((p) => (
-                        <button
-                          key={p}
-                          role="radio"
-                          aria-checked={r.place === p}
-                          disabled={locked}
-                          onClick={() => r.place !== p && inviteWhatsapp(r, p)}
-                          title={`${PLACE_LABELS[p]} : confirme la demande et envoie le QR`}
-                          className={`rounded-lg py-1.5 text-xs font-semibold transition disabled:opacity-40 ${r.place === p ? `${PLACE_STYLE[p]} shadow-theme-xs` : "text-gray-500 hover:bg-white hover:text-gray-800 dark:hover:bg-gray-700 dark:hover:text-white"}`}
-                        >
-                          {PLACE_SHORT[p]}
-                        </button>
-                      ))}
-                    </div>
-                    {toConfirm && r.place && (
-                      <button
-                        disabled={busy === r.id}
-                        onClick={() => r.place && inviteWhatsapp(r, r.place)}
-                        className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-success-500 py-2 text-xs font-semibold text-white transition hover:bg-success-600 disabled:opacity-40"
-                        title="Confirme la demande et ouvre WhatsApp avec le QR"
-                      >
-                        <CheckCircleIcon className="h-4 w-4" /> Confirmer et envoyer le QR
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="mt-4 flex items-center gap-1 border-t border-gray-100 px-2 py-2 dark:border-gray-800">
-                    <button disabled={locked} onClick={() => inviteWhatsapp(r)} className={actionClass} title="Ouvre WhatsApp avec le message d'invitation">
-                      <ChatIcon className="h-4 w-4" /> WhatsApp
-                    </button>
-                    <button disabled={locked} onClick={() => run(r.id, () => inviteRequestBySms(r.id))} className={actionClass} title="Envoie l'invitation par SMS">
-                      <PaperPlaneIcon className="h-4 w-4" /> SMS
-                    </button>
-                    <button disabled={locked} onClick={() => copyLink(r)} className={actionClass} title="Copie le message (liste de diffusion WhatsApp)" aria-label="Copier le message d'invitation">
-                      <CopyIcon className="h-4 w-4" />
-                    </button>
-                    {r.inviteCode && (
-                      <Link href={`/evenements/invitation/${r.inviteCode}`} target="_blank" className={actionClass} title="Voir l'invitation et le QR" aria-label="Voir l'invitation et le QR">
-                        <EyeIcon className="h-4 w-4" />
-                      </Link>
-                    )}
-                  </div>
-                </article>
-              );
-            })}
-          </div>
+          <RequestsKanban
+            requests={visible}
+            online={event.format === "WEBINAIRE"}
+            busy={busy}
+            notice={notice}
+            run={run}
+            onOpen={() => setNotice(null)}
+            onWhatsapp={inviteWhatsapp}
+            onSms={(r) => run(r.id, () => inviteRequestBySms(r.id))}
+            onCopy={copyLink}
+            onDelete={(request) => askDelete({ kind: "request", request })}
+          />
         )}
       </section>
 

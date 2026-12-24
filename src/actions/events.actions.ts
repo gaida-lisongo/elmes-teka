@@ -14,6 +14,7 @@ import { PLACE_LABELS, REQUEST_STATUS_LABELS, TZ, SELLER_RANGES, STORE_RANGES, e
 import { EVENT_FORMATS, PLACES, type EventFormat, type Place } from "@/lib/events/enums";
 import { DEFAULT_PROVINCE, RDC_PROVINCE_NAMES, isLocalityOf } from "@/lib/geo/rdc";
 import { PUBLIC_EVENTS_CACHE_PREFIX } from "@/lib/events/data";
+import { normalizeWhatsappGroupUrl } from "@/lib/events/whatsapp-group";
 import { generateInviteCode, invitationPath, normalizeInviteCode } from "@/lib/events/invitation";
 import { sendMetaEvent } from "@/lib/meta/capi";
 import { inviteStageEventId, isTrackedInviteStage, scheduleInviteStage } from "@/lib/events/conversion";
@@ -72,6 +73,8 @@ export interface EventInput {
   venueName: string;
   venueAddress: string;
   meetingUrl?: string;
+  /** Webinaire : lien du groupe WhatsApp proposé à la fin de l'inscription. */
+  whatsappGroupUrl?: string;
   seats: number | string;
   promoCode: string;
   coverUrl: string;
@@ -89,6 +92,8 @@ async function parseEventInput(input: EventInput) {
   const province = (input.province ?? "").trim() || DEFAULT_PROVINCE;
   const commune = format === "WEBINAIRE" ? "" : (input.commune ?? "").trim();
   const meetingUrl = format === "WEBINAIRE" ? (input.meetingUrl ?? "").trim() : "";
+  const groupInput = format === "WEBINAIRE" ? (input.whatsappGroupUrl ?? "").trim() : "";
+  const whatsappGroupUrl = normalizeWhatsappGroupUrl(groupInput);
   const promoCode = input.promoCode?.trim() ? normalizeCode(input.promoCode) : null;
   const coverUrl = (input.coverUrl ?? "").trim() || null;
 
@@ -103,6 +108,7 @@ async function parseEventInput(input: EventInput) {
   if (!RDC_PROVINCE_NAMES.includes(province)) errors.province = "Choisissez une province.";
   else if (format === "PRESENTIEL" && !isLocalityOf(province, commune)) errors.commune = "Choisissez la commune, la ville ou le territoire.";
   if (format === "WEBINAIRE" && meetingUrl && !isWebUrl(meetingUrl)) errors.meetingUrl = "Lien https:// attendu (Zoom, Meet, Teams…).";
+  if (groupInput && !whatsappGroupUrl) errors.whatsappGroupUrl = "Lien de groupe attendu : https://chat.whatsapp.com/…";
   if (coverUrl && !isCloudinaryUrl(coverUrl)) errors.coverUrl = "Image a televerser depuis ce formulaire.";
   if (promoCode) {
     const promo = await PlatformPromo.findOne({ code: promoCode }).select("plans").lean();
@@ -136,6 +142,7 @@ async function parseEventInput(input: EventInput) {
       venueName: format === "WEBINAIRE" ? "" : (input.venueName ?? "").trim().slice(0, 120),
       venueAddress: format === "WEBINAIRE" ? "" : (input.venueAddress ?? "").trim().slice(0, 300),
       meetingUrl: meetingUrl.slice(0, 500),
+      whatsappGroupUrl: whatsappGroupUrl ?? "",
       seats,
       promoCode,
       coverUrl,
@@ -566,7 +573,7 @@ const short = (value: unknown, max = 200) => (typeof value === "string" ? value.
 
 export async function requestInvitation(
   input: InvitationRequestInput,
-): Promise<ActionResult<{ metaEventId: string; firstName: string; placeToken: string | null }>> {
+): Promise<ActionResult<{ metaEventId: string; firstName: string; placeToken: string | null; groupUrl: string | null }>> {
   const errors: Record<string, string> = {};
   const fullName = (input.fullName ?? "").trim().replace(/\s+/g, " ");
   const phone = toRequestPhone(input.phone);
@@ -586,15 +593,18 @@ export async function requestInvitation(
 
   const firstName = fullName.split(" ")[0];
   // Robot : on répond comme si tout allait bien, sans rien enregistrer.
-  if (input.website) return { success: true, message: "Demande recue.", data: { metaEventId: randomUUID(), firstName, placeToken: null } };
+  if (input.website) return { success: true, message: "Demande recue.", data: { metaEventId: randomUUID(), firstName, placeToken: null, groupUrl: null } };
 
   // En-têtes et cookies lus en parallèle de la base.
   const [, h, jar] = await Promise.all([connectToDb(), headers(), cookies()]);
-  const event = await Event.findOne({ slug: (input.eventSlug ?? "").trim().toLowerCase(), status: "OPEN" }).select("_id title slug").lean();
+  const event = await Event.findOne({ slug: (input.eventSlug ?? "").trim().toLowerCase(), status: "OPEN" }).select("_id title slug format whatsappGroupUrl").lean();
   if (!event) return { success: false, message: "Les demandes sont fermees pour cet evenement." };
 
+  // Webinaire : le groupe WhatsApp remplace la discussion, y compris pour une personne déjà inscrite qui revient.
+  const groupUrl = event.format === "WEBINAIRE" ? normalizeWhatsappGroupUrl(event.whatsappGroupUrl) : null;
+
   const existing = await EventRequest.findOne({ eventId: event._id, phone }).select("metaEventId").lean();
-  if (existing) return { success: true, message: "Votre demande est deja enregistree.", data: { metaEventId: existing.metaEventId, firstName, placeToken: null } };
+  if (existing) return { success: true, message: "Votre demande est deja enregistree.", data: { metaEventId: existing.metaEventId, firstName, placeToken: null, groupUrl } };
 
   const fbclid = short(input.tracking?.fbclid, 500);
   const fbc = jar.get("_fbc")?.value ?? (fbclid ? `fb.1.${Date.now()}.${fbclid}` : undefined);
@@ -628,7 +638,7 @@ export async function requestInvitation(
     });
   } catch (error) {
     if ((error as { code?: number }).code === 11000) {
-      return { success: true, message: "Votre demande est deja enregistree.", data: { metaEventId, firstName, placeToken: null } };
+      return { success: true, message: "Votre demande est deja enregistree.", data: { metaEventId, firstName, placeToken: null, groupUrl } };
     }
     throw error;
   }
@@ -646,5 +656,5 @@ export async function requestInvitation(
 
   // Pas de revalidatePath : /platform/evenements est rendu à chaque visite (force-dynamic).
   // L'appeler ici faisait recalculer la fiche publique dans la réponse au visiteur (plusieurs secondes).
-  return { success: true, message: "Demande recue.", data: { metaEventId, firstName, placeToken: placeTokenFor(String(created._id)) } };
+  return { success: true, message: "Demande recue.", data: { metaEventId, firstName, placeToken: placeTokenFor(String(created._id)), groupUrl } };
 }

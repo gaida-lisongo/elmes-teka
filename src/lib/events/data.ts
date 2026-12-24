@@ -38,6 +38,7 @@ export interface AdminEventRow extends PublicEventRow {
   venueName: string;
   venueAddress: string;
   meetingUrl: string;
+  whatsappGroupUrl: string;
   promoCode: string | null;
   requests: Record<RequestStatus, number> & { total: number };
 }
@@ -63,8 +64,8 @@ export interface AdminRequestRow {
   checkedInAt: string | null;
 }
 
-type EventDoc = Omit<IEvent, "venueAddress" | "venueName" | "promoCode" | "meetingUrl"> &
-  Partial<Pick<IEvent, "venueAddress" | "venueName" | "promoCode" | "meetingUrl">>;
+type EventDoc = Omit<IEvent, "venueAddress" | "venueName" | "promoCode" | "meetingUrl" | "whatsappGroupUrl"> &
+  Partial<Pick<IEvent, "venueAddress" | "venueName" | "promoCode" | "meetingUrl" | "whatsappGroupUrl">>;
 
 function toPublic(e: EventDoc): PublicEventRow {
   return {
@@ -97,8 +98,8 @@ function toPublic(e: EventDoc): PublicEventRow {
   };
 }
 
-// Le lien du webinaire, comme l'adresse exacte, n'est jamais exposé sur les pages publiques.
-const PUBLIC_FIELDS = "-venueAddress -venueName -meetingUrl -promoCode -createdBy";
+// Les liens du webinaire et de son groupe WhatsApp, comme l'adresse exacte, ne sont jamais exposés sur les pages publiques.
+const PUBLIC_FIELDS = "-venueAddress -venueName -meetingUrl -whatsappGroupUrl -promoCode -createdBy";
 
 /** Durée de vie (secondes) des événements publics en cache ; les actions d'administration les invalident. */
 export const PUBLIC_EVENTS_TTL = 300;
@@ -139,7 +140,7 @@ const emptyCounts = (): AdminEventRow["requests"] => ({
 });
 
 function toAdmin(e: IEvent, counts = emptyCounts()): AdminEventRow {
-  return { ...toPublic(e), venueName: e.venueName ?? "", venueAddress: e.venueAddress ?? "", meetingUrl: e.meetingUrl ?? "", promoCode: e.promoCode ?? null, requests: counts };
+  return { ...toPublic(e), venueName: e.venueName ?? "", venueAddress: e.venueAddress ?? "", meetingUrl: e.meetingUrl ?? "", whatsappGroupUrl: e.whatsappGroupUrl ?? "", promoCode: e.promoCode ?? null, requests: counts };
 }
 
 export async function getAdminEvents(): Promise<AdminEventRow[]> {

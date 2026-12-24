@@ -37,12 +37,14 @@ export default function InvitationRequestForm({
   format?: EventFormat;
 }) {
   const online = format === "WEBINAIRE";
+  // Webinaire : pas de place dans une salle, donc deux étapes seulement.
+  const steps = online ? STEPS.slice(0, 2) : STEPS;
   const [step, setStep] = useState(0);
   const [form, setForm] = useState(() => ({ ...emptyForm, province }));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
-  const [done, setDone] = useState<{ firstName: string; place: Place | null } | null>(null);
+  const [done, setDone] = useState<{ firstName: string; place: Place | null; groupUrl?: string | null } | null>(null);
   // Étape 3 (facultative) : ouverte seulement pour une nouvelle demande, avec le jeton remis par le serveur.
   const [requested, setRequested] = useState<{ firstName: string; placeToken: string } | null>(null);
   const [place, setPlace] = useState<Place | null>(null);
@@ -101,7 +103,7 @@ export default function InvitationRequestForm({
     if (res.data.placeToken && !online) {
       setRequested({ firstName: res.data.firstName, placeToken: res.data.placeToken });
       setStep(2);
-    } else setDone({ firstName: res.data.firstName, place: null });
+    } else setDone({ firstName: res.data.firstName, place: null, groupUrl: res.data.groupUrl });
   };
 
   const submitPlace = async () => {
@@ -124,6 +126,31 @@ export default function InvitationRequestForm({
     }
     setDone({ firstName: res.data.firstName, place: res.data.place });
   };
+
+  if (done?.groupUrl) {
+    return (
+      <div className="text-center">
+        <span className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-success-50 text-success-600">
+          <CheckCircleIcon />
+        </span>
+        <h3 className="text-lg font-semibold text-gray-900">Merci {done.firstName}, votre inscription est enregistrée.</h3>
+        <p className="mt-2 text-sm leading-6 text-gray-600">
+          Dernière étape : rejoignez le groupe WhatsApp du webinaire. Vous y recevrez les informations et vous commencerez à apprendre avant le direct.
+        </p>
+        <a
+          href={done.groupUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-5 inline-flex min-h-12 items-center gap-2 rounded-lg px-5 py-3 text-sm font-semibold text-white"
+          style={{ background: "#15803D" }}
+        >
+          <ChatIcon className="h-5 w-5" />
+          Rejoindre le groupe WhatsApp
+        </a>
+        <p className="mt-3 text-xs text-gray-500">Votre demande doit être acceptée par notre équipe. Les membres du groupe pourront voir votre numéro.</p>
+      </div>
+    );
+  }
 
   if (done) {
     // Numéro au format 0XXXXXXXXX : l'agent IA WhatsApp s'en sert pour créer le lien de la place choisie.
@@ -148,8 +175,9 @@ export default function InvitationRequestForm({
           <>
             <h3 className="text-lg font-semibold text-gray-900">Merci {done.firstName}, demande reçue.</h3>
             <p className="mt-2 text-sm leading-6 text-gray-600">
-              Confirmez sur WhatsApp : nous vous y aidons à choisir votre place, puis vous recevez votre invitation personnelle avec l&apos;adresse et
-              votre QR code d&apos;entrée.
+              {online
+                ? "Confirmez sur WhatsApp : vous y recevrez votre invitation personnelle avec le lien de connexion."
+                : "Confirmez sur WhatsApp : nous vous y aidons à choisir votre place, puis vous recevez votre invitation personnelle avec l'adresse et votre QR code d'entrée."}
             </p>
           </>
         )}
@@ -174,13 +202,13 @@ export default function InvitationRequestForm({
     <div>
       <div className="mb-5">
         <div className="mb-2 flex justify-between text-xs font-medium text-gray-500">
-          <span>Étape {step + 1} sur {STEPS.length} · {STEPS[step].title}</span>
-          <span>{Math.round(((step + 1) / STEPS.length) * 100)}%</span>
+          <span>Étape {step + 1} sur {steps.length} · {steps[step].title}</span>
+          <span>{Math.round(((step + 1) / steps.length) * 100)}%</span>
         </div>
         <div className="h-1.5 rounded-full bg-gray-100">
-          <div className="h-1.5 rounded-full transition-all" style={{ width: `${((step + 1) / STEPS.length) * 100}%`, background: "#22C55E" }} />
+          <div className="h-1.5 rounded-full transition-all" style={{ width: `${((step + 1) / steps.length) * 100}%`, background: "#22C55E" }} />
         </div>
-        <p className="mt-3 text-sm text-gray-500">{STEPS[step].hint}</p>
+        <p className="mt-3 text-sm text-gray-500">{steps[step].hint}</p>
       </div>
 
       {/* Champ piège pour les robots, invisible pour les visiteurs */}

@@ -13,10 +13,11 @@ import LocalitySelect from "@/components/events/LocalitySelect";
 import { EVENT_FORMAT_LABELS, PACK_LABELS, TZ } from "@/lib/events/constants";
 import type { AdminEventRow } from "@/lib/events/data";
 import { EVENT_FORMATS, EVENT_PACKS } from "@/lib/events/enums";
+import { normalizeWhatsappGroupUrl } from "@/lib/events/whatsapp-group";
 
 const STEPS = [
   { title: "L'article", hint: "Le titre court et intrigant, l'accroche du flyer et le pack présenté.", fields: ["title", "slug", "pack"] },
-  { title: "Date et lieu", hint: "Présentiel : le lieu est public, l'adresse exacte n'est envoyée qu'aux invités. Webinaire : le lien n'est envoyé qu'aux invités.", fields: ["date", "durationMinutes", "format", "province", "commune", "meetingUrl", "seats"] },
+  { title: "Date et lieu", hint: "Présentiel : le lieu est public, l'adresse exacte n'est envoyée qu'aux invités. Webinaire : le lien n'est envoyé qu'aux invités.", fields: ["date", "durationMinutes", "format", "province", "commune", "meetingUrl", "whatsappGroupUrl", "seats"] },
   { title: "Contenu", hint: "Une idée par ligne. Programme : « 0:05 | Problème ».", fields: ["promoCode", "coverUrl"] },
 ] as const;
 
@@ -34,7 +35,7 @@ const slugify = (value: string) =>
 
 const emptyForm = (): EventInput => ({
   slug: "", title: "", tagline: "", edition: "", pack: "STARTER", summary: "", story: "", highlights: "", programme: "", criteria: "",
-  date: "", time: "16:00", durationMinutes: "90", format: "PRESENTIEL", province: "Kinshasa", commune: "", venueName: "", venueAddress: "", meetingUrl: "",
+  date: "", time: "16:00", durationMinutes: "90", format: "PRESENTIEL", province: "Kinshasa", commune: "", venueName: "", venueAddress: "", meetingUrl: "", whatsappGroupUrl: "",
   seats: "30", promoCode: "", coverUrl: "",
 });
 
@@ -48,7 +49,7 @@ export function eventToForm(e: AdminEventRow): EventInput {
     date: start.toLocaleDateString("en-CA", { timeZone: TZ }),
     time: start.toLocaleTimeString("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit" }),
     durationMinutes: String(e.durationMinutes), format: e.format, province: e.province, commune: e.commune,
-    venueName: e.venueName, venueAddress: e.venueAddress, meetingUrl: e.meetingUrl,
+    venueName: e.venueName, venueAddress: e.venueAddress, meetingUrl: e.meetingUrl, whatsappGroupUrl: e.whatsappGroupUrl,
     seats: String(e.seats), promoCode: e.promoCode ?? "", coverUrl: e.coverUrl ?? "",
   };
 }
@@ -77,6 +78,7 @@ export default function EventFormDrawer({ open, onClose, event }: { open: boolea
       if (!form.date || !form.time) next.date = "Date et heure obligatoires.";
       if (!form.province) next.province = "Choisissez la province.";
       if (form.format !== "WEBINAIRE" && !form.commune) next.commune = "Choisissez la commune, la ville ou le territoire.";
+      if (form.format === "WEBINAIRE" && form.whatsappGroupUrl?.trim() && !normalizeWhatsappGroupUrl(form.whatsappGroupUrl)) next.whatsappGroupUrl = "Lien de groupe attendu : https://chat.whatsapp.com/…";
       if (!(Number(form.seats) >= 1)) next.seats = "Au moins 1 place.";
       if (!(Number(form.durationMinutes) >= 15)) next.durationMinutes = "15 minutes minimum.";
     }
@@ -204,10 +206,16 @@ export default function EventFormDrawer({ open, onClose, event }: { open: boolea
               <Input type="number" min="1" value={String(form.seats)} onChange={(e) => update("seats", e.target.value)} error={!!errors.seats} hint={errors.seats} />
             </div>
             {form.format === "WEBINAIRE" ? (
+              <>
+              <div>
+                <Label>Groupe WhatsApp des inscrits</Label>
+                <Input value={form.whatsappGroupUrl ?? ""} onChange={(e) => update("whatsappGroupUrl", e.target.value)} placeholder="https://chat.whatsapp.com/..." error={!!errors.whatsappGroupUrl} hint={errors.whatsappGroupUrl || "Proposé à la fin de l'inscription, à la place de la discussion WhatsApp. Vide : la discussion reste proposée."} />
+              </div>
               <div>
                 <Label>Lien du webinaire</Label>
                 <Input value={form.meetingUrl ?? ""} onChange={(e) => update("meetingUrl", e.target.value)} placeholder="https://meet.google.com/..." error={!!errors.meetingUrl} hint={errors.meetingUrl || "Envoyé uniquement aux invités, jamais affiché sur la page publique."} />
               </div>
+              </>
             ) : (
               <>
                 <div>

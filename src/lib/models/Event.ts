@@ -52,6 +52,8 @@ export interface IEvent {
   venueAddress: string;
   /** Lien de connexion du webinaire : envoyé uniquement aux invités, jamais sur la page publique. */
   meetingUrl: string;
+  /** Groupe WhatsApp du webinaire : remis après l'inscription, jamais sur la page publique. */
+  whatsappGroupUrl: string;
   seats: number;
   promoCode: string | null;
   coverUrl: string | null;
@@ -84,6 +86,7 @@ const EventSchema = new Schema<IEvent>(
     venueName: { type: String, trim: true, default: "" },
     venueAddress: { type: String, trim: true, default: "" },
     meetingUrl: { type: String, trim: true, default: "" },
+    whatsappGroupUrl: { type: String, trim: true, default: "" },
     seats: { type: Number, min: 1, max: 1000, default: 30 },
     promoCode: { type: String, trim: true, uppercase: true, default: null },
     coverUrl: { type: String, default: null },

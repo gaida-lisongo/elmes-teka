@@ -3,10 +3,12 @@
  * Le tableau comparatif reste dans src/lib/marketing/pack-comparison.ts.
  * Fiches : ../strategies/connaissance-produit/.
  */
+import { APPEL_FINAL, ETAPES, FAQ } from "@/content/site/accueil";
 import { PLANS, PLAN_STORE_LIMITS, type Plan } from "@/lib/payments/plans";
 
 export const PACKS_INTRO = {
   titre: "Choisissez le pack de votre commerce",
+  coupe: "de votre",
   texte: "Un prix par an. Vous payez quand vous ouvrez votre exercice, c'est-à-dire votre année de gestion.",
 };
 
@@ -61,6 +63,8 @@ export interface Question {
 
 export const AIDE_AU_CHOIX = {
   titre: "Trois questions pour choisir",
+  coupe: "pour choisir",
+  attente: "Répondez aux trois questions\u00a0: votre pack s'affiche ici.",
   questions: [
     {
       id: "boutiques",
@@ -108,3 +112,30 @@ export const PACKS_NOTES: string[] = [
   "Si vous passez à un pack supérieur en cours d'année, vous payez la différence pour le temps qui reste.",
   "Il faut internet pour utiliser ELMES-TEKA.",
 ];
+
+export const COMPARER = {
+  titre: "Comparer les packs",
+  coupe: "les packs",
+  texte: "Repérez ce dont votre commerce a besoin, puis choisissez le pack qui le contient.",
+};
+
+/* Réponses reprises de textes déjà publiés (accueil.ts et ancienne section des prix). */
+export const QUESTIONS_PRIX = {
+  titre: "Questions sur les prix",
+  coupe: "sur les prix",
+  aSavoir: "À savoir",
+  liste: [
+    {
+      q: "Qu'est-ce qu'un exercice ?",
+      a: "Un exercice est une période de 12 mois, votre année de gestion. Le prix se paie une fois par exercice, pas chaque mois.",
+    },
+    { q: "Comment payer ?", a: ETAPES.liste[1].texte },
+    {
+      q: "Et si j'ai un code promo ?",
+      a: "Les codes promo et les avantages de parrainage s'appliquent à l'activation de votre exercice.",
+    },
+    ...FAQ.liste.filter((item) => item.q === "Puis-je changer de pack plus tard ?"),
+  ],
+};
+
+export const PACKS_FIN = { ...APPEL_FINAL, coupe: "dès" };

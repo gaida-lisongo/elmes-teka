@@ -16,7 +16,7 @@ import { usePathname } from "next/navigation";
 
 type Fbq = (command: string, name: string, params?: Record<string, unknown>, options?: { eventID?: string }) => void;
 
-const TRACKED_PREFIXES = ["/about", "/contact", "/evenements", "/guide", "/signup", "/signin", "/onboarding", "/annees"];
+const TRACKED_PREFIXES = ["/about", "/contact", "/evenements", "/guide", "/packs", "/signup", "/signin", "/onboarding", "/annees"];
 const ATTRIBUTION_COOKIE = "et_attr";
 const ATTRIBUTION_DAYS = 90;
 

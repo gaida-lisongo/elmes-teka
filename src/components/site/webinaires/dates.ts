@@ -40,3 +40,20 @@ export function choisirProchain<T extends Datee>(events: T[], maintenant: number
   const actifs = aVenir(events, maintenant);
   return actifs.find((e) => e.format === "WEBINAIRE") ?? actifs[0] ?? null;
 }
+
+/** L'heure de fin est passée, même si le statut n'a pas encore été changé dans l'administration. */
+export function estPasse(e: Pick<Datee, "startsAt" | "durationMinutes">, maintenant: number = Date.now()): boolean {
+  return new Date(e.startsAt).getTime() + e.durationMinutes * 60_000 <= maintenant;
+}
+
+/** Début du second ton d'un titre venu de la base : après la virgule, sinon à la moitié des mots. */
+export function coupeTitre(titre: string): string | undefined {
+  const virgule = titre.indexOf(", ");
+  if (virgule > 0) return titre.slice(virgule + 2);
+  const mots = titre.split(" ");
+  const vrais = mots.filter((mot) => /[\p{L}\d]/u.test(mot)).length;
+  return vrais > 2 ? mots.slice(Math.floor(vrais / 2)).join(" ") : undefined;
+}
+
+/** Garde le point d'interrogation, d'exclamation ou les deux-points sur la ligne du dernier mot. */
+export const insecables = (texte: string) => texte.replace(/ ([?!:;»])/g, "\u00a0$1");

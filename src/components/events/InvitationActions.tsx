@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { checkInInvitation, confirmInvitation } from "@/actions/events.actions";
-import Button from "@/components/ui/button/Button";
+import Bouton from "@/components/site/Bouton";
 
 /** Boutons de la page d'invitation : confirmation par l'invité, enregistrement à l'entrée par l'administrateur. */
 export default function InvitationActions({ code, canConfirm, isAdmin }: { code: string; canConfirm: boolean; isAdmin: boolean }) {
@@ -24,16 +24,16 @@ export default function InvitationActions({ code, canConfirm, isAdmin }: { code:
   return (
     <div className="space-y-3">
       {canConfirm && (
-        <Button className="w-full" loading={busy} onClick={() => run(() => confirmInvitation(code))}>
+        <Bouton className="w-full" disabled={busy} aria-busy={busy} onClick={() => run(() => confirmInvitation(code))}>
           Je confirme ma présence
-        </Button>
+        </Bouton>
       )}
       {isAdmin && (
-        <Button className="w-full" variant="outline" loading={busy} onClick={() => run(() => checkInInvitation(code))}>
+        <Bouton className="w-full" variante="secondaire" disabled={busy} aria-busy={busy} onClick={() => run(() => checkInInvitation(code))}>
           Accueil : marquer présent
-        </Button>
+        </Bouton>
       )}
-      {message && <p className={`text-center text-sm ${message.ok ? "text-success-600" : "text-error-500"}`}>{message.text}</p>}
+      {message && <p role="status" className={`text-center font-semibold ${message.ok ? "text-[#14612f]" : "text-[#b3261e]"}`}>{message.text}</p>}
     </div>
   );
 }

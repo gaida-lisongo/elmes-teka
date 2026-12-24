@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { RDC_PROVINCES, localitiesOf } from "@/lib/geo/rdc";
 
 /**
@@ -31,14 +32,16 @@ export default function LocalitySelect({
   /** Webinaire : seule la province est demandée. */
   disabledLocality?: boolean;
 }) {
+  const id = useId();
   const options = localitiesOf(province);
   const groups = [...new Set(options.map((o) => o.group))];
 
   return (
     <div className={disabledLocality ? "" : "grid gap-4 sm:grid-cols-2"}>
       <div>
-        <label className={labelClass}>{provinceLabel}</label>
+        <label htmlFor={`${id}-province`} className={labelClass}>{provinceLabel}</label>
         <select
+          id={`${id}-province`}
           className={selectClass}
           value={province}
           onChange={(e) => {
@@ -56,8 +59,8 @@ export default function LocalitySelect({
       </div>
       {!disabledLocality && (
         <div>
-          <label className={labelClass}>{localityLabel}</label>
-          <select className={selectClass} value={locality} onChange={(e) => onLocality(e.target.value)} disabled={!province}>
+          <label htmlFor={`${id}-lieu`} className={labelClass}>{localityLabel}</label>
+          <select id={`${id}-lieu`} className={selectClass} value={locality} onChange={(e) => onLocality(e.target.value)} disabled={!province}>
             <option value="">{province ? "Choisir…" : "Choisissez d'abord la province"}</option>
             {groups.map((g) => (
               <optgroup key={g} label={g}>

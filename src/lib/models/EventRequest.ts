@@ -18,6 +18,9 @@ export interface IEventRequest {
   metier: string;
   sellers: string;
   stores: string;
+  /** Réponses de qualification (étape facultative), vides si la personne ne les a pas données. */
+  salesTracking: string;
+  timing: string;
   status: RequestStatus;
   /** Place choisie dans le catalogue WhatsApp, saisie par l'administrateur à la confirmation. */
   place: Place | null;
@@ -54,6 +57,8 @@ const EventRequestSchema = new Schema<IEventRequest>(
     metier: { type: String, required: true, trim: true, maxlength: 80 },
     sellers: { type: String, trim: true, default: "" },
     stores: { type: String, trim: true, default: "" },
+    salesTracking: { type: String, trim: true, default: "" },
+    timing: { type: String, trim: true, default: "" },
     status: { type: String, enum: REQUEST_STATUSES, default: "REQUESTED" },
     place: { type: String, enum: [...PLACES, null], default: null },
     inviteCode: { type: String, default: null },

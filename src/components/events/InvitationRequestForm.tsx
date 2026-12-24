@@ -1,21 +1,26 @@
 "use client";
 
 import { useState } from "react";
-import { choosePlaceAfterRequest, requestInvitation } from "@/actions/events.actions";
+import { qualifyRequest, requestInvitation } from "@/actions/events.actions";
 import Input from "@/components/form/input/InputField";
 import Label from "@/components/form/Label";
 import Bouton from "@/components/site/Bouton";
 import { trackPixel, trackPixelCustom } from "@/components/events/MetaPixel";
 import LocalitySelect from "@/components/events/LocalitySelect";
-import { PLACE_DESCRIPTIONS, PLACE_LABELS, SELLER_RANGES, STORE_RANGES, whatsappLink } from "@/lib/events/constants";
-import { PLACES, type EventFormat, type Place } from "@/lib/events/enums";
+import { SELLER_RANGES, STORE_RANGES, whatsappLink } from "@/lib/events/constants";
+import type { EventFormat } from "@/lib/events/enums";
+import { SALES_TRACKING, TIMINGS } from "@/lib/events/qualification";
 import { ChatIcon, CheckCircleIcon } from "@/icons";
 
 const STEPS = [
   { title: "Vous", hint: "Pour vous envoyer l'invitation sur WhatsApp." },
   { title: "Votre commerce", hint: "Pour vérifier que ce rendez-vous vous correspond." },
-  { title: "Votre place", hint: "Demande enregistrée. Choisissez votre place : toutes sont gratuites, seul l'emplacement dans la salle change." },
 ];
+
+const QUESTIONS = [
+  { name: "salesTracking", label: "Comment notez-vous vos ventes aujourd'hui ?", options: SALES_TRACKING },
+  { name: "timing", label: "Quand voulez-vous mieux suivre votre commerce ?", options: TIMINGS },
+] as const;
 
 const selectClass = "w-full px-4 focus:outline-hidden";
 
@@ -36,17 +41,15 @@ export default function InvitationRequestForm({
   format?: EventFormat;
 }) {
   const online = format === "WEBINAIRE";
-  // Webinaire : pas de place dans une salle, donc deux étapes seulement.
-  const steps = online ? STEPS.slice(0, 2) : STEPS;
   const [step, setStep] = useState(0);
   const [form, setForm] = useState(() => ({ ...emptyForm, province }));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
-  const [done, setDone] = useState<{ firstName: string; place: Place | null; groupUrl?: string | null } | null>(null);
-  // Étape 3 (facultative) : ouverte seulement pour une nouvelle demande, avec le jeton remis par le serveur.
-  const [requested, setRequested] = useState<{ firstName: string; placeToken: string } | null>(null);
-  const [place, setPlace] = useState<Place | null>(null);
+  const [done, setDone] = useState<{ firstName: string; groupUrl: string | null } | null>(null);
+  // Qualification (facultative) : l'inscription est déjà enregistrée. Ouverte seulement pour une nouvelle demande, avec le jeton remis par le serveur.
+  const [requested, setRequested] = useState<{ firstName: string; groupUrl: string | null; token: string } | null>(null);
+  const [answers, setAnswers] = useState({ salesTracking: "", timing: "" });
 
   const update = (field: keyof typeof emptyForm, value: string | boolean) => {
     setForm((current) => ({ ...current, [field]: value }));
@@ -98,32 +101,27 @@ export default function InvitationRequestForm({
       return;
     }
     trackPixel("Lead", { content_name: title, content_category: "TEKA-Talk" }, res.data.metaEventId);
-    // Webinaire : pas d'emplacement dans une salle, l'étape « Votre place » est sautée.
-    if (res.data.placeToken && !online) {
-      setRequested({ firstName: res.data.firstName, placeToken: res.data.placeToken });
-      setStep(2);
-    } else setDone({ firstName: res.data.firstName, place: null, groupUrl: res.data.groupUrl });
+    const { firstName, groupUrl, requestToken } = res.data;
+    if (requestToken) setRequested({ firstName, groupUrl, token: requestToken });
+    else setDone({ firstName, groupUrl });
   };
 
-  const submitPlace = async () => {
+  const submitAnswers = async () => {
     if (!requested) return;
-    if (!place) {
-      setMessage("Choisissez une place, ou appuyez sur « Plus tard ».");
+    if (!answers.salesTracking || !answers.timing) {
+      setMessage("Répondez aux deux questions, ou appuyez sur « Passer ».");
       return;
     }
     setSaving(true);
     setMessage("");
-    const res = await choosePlaceAfterRequest({ token: requested.placeToken, place });
+    // L'inscription est déjà enregistrée : un échec ici ne doit jamais bloquer l'accès au groupe WhatsApp.
+    const res = await qualifyRequest({ token: requested.token, ...answers }).catch(() => null);
     setSaving(false);
-    if (!res.success) {
-      setMessage(res.message);
-      return;
+    // Même event_id que la Conversions API : Meta ne compte la qualification qu'une fois.
+    if (res?.success && res.data.qualifiedEventId) {
+      trackPixelCustom("InviteQualified", { content_name: title, content_category: "TEKA-Talk" }, res.data.qualifiedEventId);
     }
-    // Prospect engagé (pas encore qualifié : la qualification reste décidée par l'équipe) : dédoublonné avec la Conversions API par l'event_id renvoyé par le serveur.
-    if (res.data.placeEventId) {
-      trackPixelCustom("PlaceChosen", { content_name: title, content_category: "TEKA-Talk", place: res.data.place }, res.data.placeEventId);
-    }
-    setDone({ firstName: res.data.firstName, place: res.data.place });
+    setDone(requested);
   };
 
   if (done?.groupUrl) {
@@ -144,32 +142,19 @@ export default function InvitationRequestForm({
   }
 
   if (done) {
-    // Numéro au format 0XXXXXXXXX : l'agent IA WhatsApp s'en sert pour créer le lien de la place choisie.
+    // Numéro au format 0XXXXXXXXX : l'agent IA WhatsApp s'en sert pour retrouver la demande.
     const digits = form.phone.replace(/\D/g, "");
     const localPhone = `0${digits.startsWith("243") ? digits.slice(3) : digits.replace(/^0/, "")}`;
-    const text = done.place
-      ? `Bonjour ELMES-TEKA, je suis ${form.fullName.trim()} (${form.commune}), numero ${localPhone}. Je viens de demander mon invitation au TEKA-Talk « ${title} » et j'ai choisi la place ${PLACE_LABELS[done.place]}.`
-      : `Bonjour ELMES-TEKA, je suis ${form.fullName.trim()} (${form.commune}), numero ${localPhone}. Je viens de demander mon invitation au TEKA-Talk « ${title} ».`;
+    const text = `Bonjour ELMES-TEKA, je suis ${form.fullName.trim()} (${form.commune}), numero ${localPhone}. Je viens de demander mon invitation au TEKA-Talk « ${title} ».`;
     return (
       <div className="wb-fini" role="status">
         <CheckCircleIcon />
-        {done.place ? (
-          <>
-            <h3 className="st-titre st-titre--3">Bravo {done.firstName}, votre place {PLACE_LABELS[done.place]} est générée.</h3>
-            <p>
-              Dernière étape : confirmez sur WhatsApp. Vous y recevrez votre invitation personnelle, avec l&apos;adresse et votre QR code d&apos;entrée.
-            </p>
-          </>
-        ) : (
-          <>
-            <h3 className="st-titre st-titre--3">Merci {done.firstName}, demande reçue.</h3>
-            <p>
-              {online
-                ? "Confirmez sur WhatsApp : vous y recevrez votre invitation personnelle avec le lien de connexion."
-                : "Confirmez sur WhatsApp : nous vous y aidons à choisir votre place, puis vous recevez votre invitation personnelle avec l'adresse et votre QR code d'entrée."}
-            </p>
-          </>
-        )}
+        <h3 className="st-titre st-titre--3">Merci {done.firstName}, demande reçue.</h3>
+        <p>
+          {online
+            ? "Confirmez sur WhatsApp : vous y recevrez votre invitation personnelle avec le lien de connexion."
+            : "Confirmez sur WhatsApp : vous y recevrez votre invitation personnelle avec l'adresse et votre QR code d'entrée."}
+        </p>
         {whatsapp && (
           <a href={whatsappLink(whatsapp, text)} target="_blank" rel="noopener noreferrer" className="st-bouton wb-whatsapp">
             <ChatIcon />
@@ -181,46 +166,62 @@ export default function InvitationRequestForm({
     );
   }
 
+  if (requested) {
+    return (
+      <div className="wb-form">
+        <div role="status">
+          <p className="wb-avance">Votre inscription est enregistrée.</p>
+          <p className="wb-form-aide">Deux questions rapides, pour mieux vous aider.</p>
+        </div>
+        <div className="wb-champs">
+          {QUESTIONS.map(({ name, label, options }) => (
+            <fieldset key={name} className="wb-question">
+              <legend>{label}</legend>
+              {options.map((option) => (
+                <label key={option} className="wb-choix">
+                  <input
+                    type="radio"
+                    name={name}
+                    value={option}
+                    checked={answers[name] === option}
+                    onChange={() => {
+                      setAnswers((current) => ({ ...current, [name]: option }));
+                      setMessage("");
+                    }}
+                  />
+                  {option}
+                </label>
+              ))}
+            </fieldset>
+          ))}
+          {message && <p className="wb-erreur" role="alert">{message}</p>}
+          <div className="wb-gestes">
+            <Bouton variante="lien" disabled={saving} onClick={() => setDone(requested)}>Passer</Bouton>
+            <Bouton onClick={submitAnswers} disabled={saving} aria-busy={saving}>{saving ? "Envoi…" : "Continuer"}</Bouton>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="wb-form">
       <div>
         <div className="wb-avance">
-          <span>{steps[step].title}</span>
-          <span>Étape {step + 1} sur {steps.length}</span>
+          <span>{STEPS[step].title}</span>
+          <span>Étape {step + 1} sur {STEPS.length}</span>
         </div>
         <div className="wb-avance-barre">
-          <div style={{ transform: `scaleX(${(step + 1) / steps.length})` }} />
+          <div style={{ transform: `scaleX(${(step + 1) / STEPS.length})` }} />
         </div>
-        <p className="wb-form-aide">{steps[step].hint}</p>
+        <p className="wb-form-aide">{STEPS[step].hint}</p>
       </div>
 
       {/* Champ piège pour les robots, invisible pour les visiteurs */}
       <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" value={form.website} onChange={(e) => update("website", e.target.value)} />
 
       <div className="wb-champs">
-        {step === 2 ? (
-          <div role="radiogroup" aria-label="Votre place" className="wb-champs">
-            {PLACES.map((p) => (
-              <button
-                key={p}
-                type="button"
-                role="radio"
-                aria-checked={place === p}
-                onClick={() => {
-                  setPlace(p);
-                  setMessage("");
-                }}
-                className="wb-place"
-              >
-                <i aria-hidden="true" />
-                <span>
-                  <strong>Place {PLACE_LABELS[p]}, gratuite</strong>
-                  {PLACE_DESCRIPTIONS[p]}
-                </span>
-              </button>
-            ))}
-          </div>
-        ) : step === 0 ? (
+        {step === 0 ? (
           <>
             <div>
               <Label htmlFor="inv-nom">Nom complet *</Label>
@@ -276,17 +277,12 @@ export default function InvitationRequestForm({
         {message && <p className="wb-erreur" role="alert">{message}</p>}
 
         <div className="wb-gestes">
-          {step === 2 ? (
-            // La demande est déjà envoyée : pas de retour, la place peut aussi être choisie plus tard sur WhatsApp.
-            <Bouton variante="lien" disabled={saving} onClick={() => requested && setDone({ firstName: requested.firstName, place: null })}>Plus tard</Bouton>
-          ) : step > 0 ? (
+          {step > 0 ? (
             <Bouton variante="lien" onClick={() => setStep(0)}>Précédent</Bouton>
           ) : (
             <span />
           )}
-          {step === 2 ? (
-            <Bouton onClick={submitPlace} disabled={saving} aria-busy={saving}>{saving ? "Envoi…" : "Valider ma place"}</Bouton>
-          ) : step === 0 ? (
+          {step === 0 ? (
             <Bouton onClick={() => validateStep() && setStep(1)}>Suivant</Bouton>
           ) : (
             <Bouton onClick={submit} disabled={saving} aria-busy={saving}>{saving ? "Envoi…" : "Demander mon invitation"}</Bouton>

@@ -52,12 +52,6 @@ export const PLACE_LABELS: Record<Place, string> = {
   BRONZE: "Bronze (fond)",
 };
 
-export const PLACE_DESCRIPTIONS: Record<Place, string> = {
-  GOLD: "Premiers rangs, au plus près de la démonstration.",
-  ARGENT: "Rangs du milieu, vue sur toute la scène.",
-  BRONZE: "Derniers rangs, entrée et sortie faciles.",
-};
-
 export const TZ = "Africa/Kinshasa";
 
 export function formatEventDate(iso: string): string {

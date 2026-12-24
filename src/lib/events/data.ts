@@ -52,6 +52,8 @@ export interface AdminRequestRow {
   metier: string;
   sellers: string;
   stores: string;
+  salesTracking: string;
+  timing: string;
   status: RequestStatus;
   place: Place | null;
   inviteCode: string | null;
@@ -193,6 +195,8 @@ export async function getAdminEvent(id: string): Promise<{ event: AdminEventRow;
       metier: r.metier,
       sellers: r.sellers ?? "",
       stores: r.stores ?? "",
+      salesTracking: r.salesTracking ?? "",
+      timing: r.timing ?? "",
       status: r.status,
       place: r.place ?? null,
       inviteCode: r.inviteCode ?? null,

@@ -33,7 +33,7 @@ export const ETAPES: Record<EventFormat, Etapes> = {
     titre: "Comment participer à la rencontre",
     coupe: "à la",
     points: [
-      { titre: "Demandez votre invitation", texte: "Votre nom, votre numéro WhatsApp, votre commune et votre activité, puis votre place dans la salle." },
+      { titre: "Demandez votre invitation", texte: "Votre nom, votre numéro WhatsApp, votre commune et votre activité." },
       { titre: "Recevez-la sur WhatsApp", texte: "Si votre profil correspond, vous recevez l'adresse exacte et votre QR code personnel." },
       { titre: "Venez avec votre QR code", texte: "Il est scanné à l'entrée." },
     ],

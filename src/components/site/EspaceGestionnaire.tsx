@@ -18,7 +18,7 @@ export default function EspaceGestionnaire() {
       </button>
       <dialog
         ref={fenetre}
-        className={`m-papier ${styles.fenetre}`}
+        className={styles.fenetre}
         aria-labelledby="t-gestionnaire"
         onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}
       >

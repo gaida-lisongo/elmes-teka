@@ -4,7 +4,6 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import Bouton from "@/components/site/Bouton";
 import { promoPlansLabel, type Plan } from "@/lib/payments/plans";
-import sol from "@/components/site/sol.module.css";
 
 type Promo = { code: string; label: string; reduction: number; endsAt: string; remaining: number | null; plans?: Plan[] };
 
@@ -54,9 +53,8 @@ export default function PromoSpotlightCard({ promo }: { promo: Promo }) {
   };
 
   return (
-    <section aria-label="Promotion en cours" className={sol.sol}>
-      {/* La carte est posée sur le sol de l'avenue, qui se prolonge dans le pied de page */}
-      <div className="st-conteneur st-promo">
+    <section aria-label="Promotion en cours" className="st-promo-fond">
+      <div className="st-conteneur"><div className="st-promo">
         <div className="st-promo-billet">
           <p className="st-promo-nom">{promo.label}</p>
           <h2>{promo.reduction} % de moins sur {promoPlansLabel(promo.plans) ?? "votre abonnement"} ELMES-TEKA</h2>
@@ -80,9 +78,9 @@ export default function PromoSpotlightCard({ promo }: { promo: Promo }) {
             <strong>{promo.code}</strong>
             <span>{copied ? "Copié" : "Copier"}</span>
           </button>
-          <Bouton href={`/signup?code=${encodeURIComponent(promo.code)}`}>Utiliser ce code</Bouton>
+          <Bouton variante="nuit" href={`/signup?code=${encodeURIComponent(promo.code)}`}>Utiliser ce code</Bouton>
         </div>
-      </div>
+      </div></div>
     </section>
   );
 }

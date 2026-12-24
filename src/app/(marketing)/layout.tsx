@@ -2,14 +2,15 @@ import { Londrina_Solid, Outfit, Overpass, Patrick_Hand } from "next/font/google
 import PromoSpotlight from "@/components/marketing/PromoSpotlight";
 import Menu from "@/components/site/Menu";
 import PiedDePage from "@/components/site/PiedDePage";
+import Mouvement from "@/components/site/smart/Mouvement";
 import "./marketing.css";
 import "./site.css";
 
 // Polices du site public seulement : hébergées par Next, les espaces connectés gardent les leurs.
-// Titre : lettres de peintre d'enseignes. Texte : lettres de panneaux routiers. Main : craie et cahier.
 const policeTitre = Londrina_Solid({ subsets: ["latin"], weight: "900", variable: "--st-police-titre" });
 const policeTexte = Overpass({ subsets: ["latin"], variable: "--st-police-texte" });
-const policeMain = Patrick_Hand({ subsets: ["latin"], weight: "400", variable: "--st-police-main" });
+// Ancien style, encore lu par /packs (ardoise, registre) : à retirer avec lui.
+const policeMain = Patrick_Hand({ subsets: ["latin"], weight: "400", variable: "--st-police-main", preload: false });
 // Les écrans de l'application gardent la police de l'application.
 const policeEcran = Outfit({ subsets: ["latin"], variable: "--st-police-ecran", preload: false });
 
@@ -24,13 +25,15 @@ export default function MarketingLayout({
 }) {
   return (
     <div className={`${policeTitre.variable} ${policeTexte.variable} ${policeMain.variable} ${policeEcran.variable} st-root et-marketing min-h-screen flex flex-col`}>
-      <Menu />
+      <Mouvement>
+        <Menu />
 
-      <main className="flex-1">{children}</main>
+        <main className="flex-1">{children}</main>
 
-      <PromoSpotlight />
+        <PromoSpotlight />
 
-      <PiedDePage />
+        <PiedDePage />
+      </Mouvement>
     </div>
   );
 }

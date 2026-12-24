@@ -26,12 +26,17 @@ export function lieuLisible(e: { format: EventFormat; province?: string; commune
 
 type Datee = { startsAt: string; durationMinutes: number; status: string; format: EventFormat };
 
-/** Prochain rendez-vous à mettre en vitrine : le prochain webinaire, sinon la prochaine date en salle. */
-export function choisirProchain<T extends Datee>(events: T[], maintenant: number = Date.now()): T | null {
-  const actifs = events.filter(
+/** Événements ouverts ou programmés qui ne sont pas encore finis, dans l'ordre reçu. */
+export function aVenir<T extends Datee>(events: T[], maintenant: number = Date.now()): T[] {
+  return events.filter(
     (e) =>
       (e.status === "OPEN" || e.status === "SCHEDULED") &&
       new Date(e.startsAt).getTime() + e.durationMinutes * 60_000 > maintenant,
   );
+}
+
+/** Prochain rendez-vous à mettre en vitrine : le prochain webinaire, sinon la prochaine date en salle. */
+export function choisirProchain<T extends Datee>(events: T[], maintenant: number = Date.now()): T | null {
+  const actifs = aVenir(events, maintenant);
   return actifs.find((e) => e.format === "WEBINAIRE") ?? actifs[0] ?? null;
 }

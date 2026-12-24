@@ -31,6 +31,24 @@ export const HERO = {
   passerLaVisite: { libelle: "Passer la visite", href: "#packs" },
 };
 
+/**
+ * Titres des sections de l'accueil. `coupe` : début du second ton du titre (doit se trouver dans le titre).
+ * Les textes viennent de CHAPITRES, ETAPES, FAQ et APPEL_FINAL.
+ */
+export const SECTIONS = {
+  suivi: {
+    titre: "Votre vendeur note, vous suivez depuis votre téléphone.",
+    coupe: "vous suivez",
+    texte: "ELMES-TEKA est un outil de gestion pour les commerçants congolais.",
+  },
+  prix: { titre: "Un prix par an, pas chaque mois.", coupe: "pas chaque", texte: "Payez l'année par Mobile Money, en dollars ou en francs." },
+  webinaires: {
+    titre: "Posez vos questions à un webinaire.",
+    coupe: "à un webinaire",
+    sansDate: "La prochaine date sera affichée sur la page des webinaires.",
+  },
+};
+
 export const CHAPITRES: Chapitre[] = [
   {
     numero: 0,
@@ -208,7 +226,7 @@ export const DEMO = {
     // Questions reprises de premium.md (rôles Marketing, Financier, Commercial). Réponses d'illustration.
     {
       question: "Quels clients dois-je relancer cette semaine, et avec quel message ?",
-      reponse: "Maman Béa n'est pas revenue depuis deux mois. Message proposé : « Bonjour, le riz est arrivé. Passez nous voir. »",
+      reponse: "Maman Béa n'est pas revenue depuis deux mois. Message proposé : «\u00a0Bonjour, le riz est arrivé. Passez nous voir.\u00a0»",
     },
     {
       question: "Que dois-je compléter pour renforcer mon dossier ?",

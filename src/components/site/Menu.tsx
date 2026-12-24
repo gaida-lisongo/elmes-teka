@@ -2,16 +2,19 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import Image from "next/image";
+import * as m from "motion/react-m";
 import { useEffect, useRef, useState } from "react";
 import { MENU } from "@/content/site/commun";
 import { CloseLineIcon, ListIcon } from "@/icons";
 import Bouton from "./Bouton";
-import LogoAnime from "./LogoAnime";
+import { usePret } from "./smart/Mouvement";
 
 const LIENS = [...MENU.liens, { libelle: "Se connecter", href: MENU.connexion.href }];
 
 export default function Menu() {
   const pathname = usePathname();
+  const pret = usePret();
   const [ouvert, setOuvert] = useState(false);
   const panneau = useRef<HTMLDialogElement>(null);
 
@@ -41,18 +44,18 @@ export default function Menu() {
     };
   }, [ouvert]);
 
-  const logo = (
+  const logo = (ton: "couleur" | "blanc") => (
     <Link href="/" aria-label="ELMES-TEKA, accueil" className="inline-flex min-h-11 shrink-0 items-center" onClick={fermer}>
-      <LogoAnime variante="menu" ton="blanc" className="h-7 sm:h-8" />
+      <Image src={`/images/logo/logo-horizontal-${ton}.svg`} alt="" width={1500} height={400} unoptimized loading="eager" className="st-logo" />
     </Link>
   );
 
   return (
     <header className="st-menu">
       <div className="st-conteneur flex h-full items-center justify-between gap-2">
-        {logo}
+        {logo("couleur")}
 
-        <nav aria-label="Navigation principale" className="hidden items-center gap-1 lg:flex xl:gap-3">
+        <nav aria-label="Navigation principale" className="hidden items-center lg:flex">
           {LIENS.map((lien) => (
             <Link
               key={lien.href}
@@ -67,7 +70,7 @@ export default function Menu() {
         </nav>
 
         <div className="flex items-center gap-2">
-          <Bouton href="/signup" compact>
+          <Bouton href="/signup" variante="nuit" compact>
             <span className="sm:hidden">S&apos;inscrire</span>
             <span className="hidden sm:inline">Créer mon compte</span>
           </Bouton>
@@ -86,21 +89,29 @@ export default function Menu() {
 
       <dialog ref={panneau} className="st-menu-panneau" aria-label="Menu" onClose={fermer}>
         <div className="st-conteneur flex h-[4.5rem] items-center justify-between gap-2">
-          {logo}
+          {logo("blanc")}
           <button type="button" className="st-menu-icone" aria-label="Fermer le menu" onClick={fermer}>
             <CloseLineIcon aria-hidden="true" />
           </button>
         </div>
-        <nav aria-label="Menu principal" className="st-conteneur flex flex-col pb-10">
-          {LIENS.map((lien) => (
-            <Link key={lien.href} href={lien.href} aria-current={actif(lien.href)} className="st-menu-lien" onClick={fermer}>
-              {lien.libelle}
-            </Link>
-          ))}
-          <Bouton href="/signup" className="mt-6" onClick={fermer}>
-            Créer mon compte
-          </Bouton>
-        </nav>
+        {ouvert && (
+          <m.nav
+            aria-label="Menu principal"
+            className="st-conteneur flex flex-col pb-10"
+            initial={pret ? { opacity: 0, x: 40 } : false}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.24, ease: "easeOut" }}
+          >
+            {LIENS.map((lien) => (
+              <Link key={lien.href} href={lien.href} aria-current={actif(lien.href)} className="st-menu-lien" onClick={fermer}>
+                {lien.libelle}
+              </Link>
+            ))}
+            <Bouton href="/signup" className="mt-8" onClick={fermer}>
+              Créer mon compte
+            </Bouton>
+          </m.nav>
+        )}
       </dialog>
     </header>
   );

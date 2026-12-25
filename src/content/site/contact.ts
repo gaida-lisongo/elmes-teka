@@ -7,7 +7,7 @@ export const CONTACT = {
   coupe: "votre",
   texte: "Écrivez-nous sur WhatsApp ou appelez-nous. Vous pouvez aussi envoyer un message.",
   whatsapp: { libelle: "Écrire sur WhatsApp", message: "Bonjour, je voudrais en savoir plus sur ELMES-TEKA." },
-  telephone: { libelle: "Appeler", affiche: "+243 85 310 24 26", href: "tel:+243853102426" },
+  telephone: { libelle: "Appeler", affiche: "+243 816 420 451", href: "tel:+243816420451" },
   email: { libelle: "E-mail", affiche: "electromecatronique01@gmail.com", href: "mailto:electromecatronique01@gmail.com" },
   adresse: { libelle: "Adresse", lignes: ["98 Busudjanoa, ONL/Kasa-Vubu", "Kinshasa, RDC"] },
   horaires: {

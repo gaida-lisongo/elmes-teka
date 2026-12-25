@@ -62,7 +62,7 @@ export const A_PROPOS = {
     direction: "LISONGO BAÏTA Gaïda, Directeur Technico-Commercial",
     // Coordonnées déjà publiées sur l'ancienne page.
     siege: "Kinshasa, République démocratique du Congo",
-    telephone: { libelle: "+243 85 310 24 26", href: "tel:+243853102426" },
+    telephone: { libelle: "+243 816 420 451", href: "tel:+243816420451" },
     email: { libelle: "electromecatronique01@gmail.com", href: "mailto:electromecatronique01@gmail.com" },
   },
   appel: { libelle: "Nous contacter", href: "/contact" },

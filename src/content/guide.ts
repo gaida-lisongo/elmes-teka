@@ -488,12 +488,12 @@ export const GUIDE_TOPICS: GuideTopic[] = [
     summary: "Invitez d'autres entrepreneurs et payez moins cher votre abonnement.",
     benefit: "Vos filleuls ont -10 % ; vous gagnez +5 % tous les 5 filleuls qui paient (jusqu'à 50 %).",
     duration: "1 min",
-    where: "Menu › Aujourd’hui › Tableau de bord › Parrainage",
+    where: "Menu › Compte › Profil › Parrainage",
     prerequisites: ["Un compte gestionnaire"],
     steps: [
       {
         title: "Votre code de parrainage",
-        text: "Sur le tableau de bord, ouvrez la ligne « Parrainage » : elle affiche votre code, vos filleuls inscrits et payants, et votre réduction actuelle.",
+        text: "Ouvrez votre Profil et descendez jusqu'à « Parrainage ». Vous y voyez votre code, vos filleuls inscrits et payants, et votre réduction actuelle.",
         shot: "tenant-referral",
       },
       {

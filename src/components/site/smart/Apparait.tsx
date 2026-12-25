@@ -32,7 +32,8 @@ export default function Apparait({ children, retard = 0, className, id }: { chil
         }
         premier = false;
       },
-      { rootMargin: "0px 0px -8% 0px" },
+      // Marge immense vers le haut : un bloc sauté par une ancre compte comme vu et ne reste pas masqué.
+      { rootMargin: "100000px 0px -8% 0px" },
     );
     oeil.observe(el);
     return () => oeil.disconnect();

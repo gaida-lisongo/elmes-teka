@@ -124,8 +124,10 @@
   .ac-prix > div { display: flex; }
   .ac-prix ul { margin-top: 1.25rem; }
   .ac-prix > div + div { border-top: 0; border-left: 1px solid var(--st-ligne); }
-  .ac-une { grid-template-columns: auto minmax(14rem, 1fr) 21rem; gap: 2.5rem; }
-  .ac-une-titre { grid-column: auto; max-width: 40rem; }
+  /* Titre et texte à gauche, photo à droite : trois colonnes ne tiennent qu'à partir de 80rem. */
+  .ac-une { grid-template-columns: minmax(0, 1fr) 18rem; gap: 1.5rem 2.5rem; }
+  .ac-une-titre { grid-column: 1; }
+  .ac-une-photo { grid-area: 1 / 2 / 3 / 3; }
   .ac-une-photo > div { aspect-ratio: auto; height: 23rem; }
   .ac-donnees { grid-template-columns: 5fr 4fr 4fr; }
   .ac-donnees > :first-child { grid-column: auto; }
@@ -134,6 +136,11 @@
   .ac-etapes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .ac-webinaires { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .ac-faq { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+}
+@media (min-width: 80rem) {
+  .ac-une { grid-template-columns: auto minmax(14rem, 1fr) minmax(18rem, 21rem); gap: 2.5rem; }
+  .ac-une-titre { grid-column: auto; max-width: 40rem; }
+  .ac-une-photo { grid-area: auto; }
 }
 /* Les deux réponses tiennent sur une ligne, même sur un petit téléphone. */
 @media (max-width: 30rem) {

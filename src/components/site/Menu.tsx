@@ -33,8 +33,8 @@ export default function Menu() {
     const racine = document.documentElement;
     const avant = racine.style.overflow;
     racine.style.overflow = "hidden";
-    // Passage en affichage ordinateur : le menu mobile n'a plus lieu d'être.
-    const large = window.matchMedia("(min-width: 1024px)");
+    // À partir de 1280 px, les sept liens tiennent sur une ligne : le menu mobile n'a plus lieu d'être.
+    const large = window.matchMedia("(min-width: 1280px)");
     const surLargeur = () => large.matches && setOuvert(false);
     large.addEventListener("change", surLargeur);
     return () => {
@@ -55,14 +55,13 @@ export default function Menu() {
       <div className="st-conteneur flex h-full items-center justify-between gap-2">
         {logo("couleur")}
 
-        <nav aria-label="Navigation principale" className="hidden items-center lg:flex">
+        <nav aria-label="Navigation principale" className="hidden items-center xl:flex">
           {LIENS.map((lien) => (
             <Link
               key={lien.href}
               href={lien.href}
               aria-current={actif(lien.href)}
-              // Entre 1024 et 1279 px la place manque : le logo mène déjà à l'accueil.
-              className={`st-menu-lien${lien.href === "/" ? " !hidden xl:!inline-flex" : ""}`}
+              className="st-menu-lien"
             >
               {lien.libelle}
             </Link>
@@ -76,7 +75,7 @@ export default function Menu() {
           </Bouton>
           <button
             type="button"
-            className="st-menu-icone lg:hidden"
+            className="st-menu-icone xl:hidden"
             aria-label="Ouvrir le menu"
             aria-haspopup="dialog"
             aria-expanded={ouvert}

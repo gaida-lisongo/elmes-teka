@@ -338,6 +338,11 @@ html:has(.st-root) {
     .st-menu > .st-conteneur .st-bouton-fleche { display: none; }
   }
 
+  /* Juste assez large pour la barre complète : liens un peu plus serrés. */
+  @media (min-width: 80rem) and (max-width: 87.49rem) {
+    .st-menu nav .st-menu-lien { padding-inline: 0.75rem; }
+  }
+
   @media (min-width: 48rem) {
     .st-tete { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: end; column-gap: 3rem; }
     .st-tete > :last-child:not(:first-child) { justify-self: end; }

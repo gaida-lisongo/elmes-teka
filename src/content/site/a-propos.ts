@@ -63,7 +63,7 @@ export const A_PROPOS = {
     // Coordonnées déjà publiées sur l'ancienne page.
     siege: "Kinshasa, République démocratique du Congo",
     telephone: { libelle: "+243 85 310 24 26", href: "tel:+243853102426" },
-    email: { libelle: "contact@elmes-solution.site", href: "mailto:contact@elmes-solution.site" },
+    email: { libelle: "electromecatronique01@gmail.com", href: "mailto:electromecatronique01@gmail.com" },
   },
   appel: { libelle: "Nous contacter", href: "/contact" },
   packs: { libelle: "Comparer les packs", href: "/packs#comparer" },

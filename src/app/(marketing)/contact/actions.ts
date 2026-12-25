@@ -78,7 +78,7 @@ export async function sendContactMessage(input: ContactInput): Promise<{ ok: boo
 
   try {
     await sendMail({
-      to: process.env.MAIL_USER ?? "nathan@elmes-solution.site",
+      to: process.env.MAIL_USER ?? "electromecatronique01@gmail.com",
       subject: `[Contact ELMES-TEKA] ${subjectLabel} — ${name}`,
       html,
       replyTo: email,

@@ -1,0 +1,48 @@
+/* Mise en page propre à la page Contact. Classes préfixées `ct-`. Les champs : formulaire.module.css. */
+
+/* ── Ouverture : le titre, puis le numéro en très grand ── */
+.ct-ouverture { padding-block: clamp(1.75rem, 4vw, 3.5rem) clamp(3rem, 6vw, 5rem); }
+.ct-une { display: grid; gap: 1.5rem; }
+.ct-joindre { display: grid; gap: 1.5rem; margin-top: clamp(2rem, 4vw, 3rem); padding: clamp(1.5rem, 4vw, 3rem); border-radius: var(--st-rayon-grand); }
+.ct-numero { display: block; width: fit-content; border-radius: 0.5rem; }
+.ct-numero span { display: block; font-size: 1.0625rem; font-weight: 600; line-height: 1.4; }
+.ct-numero strong { display: block; margin-top: 0.375rem; font-family: var(--st-police-titre); font-weight: 900; font-size: clamp(2.375rem, 11vw, 8.5rem); line-height: 0.95; white-space: nowrap; transition: color 0.2s ease; }
+.ct-numero:hover strong { color: var(--st-lumiere); }
+.ct-autres { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 2rem; }
+.ct-autres .st-bouton--lien { overflow-wrap: anywhere; }
+
+/* ── Formulaire ── */
+.ct-ecrire { display: grid; gap: 2rem 4rem; align-items: start; }
+.ct-formulaire { padding: clamp(1.25rem, 4vw, 2.5rem); }
+.ct-paire { display: grid; gap: 1.25rem; }
+.ct-formulaire .st-bouton { width: 100%; }
+.ct-fini { display: grid; justify-items: start; gap: 0.75rem; }
+
+/* ── Horaires : une barre par jour, sur une échelle commune ── */
+.ct-heures { border-bottom: 2px solid var(--st-encre); }
+.ct-heures > div { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0.75rem 1.5rem; padding-block: 1.375rem; border-top: 2px solid var(--st-encre); }
+.ct-heures dt { font-family: var(--st-police-titre); font-weight: 900; font-size: var(--st-t3); line-height: 1.05; }
+.ct-heures dd { font-size: 1.125rem; font-weight: 700; white-space: nowrap; }
+.ct-barre { grid-column: 1 / -1; position: relative; height: 1rem; border-radius: 1rem; background: #dbe5f2; }
+.ct-barre i { position: absolute; inset-block: 0; border-radius: 1rem; background: var(--st-bleu); }
+.ct-sous { display: grid; gap: 1.5rem 4rem; margin-top: 2rem; }
+.ct-sous address { font-size: var(--st-corps-grand); font-style: normal; line-height: 1.5; }
+.ct-sous address strong { display: block; }
+
+.ct-appel { margin-bottom: 0; }
+
+@media (min-width: 40rem) {
+  .ct-paire { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ct-formulaire .st-bouton { width: auto; justify-self: start; align-self: flex-start; }
+}
+@media (min-width: 48rem) {
+  .ct-sous { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ct-heures > div { grid-template-columns: 17rem minmax(0, 1fr) 9.5rem; align-items: center; }
+  .ct-heures dt + dd { text-align: right; }
+  .ct-barre { grid-column: 2; grid-row: 1; }
+}
+@media (min-width: 64rem) {
+  .ct-une { grid-template-columns: minmax(0, 1fr) 20rem; align-items: end; gap: 2rem; }
+  .ct-heures > div { grid-template-columns: 20rem minmax(0, 1fr) 9.5rem; }
+  .ct-ecrire { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+}

@@ -1,5 +1,7 @@
 "use client";
 
+import MonthStartField from "@/components/exercice/MonthStartField";
+import { suggestedMonth } from "@/lib/business/exercice";
 import { useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 
@@ -87,7 +89,7 @@ export default function TenantDetailClient({ tenant }: { tenant: TenantDetail })
   const [salerForm, setSalerForm] = useState<{ pseudo: string; telephone: string; email: string; password: string; storeId: string } | null>(null);
   const [assign, setAssign] = useState<{ saler: TenantDetailSaler; storeId: string } | null>(null);
   const [productForm, setProductForm] = useState<{ product: TenantDetailProduct; designation: string; categorie: string; status: string } | null>(null);
-  const [grant, setGrant] = useState<{ year: string; plan: string; note: string } | null>(null);
+  const [grant, setGrant] = useState<{ debut: string; plan: string; note: string } | null>(null);
 
   const t = tenant;
   const activeStores = t.stores.filter((s) => s.status !== "ARCHIVED");
@@ -307,7 +309,7 @@ export default function TenantDetailClient({ tenant }: { tenant: TenantDetail })
 
           {tab === "payments" && (
             <>
-              <SubTitle action={<AddButton label="Offrir un exercice" onClick={() => { setFormError(null); setGrant({ year: String(new Date().getFullYear()), plan: "STARTER", note: "" }); }} />}>Exercices</SubTitle>
+              <SubTitle action={<AddButton label="Offrir un exercice" onClick={() => { setFormError(null); setGrant({ debut: suggestedMonth([]), plan: "STARTER", note: "" }); }} />}>Exercices</SubTitle>
               {t.annees.length === 0 ? (
                 <Empty icon={<DollarLineIcon />} title="Aucun exercice" hint="Ce compte n'a jamais lancé d'abonnement." />
               ) : (
@@ -450,8 +452,8 @@ export default function TenantDetailClient({ tenant }: { tenant: TenantDetail })
       <Drawer isOpen={!!grant} onClose={closeForms} loading={pending} title="Offrir un exercice">
         <p className="mt-1 text-sm text-gray-500">L&apos;exercice est activé tout de suite, sans paiement. Il devient l&apos;exercice actif si le compte n&apos;en a pas.</p>
         {grant && (
-          <form className="mt-4 space-y-4" onSubmit={(e) => { e.preventDefault(); const f = grant; act(() => adminGrantAnnee(t.id, { year: Number(f.year), plan: f.plan, note: f.note }), closeForms); }}>
-            <div><Label htmlFor="gr-year">Année</Label><Input id="gr-year" type="number" min="2024" max="2100" value={grant.year} onChange={(e) => setGrant({ ...grant, year: e.target.value })} error={!!fieldErr("year")} hint={fieldErr("year")} /></div>
+          <form className="mt-4 space-y-4" onSubmit={(e) => { e.preventDefault(); const f = grant; act(() => adminGrantAnnee(t.id, { debut: f.debut, plan: f.plan, note: f.note }), closeForms); }}>
+            <MonthStartField id="gr-debut" value={grant.debut} onChange={(debut) => setGrant({ ...grant, debut })} error={fieldErr("debut")} />
             <div><Label htmlFor="gr-plan">Pack</Label><Select id="gr-plan" defaultValue={grant.plan} options={[{ value: "STARTER", label: "Starter" }, { value: "BUSINESS", label: "Business" }, { value: "PREMIUM", label: "Premium" }]} onChange={(v) => setGrant((g) => (g ? { ...g, plan: v } : g))} /></div>
             <div><Label htmlFor="gr-note">Raison (obligatoire)</Label><Input id="gr-note" value={grant.note} onChange={(e) => setGrant({ ...grant, note: e.target.value })} placeholder="Ex. Geste commercial, partenariat" error={!!fieldErr("note")} hint={fieldErr("note")} /></div>
             {formError && !formError.errors && <p role="alert" className="text-sm text-error-600">{formError.msg}</p>}

@@ -93,12 +93,12 @@ export const GUIDE_TOPICS: GuideTopic[] = [
     steps: [
       {
         title: "Ouvrir la page Exercices",
-        text: "Dans le menu, ouvrez Compte, puis « Exercices et plan ». Vous y voyez chaque année, son statut (En attente, Ouvert, Clôturé) et ses résultats.",
+        text: "Dans le menu, ouvrez Compte, puis « Exercices et plan ». Vous y voyez chaque exercice, son statut (En attente, Ouvert, Clôturé) et ses résultats.",
         shot: "tenant-annees",
       },
       {
         title: "Créer l'exercice",
-        text: "Cliquez sur « Nouvel exercice ». Saisissez une date de début dans l'année voulue et une date de fin : l'exercice va toujours du 1er janvier au 31 décembre de l'année de la date de début. Choisissez la devise de paiement, votre pack et saisissez votre numéro Mobile Money. Ajoutez un code promo si vous en avez un : le prix réduit s'affiche immédiatement. Vos ventes et dépenses restent toujours dans la devise où elles ont été saisies : elles ne sont jamais converties.",
+        text: "Cliquez sur « Nouvel exercice ». Choisissez votre pack, puis le mois et l'année de début. L'application calcule la fin : l'exercice dure 12 mois. Choisissez la devise de paiement et saisissez votre numéro Mobile Money. Ajoutez un code promo si vous en avez un : le prix réduit s'affiche immédiatement. Vos ventes et dépenses restent toujours dans la devise où elles ont été saisies : elles ne sont jamais converties.",
         shot: "tenant-annees-create",
         tip: "Choisissez Starter à 100 USD, Business à 170 USD ou Premium à 200 USD par exercice (ou l'équivalent en CDF). Le parrainage et les codes promo réduisent le tarif. L'upgrade est calculé au prorata du temps restant.",
       },
@@ -113,8 +113,8 @@ export const GUIDE_TOPICS: GuideTopic[] = [
       },
     ],
     faq: [
-      { q: "Puis-je avoir deux exercices pour la même année ?", a: "Non, un seul par année calendaire. Si un paiement a échoué, relancez-le depuis la carte de l'exercice au lieu d'en créer un autre." },
-      { q: "Que se passe-t-il à la fin de l'année ?", a: "Vous clôturez l'exercice (voir « Comptabilité et clôture ») et vous ouvrez le suivant. L'historique reste consultable." },
+      { q: "Puis-je avoir deux exercices en même temps ?", a: "Non, un nouvel exercice commence après la fin du précédent. Si un paiement a échoué, relancez-le depuis la carte de l'exercice au lieu d'en créer un autre." },
+      { q: "Que se passe-t-il à la fin des 12 mois ?", a: "Vous clôturez l'exercice (voir « Comptabilité et clôture ») et vous ouvrez le suivant. L'historique reste consultable." },
     ],
     related: ["points-de-vente", "comptabilite-et-cloture"],
   },
@@ -473,7 +473,7 @@ export const GUIDE_TOPICS: GuideTopic[] = [
       },
       {
         title: "La clôture d'exercice",
-        text: "En fin d'année, la page Clôture vous guide : comptez votre stock et confirmez-le, réglez ce qui est en attente, puis clôturez. L'exercice passe en « Clôturé » et vous ouvrez le suivant.",
+        text: "À la fin de l'exercice, la page Clôture vous guide : comptez votre stock et confirmez-le, réglez ce qui est en attente, puis clôturez. L'exercice passe en « Clôturé » et vous ouvrez le suivant.",
         shot: "tenant-cloture",
       },
     ],

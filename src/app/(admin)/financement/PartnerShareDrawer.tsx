@@ -1,5 +1,6 @@
 "use client";
 
+import { exerciceDays } from "@/lib/business/exercice";
 import { useState } from "react";
 
 import { requestPartnerShare, type ShareableAnnee, type ShowcasePartner } from "@/actions/partner-sharing.actions";
@@ -93,7 +94,7 @@ export default function PartnerShareDrawer({
                     <button type="button" onClick={() => setAnneeIds((cur) => toggle(cur, a.id))} aria-pressed={anneeIds.includes(a.id)} className={optionCard(anneeIds.includes(a.id))}>
                       <span className="min-w-0">
                         <span className="block text-[15px] text-gray-900 dark:text-white">{a.label}</span>
-                        <span className="block text-xs text-gray-500 dark:text-gray-400">{new Date(a.debut).toLocaleDateString("fr-FR")} au {new Date(a.fin).toLocaleDateString("fr-FR")}</span>
+                        <span className="block text-xs text-gray-500 dark:text-gray-400">{exerciceDays(a.debut, a.fin, "2-digit").debut} au {exerciceDays(a.debut, a.fin, "2-digit").fin}</span>
                       </span>
                     </button>
                   </li>

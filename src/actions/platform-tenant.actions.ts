@@ -6,6 +6,7 @@ import { Types } from "mongoose";
 
 import { getPlatformAdmin } from "@/lib/auth/platform-admin";
 import { hashPassword } from "@/lib/auth/password";
+import { exercicePeriod, overlapMatch, periodError } from "@/lib/business/exercice";
 import Annee from "@/lib/models/Annee";
 import Product from "@/lib/models/Product";
 import Store from "@/lib/models/Store";
@@ -378,21 +379,21 @@ export async function adminVerifyFlexpayPayment(tenantId: string, anneeId: strin
 /** Ajoute un exercice offert (montant 0, actif et payé) à un tenant. */
 export async function adminGrantAnnee(
   tenantId: string,
-  input: { year: number; plan: string; note: string }
+  input: { debut: string; plan: string; note: string }
 ): Promise<TenantActionResponse> {
   try {
     const g = await guard(tenantId);
     if (!g.ok) return g.res;
-    const year = Number(input.year);
-    if (!Number.isInteger(year) || year < 2024 || year > 2100) return fail("Année invalide.", { year: "Entre 2024 et 2100." });
+    const period = exercicePeriod(input.debut);
+    const invalid = period ? periodError(period) : "Choisissez le mois et l'année de début.";
+    if (!period || invalid) return fail("Période invalide.", { debut: invalid ?? "" });
     if (!isPlan(input.plan)) return fail("Plan invalide.", { plan: "Choisissez un plan." });
     const note = cleanNote(input.note);
     if (!note) return fail("Une note d'au moins 5 caractères est obligatoire.", { note: "Indiquez la raison de cette gratuité." });
 
-    const debut = new Date(Date.UTC(year, 0, 1));
-    const fin = new Date(Date.UTC(year, 11, 31, 23, 59, 59, 999));
-    if (await Annee.exists({ tenantId: g.tenantOid, debut: { $gte: debut, $lt: new Date(Date.UTC(year + 1, 0, 1)) } })) {
-      return fail("Un exercice existe déjà pour cette année.");
+    const { debut, fin, slug, label } = period;
+    if (await Annee.exists({ tenantId: g.tenantOid, ...overlapMatch(period) })) {
+      return fail("Un exercice existe déjà sur cette période.", { debut: "Un exercice existe déjà sur cette période." });
     }
 
     const now = new Date();
@@ -401,7 +402,7 @@ export async function adminGrantAnnee(
       tenantId: g.tenantOid,
       debut,
       fin,
-      slug: `${year}-${year}`,
+      slug,
       status: "ACTIVE",
       ...(input.plan === "PREMIUM" ? { aiCredits: newAiCredits(now) } : {}),
       provider: {
@@ -420,7 +421,7 @@ export async function adminGrantAnnee(
       { $set: { activeAnneeId: annee._id } }
     );
     refresh(tenantId);
-    return { success: true, message: `Exercice ${year} offert et activé.` };
+    return { success: true, message: `Exercice ${label} offert et activé.` };
   } catch (e) {
     return fail(errMsg(e, "Création impossible."));
   }

@@ -95,6 +95,7 @@ export default async function AdminLayout({
   const activeSlug =
     annees.find((annee) => annee._id.toString() === activeAnneeIdForShell)
       ?.slug ??
+    subscription?.slug ??
     annees[0]?.slug ??
     null;
 

@@ -30,6 +30,8 @@ import Spinner, { ProgressBar } from "@/components/ui/spinner/Spinner";
 import { Drawer } from "@/components/ui/drawer";
 import Input from "@/components/form/input/InputField";
 import Label from "@/components/form/Label";
+import MonthStartField from "@/components/exercice/MonthStartField";
+import { exerciceDays, monthOf, suggestedMonth } from "@/lib/business/exercice";
 import type { AnneesOverview } from "@/lib/tenant/organisation";
 import { AngleLeftIcon, AngleRightIcon, CalenderIcon, CloseIcon, DollarLineIcon, ListIcon, PlusIcon, ShootingStarIcon, TrashBinIcon } from "@/icons";
 
@@ -53,8 +55,8 @@ interface AnneesClientProps {
 }
 
 const EMPTY_FORM = {
+  /** Mois de début « AAAA-MM ». */
   debut: "",
-  fin: "",
   phone: "",
   currency: "USD" as "USD" | "CDF",
 };
@@ -83,8 +85,9 @@ const fmtDate = (iso: string, month: "short" | "long" = "short") => new Date(iso
 const planOf = (a: AnneeListItem): Plan => (a.plan in PLANS ? a.plan : "STARTER");
 
 function yearLabel(a: AnneeListItem) {
-  const start = new Date(a.debut).getFullYear();
-  const end = new Date(a.fin).getFullYear();
+  const days = exerciceDays(a.debut, a.fin);
+  const start = days.debut.slice(-4);
+  const end = days.fin.slice(-4);
   return start === end ? `Exercice ${start}` : `Exercice ${start} – ${end}`;
 }
 
@@ -182,7 +185,7 @@ export default function AnneesClient({ initialPlan, openCreate = false, initialD
   const [completeTarget, setCompleteTarget] = useState<AnneeListItem | null>(null);
 
   /* Form */
-  const [formData, setFormData] = useState({ ...EMPTY_FORM });
+  const [formData, setFormData] = useState(() => ({ ...EMPTY_FORM, debut: suggestedMonth((initialData?.items ?? []).map((a) => a.fin)) }));
   const [editLocked, setEditLocked] = useState(false);
   const [paymentAnneeId, setPaymentAnneeId] = useState<string | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
@@ -277,7 +280,6 @@ export default function AnneesClient({ initialPlan, openCreate = false, initialD
     setActionMessage("");
     const res = await createAnnee({
       debut: formData.debut,
-      fin: formData.fin,
       phone: formData.phone,
       currency: formData.currency,
       promoCode,
@@ -298,7 +300,7 @@ export default function AnneesClient({ initialPlan, openCreate = false, initialD
       if (res.errors) {
         setFormErrors(res.errors);
         // Une erreur sur la période ramène à l'étape des dates.
-        if (res.errors.debut || res.errors.fin) setCreateStep(2);
+        if (res.errors.debut) setCreateStep(2);
       }
       setActionMessage(res.message);
     }
@@ -310,7 +312,7 @@ export default function AnneesClient({ initialPlan, openCreate = false, initialD
     setActionLoading(true);
     setFormErrors({});
     setActionMessage("");
-    const res = await updateAnnee(editId, { debut: formData.debut, fin: formData.fin });
+    const res = await updateAnnee(editId, { debut: formData.debut });
     setActionLoading(false);
     if (res.success) {
       setEditDrawerOpen(false);
@@ -424,7 +426,7 @@ export default function AnneesClient({ initialPlan, openCreate = false, initialD
 
   /* ─── Ouverture des formulaires (mêmes initialisations qu'avant) ─── */
   const openCreateDrawer = () => {
-    setFormData({ ...EMPTY_FORM });
+    setFormData({ ...EMPTY_FORM, debut: suggestedMonth((data?.items ?? []).map((a) => a.fin)) });
     setFormErrors({});
     setActionMessage("");
     setCreateStep(1);
@@ -442,8 +444,7 @@ export default function AnneesClient({ initialPlan, openCreate = false, initialD
     setDetail(null);
     setEditId(a.id);
     setFormData({
-      debut: new Date(a.debut).toISOString().split("T")[0],
-      fin: new Date(a.fin).toISOString().split("T")[0],
+      debut: monthOf(new Date(a.debut)),
       phone: "",
       currency: a.provider.currency,
     });
@@ -562,7 +563,7 @@ export default function AnneesClient({ initialPlan, openCreate = false, initialD
                   <p className="text-sm text-white/75">{working.id === activeAnneeId ? "Exercice de travail" : "Exercice payé en cours"}</p>
                   <h2 className="mt-1 text-[28px] font-light leading-tight">{yearLabel(working)}</h2>
                   <p className="mt-1 text-sm text-white/75">
-                    Du {fmtDate(working.debut, "long")} au {fmtDate(working.fin, "long")}
+                    Du {exerciceDays(working.debut, working.fin, "long").debut} au {exerciceDays(working.debut, working.fin, "long").fin}
                   </p>
                 </div>
                 <span className="rounded-full bg-white/15 px-3 py-1 text-sm ring-1 ring-white/25">Formule {PLANS[planOf(working)].name}</span>
@@ -618,7 +619,7 @@ export default function AnneesClient({ initialPlan, openCreate = false, initialD
           </Panel>
         )}
 
-        <Panel index={6} className="lg:col-span-4" title="Formules" subtitle="Valables jusqu'au 31 décembre de l'exercice choisi.">
+        <Panel index={6} className="lg:col-span-4" title="Formules" subtitle="Valables 12 mois, à partir du mois de début choisi.">
           <ul className="space-y-2">
             {planKeys.map((key) => {
               const current = overview.plan === key;
@@ -664,7 +665,7 @@ export default function AnneesClient({ initialPlan, openCreate = false, initialD
                           {yearLabel(a)}
                         </button>
                         <p className={list.sub}>
-                          {fmtDate(a.debut)} → {fmtDate(a.fin)}
+                          {exerciceDays(a.debut, a.fin).debut} → {exerciceDays(a.debut, a.fin).fin}
                         </p>
                       </div>
                     </div>
@@ -708,7 +709,7 @@ export default function AnneesClient({ initialPlan, openCreate = false, initialD
       </Panel>
 
       {/* ─── Fiche d'un exercice ─── */}
-      <Drawer isOpen={!!detail} onClose={() => setDetail(null)} title={detail ? yearLabel(detail) : "Exercice"} description={detail ? `Du ${fmtDate(detail.debut, "long")} au ${fmtDate(detail.fin, "long")}` : undefined} size="xl" loading={!!detail && busyId === detail.id}>
+      <Drawer isOpen={!!detail} onClose={() => setDetail(null)} title={detail ? yearLabel(detail) : "Exercice"} description={detail ? `Du ${exerciceDays(detail.debut, detail.fin, "long").debut} au ${exerciceDays(detail.debut, detail.fin, "long").fin}` : undefined} size="xl" loading={!!detail && busyId === detail.id}>
         {detail && (
           <div className="space-y-4">
             <Pills annee={detail} isActive={activeAnneeId === detail.id} />
@@ -806,7 +807,7 @@ export default function AnneesClient({ initialPlan, openCreate = false, initialD
       <Drawer loading={actionLoading} isOpen={createDrawerOpen} onClose={() => setCreateDrawerOpen(false)} title="Créer un exercice" description="Choisissez la formule, la période, puis réglez l'abonnement.">
         {createStep === 1 && (
           <div className="space-y-4">
-            <Steps current={1} total={3} title="Formule" hint="Le pack est valable pour l'exercice choisi, jusqu'au 31 décembre." />
+            <Steps current={1} total={3} title="Formule" hint="Le pack est valable pendant les 12 mois de l'exercice." />
             <fieldset>
               <legend className="sr-only">Pack pour cet exercice calendaire</legend>
               <div className="space-y-2">
@@ -824,7 +825,7 @@ export default function AnneesClient({ initialPlan, openCreate = false, initialD
                 ))}
               </div>
             </fieldset>
-            <p className="text-sm text-gray-500 dark:text-gray-400">Le pack est valable pour l&apos;exercice sélectionné, jusqu&apos;au 31 décembre, même si vous souscrivez en cours d&apos;année. Il ne couvre pas douze mois glissants.</p>
+            <p className="text-sm text-gray-500 dark:text-gray-400">À l&apos;étape suivante, vous choisissez le mois et l&apos;année de début. Le pack est valable 12 mois à partir de ce mois.</p>
             <button type="button" onClick={() => setCreateStep(2)} className={cx(btn.primary, "w-full")}>
               Continuer
             </button>
@@ -833,15 +834,8 @@ export default function AnneesClient({ initialPlan, openCreate = false, initialD
 
         {createStep === 2 && (
           <div className="space-y-4">
-            <Steps current={2} total={3} title="Période" hint={`Formule ${PLANS[plan].name} · définissez le début et la fin de l'exercice.`} />
-            <div>
-              <Label htmlFor="create-debut">Date de début *</Label>
-              <Input id="create-debut" type="date" value={formData.debut} onChange={(e) => setFormData({ ...formData, debut: e.target.value })} error={!!formErrors.debut} hint={formErrors.debut} />
-            </div>
-            <div>
-              <Label htmlFor="create-fin">Date de fin *</Label>
-              <Input id="create-fin" type="date" value={formData.fin} onChange={(e) => setFormData({ ...formData, fin: e.target.value })} error={!!formErrors.fin} hint={formErrors.fin} />
-            </div>
+            <Steps current={2} total={3} title="Période" hint={`Formule ${PLANS[plan].name} · choisissez quand votre exercice commence.`} />
+            <MonthStartField id="create-debut" value={formData.debut} onChange={(debut) => setFormData({ ...formData, debut })} error={formErrors.debut} />
             <div className="flex gap-2 pt-2">
               <button type="button" onClick={() => setCreateStep(1)} className={cx(btn.ghost, "flex-1")}>
                 Retour
@@ -850,10 +844,9 @@ export default function AnneesClient({ initialPlan, openCreate = false, initialD
                 type="button"
                 onClick={() => {
                   const errors: Record<string, string> = {};
-                  if (!formData.debut) errors.debut = "Indiquez la date de début.";
-                  if (!formData.fin) errors.fin = "Indiquez la date de fin.";
+                  if (!formData.debut) errors.debut = "Choisissez le mois et l'année de début.";
                   if (Object.keys(errors).length) return setFormErrors((current) => ({ ...current, ...errors }));
-                  setFormErrors((current) => ({ ...current, debut: "", fin: "" }));
+                  setFormErrors((current) => ({ ...current, debut: "" }));
                   setCreateStep(3);
                 }}
                 className={cx(btn.primary, "flex-1")}
@@ -935,16 +928,9 @@ export default function AnneesClient({ initialPlan, openCreate = false, initialD
       </Drawer>
 
       {/* ─── Modifier ─── */}
-      <Drawer loading={actionLoading} isOpen={editDrawerOpen} onClose={() => setEditDrawerOpen(false)} title="Modifier l'exercice" description={editLocked ? "Les dates de cet exercice sont verrouillées." : "Modifiez les dates de l'exercice."}>
+      <Drawer loading={actionLoading} isOpen={editDrawerOpen} onClose={() => setEditDrawerOpen(false)} title="Modifier l'exercice" description={editLocked ? "Les dates de cet exercice sont verrouillées." : "Changez le mois de début : la fin est calculée."}>
         <div className="space-y-4">
-          <div>
-            <Label htmlFor="edit-debut">Date de début *</Label>
-            <Input id="edit-debut" type="date" disabled={editLocked} value={formData.debut} onChange={(e) => setFormData({ ...formData, debut: e.target.value })} error={!!formErrors.debut} hint={formErrors.debut} />
-          </div>
-          <div>
-            <Label htmlFor="edit-fin">Date de fin *</Label>
-            <Input id="edit-fin" type="date" disabled={editLocked} value={formData.fin} onChange={(e) => setFormData({ ...formData, fin: e.target.value })} error={!!formErrors.fin} hint={formErrors.fin} />
-          </div>
+          <MonthStartField id="edit-debut" disabled={editLocked} value={formData.debut} onChange={(debut) => setFormData({ ...formData, debut })} error={formErrors.debut} />
           <Feedback message={actionMessage} />
           <div className="flex gap-2">
             <button type="button" onClick={() => setEditDrawerOpen(false)} className={cx(btn.ghost, "flex-1")}>

@@ -48,7 +48,8 @@ function exerciseMonths(debut: Date, fin: Date) {
   const keys: string[] = [];
   const labels: string[] = [];
   const cursor = new Date(Date.UTC(debut.getUTCFullYear(), debut.getUTCMonth(), 15));
-  const last = monthKey(fin);
+  // Fin enregistrée à 23 h 59 UTC : 12 h de marge pour ne pas compter le mois suivant.
+  const last = monthKey(new Date(fin.getTime() - 12 * 60 * 60 * 1000));
   for (let i = 0; i < 24; i++) {
     const key = monthKey(cursor);
     keys.push(key);

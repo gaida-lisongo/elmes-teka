@@ -1,5 +1,6 @@
 "use client";
 
+import { exerciceDays } from "@/lib/business/exercice";
 import { type FormEvent, useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Drawer } from "@/components/ui/drawer";
@@ -109,7 +110,6 @@ const selectCls =
 
 const fmtDateTime = (iso: string) =>
   new Date(iso).toLocaleString("fr-FR", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
-const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
 /** Les actions renvoient parfois un code technique (« SALER_SESSION_REQUIRED ») : jamais affiché tel quel. */
 const readable = (msg: string | undefined, fallback: string) => (!msg || /^[A-Z_]+$/.test(msg) ? fallback : msg);
 const plural = (n: number, one: string, many: string) => (n > 1 ? many : one);
@@ -388,7 +388,7 @@ export default function SalesClient({ slug, header, initialSales, insights, init
         crumbs={[{ label: "Tableau de bord", href: "/dashboard" }, { label: "Ventes" }, { label: `Exercice ${header.annee.slug}` }]}
         eyebrow={header.store.designation}
         title="Ventes"
-        subtitle={`Exercice du ${fmtDate(header.annee.debut)} au ${fmtDate(header.annee.fin)}.`}
+        subtitle={`Exercice du ${exerciceDays(header.annee.debut, header.annee.fin, "long").debut} au ${exerciceDays(header.annee.debut, header.annee.fin, "long").fin}.`}
         actions={
           <button type="button" onClick={openNewSale} className={pillButton.primary}>
             <span className={pillButton.primaryIcon}>
@@ -500,7 +500,7 @@ export default function SalesClient({ slug, header, initialSales, insights, init
                   <div className="h-full rounded-full bg-white" style={{ width: `${insights.progress}%` }} />
                 </div>
                 <p className="mt-2 text-[11px] text-white/70">
-                  {insights.daysLeft} {plural(insights.daysLeft, "jour restant", "jours restants")} · fin le {fmtDate(header.annee.fin)}
+                  {insights.daysLeft} {plural(insights.daysLeft, "jour restant", "jours restants")} · fin le {exerciceDays(header.annee.debut, header.annee.fin, "long").fin}
                 </p>
               </div>
               )}

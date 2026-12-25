@@ -9,6 +9,7 @@ import { Types } from "mongoose";
 
 import { requireTenantSession } from "@/lib/auth/require-tenant";
 import connectToDb from "@/lib/utils/db";
+import { exerciceDays, exercicePeriod, overlapMatch, periodError, type ExercicePeriod } from "@/lib/business/exercice";
 import Annee from "@/lib/models/Annee";
 import Commande from "@/lib/models/Commande";
 import Depense from "@/lib/models/Depense";
@@ -135,16 +136,6 @@ export interface PaginatedAnnees {
 }
 
 /* ───── Helpers ───── */
-
-function slugify(value: string): string {
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-}
 
 function priceFields(price: SubscriptionPrice) {
   return {
@@ -365,10 +356,24 @@ export async function getAnnees(
 
 /* ───── Création ───── */
 
+/** Un tenant n'a jamais deux exercices sur les mêmes jours. Message d'erreur, ou `null` si la période est libre. */
+async function periodConflict(tenantId: string, period: ExercicePeriod, exceptId?: string): Promise<string | null> {
+  const other = await Annee.findOne({
+    tenantId,
+    ...(exceptId ? { _id: { $ne: new Types.ObjectId(exceptId) } } : {}),
+    ...overlapMatch(period),
+  }).select("debut fin status").lean();
+  if (!other) return null;
+  const days = exerciceDays(other.debut, other.fin, "long");
+  return other.status === "PENDING"
+    ? `Un exercice du ${days.debut} au ${days.fin} attend son paiement. Relancez son paiement ou supprimez-le.`
+    : `Vous avez déjà un exercice du ${days.debut} au ${days.fin}. Choisissez un autre mois de début.`;
+}
+
 export async function createAnnee(input: {
   plan?: Plan;
+  /** Mois de début « AAAA-MM » : la fin est calculée par le serveur. */
   debut: string;
-  fin: string;
   phone: string;
   currency: "USD" | "CDF";
   promoCode?: string;
@@ -379,12 +384,12 @@ export async function createAnnee(input: {
 
     const errors: Record<string, string> = {};
 
-    /* Extraire l'année depuis la valeur saisie et forcer 1jan/31dec */
-    const parsedDebut = new Date(input.debut);
-    const parsedFin = new Date(input.fin);
-
-    if (isNaN(parsedDebut.getTime())) errors.debut = "Date de début invalide.";
-    if (isNaN(parsedFin.getTime())) errors.fin = "Date de fin invalide.";
+    const period = exercicePeriod(input.debut);
+    if (!period) errors.debut = "Choisissez le mois et l'année de début.";
+    else {
+      const invalid = periodError(period);
+      if (invalid) errors.debut = invalid;
+    }
     if (!["USD", "CDF"].includes(input.currency)) {
       errors.currency = "Devise invalide.";
     }
@@ -400,28 +405,13 @@ export async function createAnnee(input: {
       errors.phone = "Numéro de téléphone invalide.";
     }
 
-    if (Object.keys(errors).length > 0) {
+    if (!period || Object.keys(errors).length > 0) {
       return { success: false, message: "Champs invalides.", errors };
     }
 
-    const anneeNumerique = parsedDebut.getFullYear();
-
-    /* Forcer les dates à 1er janvier / 31 décembre de l'année extraite */
-    const debut = new Date(Date.UTC(anneeNumerique, 0, 1));
-    const fin = new Date(Date.UTC(anneeNumerique, 11, 31, 23, 59, 59, 999));
-
-    const slug = slugify(`${debut.getFullYear()}-${fin.getFullYear()}`);
-
-    /* Unicité par tenant + année calendaire */
-    const existing = await Annee.findOne({
-      tenantId,
-      debut: { $gte: new Date(anneeNumerique, 0, 1), $lt: new Date(anneeNumerique + 1, 0, 1) },
-    }).lean();
-    if (existing) {
-      return { success: false, message: "Un exercice pour cette année calendaire existe déjà." };
-    }
-
-    const label = `${debut.getFullYear()} - ${fin.getFullYear()}`;
+    const { debut, fin, slug, label } = period;
+    const conflict = await periodConflict(tenantId, period);
+    if (conflict) return { success: false, message: conflict, errors: { debut: conflict } };
 
     /* Une utilisation du code promo est réservée avant toute écriture (quota atomique). */
     if (!(await claimPromoUseWithReclaim(price.promoCode))) {
@@ -706,7 +696,7 @@ export async function completeAnnee(anneeId: string): Promise<ActionResponse<nul
 
 export async function updateAnnee(
   id: string,
-  input: { debut: string; fin: string }
+  input: { debut: string }
 ): Promise<ActionResponse<null>> {
   try {
     const { tenantId } = await requireTenantSession();
@@ -730,38 +720,14 @@ export async function updateAnnee(
       return { success: false, message: "Les dates d’un exercice payé ou en cours de paiement ne peuvent pas être modifiées." };
     }
 
-    const errors: Record<string, string> = {};
-    const parsedDebut = new Date(input.debut);
-    const parsedFin = new Date(input.fin);
+    const period = exercicePeriod(input.debut);
+    const invalid = period ? periodError(period) : "Choisissez le mois et l'année de début.";
+    if (!period || invalid) return { success: false, message: "Champs invalides.", errors: { debut: invalid ?? "" } };
 
-    if (isNaN(parsedDebut.getTime())) errors.debut = "Date de début invalide.";
-    if (isNaN(parsedFin.getTime())) errors.fin = "Date de fin invalide.";
+    const conflict = await periodConflict(tenantId, period, id);
+    if (conflict) return { success: false, message: conflict, errors: { debut: conflict } };
 
-    if (Object.keys(errors).length > 0) {
-      return { success: false, message: "Champs invalides.", errors };
-    }
-
-    const anneeNumerique = parsedDebut.getFullYear();
-
-    /* Forcer les dates à 1er janvier / 31 décembre de l'année extraite */
-    const debut = new Date(Date.UTC(anneeNumerique, 0, 1));
-    const fin = new Date(Date.UTC(anneeNumerique, 11, 31, 23, 59, 59, 999));
-
-    /* Vérifier l'unicité par année calendaire (exclure cet exercice) */
-    const duplicate = await Annee.findOne({
-      tenantId,
-      _id: { $ne: new Types.ObjectId(id) },
-      debut: { $gte: new Date(anneeNumerique, 0, 1), $lt: new Date(anneeNumerique + 1, 0, 1) },
-    }).lean();
-    if (duplicate) {
-      return { success: false, message: "Un exercice pour cette année calendaire existe déjà." };
-    }
-
-    const changes: Record<string, unknown> = {
-      debut,
-      fin,
-      slug: slugify(`${anneeNumerique}-${anneeNumerique}`),
-    };
+    const changes = { debut: period.debut, fin: period.fin, slug: period.slug };
 
     await Annee.updateOne({ _id: id, tenantId, status: "PENDING", "provider.status": { $ne: "PAID" }, "provider.orderNumber": null }, { $set: changes });
 

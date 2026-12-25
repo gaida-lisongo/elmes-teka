@@ -1,3 +1,4 @@
+import { currentExercise } from "@/lib/business/exercice";
 import type { Metadata } from "next";
 import Link from "next/link";
 import DashboardRealtimeUpdater from "@/components/ecommerce/DashboardRealtimeUpdater";
@@ -55,7 +56,7 @@ export default async function DashboardPage({
   const isTenant = data.scope === "TENANT";
   // Sans exercice payé et en cours, le gestionnaire ne voit que la configuration et le choix du plan.
   const noPlan = tenantSession ? !(await getSubscriptionState(tenantSession.tenantId)).active : false;
-  const activeExercise = data.exercises.find((y) => y.status === "ACTIVE") ?? data.exercises[0] ?? null;
+  const activeExercise = currentExercise(data.exercises) ?? null;
   const supplyHref = activeExercise ? `/stocks/${activeExercise.slug}` : null;
   // État de démarrage : ce qui manque pour pouvoir vendre, dans l'ordre du parcours.
   const missingStore = isTenant && data.stores.length === 0;
@@ -75,10 +76,13 @@ export default async function DashboardPage({
   const now = new Date();
   const inExercise = chartExercise && now >= new Date(chartExercise.startDate) && now <= new Date(chartExercise.endDate);
   // Mois courant à l'heure de Kinshasa (le serveur tourne en UTC).
-  const highlight = inExercise ? businessYearMonth(now).month - 1 : -1;
+  // L'exercice peut commencer n'importe quel mois : le graphique part du mois de début.
+  const firstMonth = chartExercise ? businessYearMonth(new Date(chartExercise.startDate)).month - 1 : 0;
+  const fromStart = <T,>(months: T[]): T[] => [...months.slice(firstMonth), ...months.slice(0, firstMonth)];
+  const highlight = inExercise ? (businessYearMonth(now).month - 1 - firstMonth + 12) % 12 : -1;
   const series = data.chart
     .filter((s) => isCurrency(s.currency))
-    .map((s) => ({ id: s.currency, label: `Ventes ${s.currency}`, data: s.data, currency: s.currency as "USD" | "CDF" }));
+    .map((s) => ({ id: s.currency, label: `Ventes ${s.currency}`, data: fromStart(s.data), currency: s.currency as "USD" | "CDF" }));
   const chartHasData = series.some((s) => s.data.some((v) => v > 0));
   // Mini-histogramme de la carte Recettes : seulement s'il n'y a qu'une devise affichée.
   const revenueBars = series.length === 1 && chartHasData ? series[0].data.slice(Math.max(0, (highlight >= 0 ? highlight : 11) - 5), (highlight >= 0 ? highlight : 11) + 1) : undefined;
@@ -205,7 +209,7 @@ export default async function DashboardPage({
             <Panel index={5} className="lg:col-span-8">
               {chartHasData ? (
                 <BarSeriesChart
-                  categories={MONTHS}
+                  categories={fromStart(MONTHS)}
                   series={series}
                   highlight={highlight}
                   title={

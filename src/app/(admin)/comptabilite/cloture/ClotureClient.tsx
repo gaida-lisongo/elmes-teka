@@ -10,6 +10,8 @@ import StatCard from "@/components/console/StatCard";
 import { Empty, PageHeader, Panel, StatusPill, cx, list, pillButton, rise } from "@/components/console/ui";
 import Input from "@/components/form/input/InputField";
 import Label from "@/components/form/Label";
+import MonthStartField from "@/components/exercice/MonthStartField";
+import { exerciceDays, suggestedMonth } from "@/lib/business/exercice";
 import { Drawer } from "@/components/ui/drawer";
 import { AlertIcon, BoxCubeIcon, CalenderIcon, CheckCircleIcon, DollarLineIcon, ListIcon, LockIcon, PieChartIcon, TimeIcon } from "@/icons";
 import { useCurrency } from "@/context/CurrencyContext";
@@ -39,12 +41,10 @@ export interface ClotureStats {
   dettesParDevise: Array<{ amount: number; currency: string }>;
 }
 
-const DATE = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric" });
-
 const STEPS = [
   { title: "Vérifier le stock", hint: "Comptez vos marchandises et comparez avec l'application." },
   { title: "Clôturer l'exercice", hint: "Tout doit être réglé avant de fermer l'année." },
-  { title: "Ouvrir le nouvel exercice", hint: "Choisissez les dates de la nouvelle année." },
+  { title: "Ouvrir le nouvel exercice", hint: "Choisissez le mois de début : l'exercice dure 12 mois." },
 ];
 
 function plural(n: number, one: string, many: string) {
@@ -158,8 +158,8 @@ export default function ClotureClient({ annee, stats, summary }: { annee: Annee 
             <dl className="mt-auto grid grid-cols-2 gap-3 pt-6">
               <div className="rounded-2xl bg-white/10 p-3 ring-1 ring-white/15">
                 <dt className="text-xs text-white/70">Période</dt>
-                <dd className="mt-1 text-sm">{DATE.format(new Date(annee.debut))}</dd>
-                <dd className="text-sm">au {DATE.format(new Date(annee.fin))}</dd>
+                <dd className="mt-1 text-sm">{exerciceDays(annee.debut, annee.fin, "long").debut}</dd>
+                <dd className="text-sm">au {exerciceDays(annee.debut, annee.fin, "long").fin}</dd>
               </div>
               <div className="rounded-2xl bg-white/10 p-3 ring-1 ring-white/15">
                 <dt className="text-xs text-white/70">État</dt>
@@ -290,7 +290,7 @@ function CloseWizard({
   const [inventaire, setInventaire] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [nouvel, setNouvel] = useState({ debut: "", fin: "", phone: "", currency: formCurrency(preference) as "USD" | "CDF" });
+  const [nouvel, setNouvel] = useState({ debut: suggestedMonth([annee.fin]), phone: "", currency: formCurrency(preference) as "USD" | "CDF" });
 
   const blockers = postes.filter((p) => p.count > 0);
   const canClose = inventaire && blockers.length === 0;
@@ -315,8 +315,6 @@ function CloseWizard({
   };
 
   const handleCreate = async () => {
-    if (!nouvel.debut || !nouvel.fin) return setError("Indiquez la date de début et la date de fin.");
-    if (nouvel.fin <= nouvel.debut) return setError("La date de fin doit être après la date de début.");
     if (!nouvel.phone.trim()) return setError("Indiquez le numéro de téléphone pour le paiement.");
     setLoading(true);
     setError("");
@@ -421,13 +419,8 @@ function CloseWizard({
           <>
             <p className="rounded-2xl bg-success-50 p-4 text-sm text-success-700 dark:bg-success-500/10 dark:text-success-300">L&apos;exercice est clôturé. Définissez le suivant.</p>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <Label htmlFor="cloture-debut">Date de début *</Label>
-                <Input id="cloture-debut" type="date" required value={nouvel.debut} onChange={(e) => setNouvel({ ...nouvel, debut: e.target.value })} />
-              </div>
-              <div>
-                <Label htmlFor="cloture-fin">Date de fin *</Label>
-                <Input id="cloture-fin" type="date" required value={nouvel.fin} onChange={(e) => setNouvel({ ...nouvel, fin: e.target.value })} />
+              <div className="sm:col-span-2">
+                <MonthStartField id="cloture-debut" value={nouvel.debut} onChange={(debut) => setNouvel({ ...nouvel, debut })} />
               </div>
               <div>
                 <Label htmlFor="cloture-phone">Téléphone de paiement *</Label>

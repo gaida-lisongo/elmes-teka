@@ -90,7 +90,8 @@ export async function getExpensesOverview(slug: string): Promise<ExpensesOvervie
 
     // Mois de l'exercice (bornés à 24 pour rester lisibles).
     const start = kinshasaParts(new Date(annee.debut));
-    const end = kinshasaParts(new Date(annee.fin));
+    // Fin enregistrée à 23 h 59 UTC : 12 h de marge pour ne pas compter le mois suivant.
+    const end = kinshasaParts(new Date(new Date(annee.fin).getTime() - 12 * 60 * 60 * 1000));
     const first = monthKey(start.year, start.month);
     const count = Math.max(1, Math.min(24, monthKey(end.year, end.month) - first + 1));
     const multiYear = start.year !== end.year;

@@ -1,5 +1,6 @@
 "use client";
 
+import { exerciceDays } from "@/lib/business/exercice";
 import Link from "next/link";
 import { useMemo } from "react";
 import BarSeriesChart, { type BarSeries } from "@/components/console/BarSeriesChart";
@@ -189,7 +190,7 @@ export default function StocksOverviewClient({ annee, exercises, lines, pendingR
                         {exerciseTitle(e.label)}
                       </Link>
                       <p className={list.sub}>
-                        Du {new Date(e.debut).toLocaleDateString("fr-FR")} au {new Date(e.fin).toLocaleDateString("fr-FR")}
+                        Du {exerciceDays(e.debut, e.fin, "2-digit").debut} au {exerciceDays(e.debut, e.fin, "2-digit").fin}
                       </p>
                     </div>
                     <StatusPill tone={st.tone}>{st.label}</StatusPill>

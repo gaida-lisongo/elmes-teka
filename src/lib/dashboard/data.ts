@@ -1,3 +1,4 @@
+import { currentExercise } from "@/lib/business/exercice";
 import { Types } from "mongoose";
 
 import { getSession } from "@/lib/auth/session";
@@ -85,7 +86,7 @@ export async function getDashboardData(input: {
     status: year.status,
   }));
   const active =
-    exercises.find((year) => year.status === "ACTIVE") ?? exercises[0] ?? null;
+    currentExercise(exercises);
   const validExercise = (value?: string) =>
     exercises.find((year) => year.id === value || year.slug === value)?.id ??
     null;

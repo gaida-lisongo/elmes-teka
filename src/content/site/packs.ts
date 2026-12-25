@@ -127,7 +127,7 @@ export const QUESTIONS_PRIX = {
   liste: [
     {
       q: "Qu'est-ce qu'un exercice ?",
-      a: "Un exercice est votre année de gestion : il va du 1er janvier au 31 décembre. Le prix se paie une fois par exercice, pas chaque mois.",
+      a: "Un exercice est votre année de gestion : vous choisissez le mois de début, et il dure 12 mois. Le prix se paie une fois par exercice, pas chaque mois.",
     },
     { q: "Comment payer ?", a: ETAPES.liste[1].texte },
     {

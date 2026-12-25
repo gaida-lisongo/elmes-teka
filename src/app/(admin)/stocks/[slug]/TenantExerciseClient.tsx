@@ -1,5 +1,6 @@
 "use client";
 
+import { exerciceDays } from "@/lib/business/exercice";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
@@ -110,7 +111,7 @@ export default function TenantExerciseClient({ data }: { data: TenantExerciseSto
           <span aria-hidden="true" className="pointer-events-none absolute -bottom-24 -left-10 h-56 w-56 rounded-full bg-white/[0.06]" />
           <div className="relative flex h-full flex-col">
             <p className="text-sm text-white/75">
-              Du {new Date(annee.debut).toLocaleDateString("fr-FR")} au {new Date(annee.fin).toLocaleDateString("fr-FR")}
+              Du {exerciceDays(annee.debut, annee.fin, "2-digit").debut} au {exerciceDays(annee.debut, annee.fin, "2-digit").fin}
             </p>
             <h2 className="mt-1 text-[17px] font-normal">Valeur du stock</h2>
             <div className="num mt-5 text-[40px] font-light leading-none">

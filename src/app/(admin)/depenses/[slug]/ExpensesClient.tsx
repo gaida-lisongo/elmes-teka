@@ -1,5 +1,6 @@
 "use client";
 
+import { exerciceDays } from "@/lib/business/exercice";
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Drawer } from "@/components/ui/drawer";
@@ -312,7 +313,7 @@ export default function ExpensesClient({ slug, header, initialData, overview }: 
               <MoneyFigure lines={byStatus("APPROVED")} emptyLabel="Aucune" secondaryClassName="text-xl" />
             </div>
             <p className="mt-3 text-sm text-white/75">
-              {exerciseDates ? `Du ${formatDate(exerciseDates.debut, false)} au ${formatDate(exerciseDates.fin, false)}` : header.store.designation}
+              {exerciseDates ? `Du ${exerciceDays(exerciseDates.debut, exerciseDates.fin).debut} au ${exerciceDays(exerciseDates.debut, exerciseDates.fin).fin}` : header.store.designation}
             </p>
             <dl className="mt-auto grid grid-cols-2 gap-3 pt-6">
               <div className="rounded-2xl bg-white/10 p-3 ring-1 ring-white/15">

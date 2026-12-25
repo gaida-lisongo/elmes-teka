@@ -5,7 +5,7 @@ import { qualifyRequest, requestInvitation } from "@/actions/events.actions";
 import Input from "@/components/form/input/InputField";
 import Label from "@/components/form/Label";
 import Bouton from "@/components/site/Bouton";
-import { trackPixel, trackPixelCustom } from "@/components/events/MetaPixel";
+import { trackPixel } from "@/components/events/MetaPixel";
 import LocalitySelect from "@/components/events/LocalitySelect";
 import { SELLER_RANGES, STORE_RANGES, whatsappLink } from "@/lib/events/constants";
 import type { EventFormat } from "@/lib/events/enums";
@@ -115,12 +115,8 @@ export default function InvitationRequestForm({
     setSaving(true);
     setMessage("");
     // L'inscription est déjà enregistrée : un échec ici ne doit jamais bloquer l'accès au groupe WhatsApp.
-    const res = await qualifyRequest({ token: requested.token, ...answers }).catch(() => null);
+    await qualifyRequest({ token: requested.token, ...answers }).catch(() => null);
     setSaving(false);
-    // Même event_id que la Conversions API : Meta ne compte la qualification qu'une fois.
-    if (res?.success && res.data.qualifiedEventId) {
-      trackPixelCustom("InviteQualified", { content_name: title, content_category: "TEKA-Talk" }, res.data.qualifiedEventId);
-    }
     setDone(requested);
   };
 

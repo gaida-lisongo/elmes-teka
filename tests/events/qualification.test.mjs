@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { isQualified, parseQualification } from "../../src/lib/events/qualification.ts";
+import { parseQualification } from "../../src/lib/events/qualification.ts";
 
-test("« tout de suite » et « ce mois-ci » qualifient, « plus tard » non", () => {
-  assert.equal(isQualified("Tout de suite"), true);
-  assert.equal(isQualified("Ce mois-ci"), true);
-  assert.equal(isQualified("Plus tard"), false);
+test("répondre aux questions ne change jamais le statut : la qualification se fait par appel", () => {
+  const source = readFileSync(new URL("../../src/actions/events.actions.ts", import.meta.url), "utf8");
+  const start = source.indexOf("export async function qualifyRequest");
+  assert.notEqual(start, -1);
+  const body = source.slice(start, source.indexOf("\n}", start));
+  assert.match(body, /\$set: answers/);
+  assert.doesNotMatch(body, /status|scheduleInviteStage/);
 });
 
 test("les deux réponses sont obligatoires et prises dans la liste", () => {

@@ -161,8 +161,8 @@ export function isTrackedInviteStage(status: string): status is InviteStage {
   return status in INVITE_STAGE_EVENTS;
 }
 
-/** event_id partagé par le pixel et la Conversions API pour le dédoublonnage. */
-export const inviteStageEventId = (requestId: string, stage: InviteStage) => `invite-${requestId}-${stage.toLowerCase()}`;
+/** event_id fixe par demande et par étape, pour le dédoublonnage par Meta. */
+const inviteStageEventId = (requestId: string, stage: InviteStage) => `invite-${requestId}-${stage.toLowerCase()}`;
 
 type InviteStageInput = { requestId: string; stage: InviteStage; byInvitee?: boolean };
 
@@ -183,7 +183,7 @@ async function sendInviteStage(input: InviteStageInput) {
       await sendMetaEvent({
         eventName: INVITE_STAGE_EVENTS[input.stage],
         eventId: inviteStageEventId(input.requestId, input.stage),
-        // L'invité qui répond aux questions ou qui confirme agit depuis son navigateur ; les autres étapes sont saisies par l'équipe.
+        // L'invité qui confirme agit depuis son navigateur ; les autres étapes sont saisies par l'équipe.
         actionSource: input.byInvitee ? "website" : "system_generated",
         eventSourceUrl: event?.slug ? await sourceUrl(`/evenements/${event.slug}`) : undefined,
         user: {

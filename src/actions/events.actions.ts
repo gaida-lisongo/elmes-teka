@@ -16,9 +16,9 @@ import { DEFAULT_PROVINCE, RDC_PROVINCE_NAMES, isLocalityOf } from "@/lib/geo/rd
 import { PUBLIC_EVENTS_CACHE_PREFIX } from "@/lib/events/data";
 import { normalizeWhatsappGroupUrl } from "@/lib/events/whatsapp-group";
 import { generateInviteCode, invitationPath, normalizeInviteCode } from "@/lib/events/invitation";
-import { isQualified, parseQualification } from "@/lib/events/qualification";
+import { parseQualification } from "@/lib/events/qualification";
 import { sendMetaEvent } from "@/lib/meta/capi";
-import { inviteStageEventId, isTrackedInviteStage, scheduleInviteStage } from "@/lib/events/conversion";
+import { isTrackedInviteStage, scheduleInviteStage } from "@/lib/events/conversion";
 import Event, { EVENT_PACKS, EVENT_STATUSES, type EventPack, type EventStatus } from "@/lib/models/Event";
 import EventRequest, { REQUEST_STATUSES, type RequestStatus } from "@/lib/models/EventRequest";
 import PlatformPromo from "@/lib/models/PlatformPromo";
@@ -502,20 +502,17 @@ function requestIdFromToken(token: string | undefined): string | null {
 
 /**
  * Étape 3 du formulaire (facultative) : deux questions juste après la demande, déjà enregistrée.
- * Les réponses ne s'enregistrent qu'une fois. Une demande encore « Demande » passe à « Qualifiée » selon isQualified,
- * puis la conversion Meta « InviteQualified » part avec le même event_id que le pixel.
+ * Les réponses ne s'enregistrent qu'une fois et préparent l'appel. Elles ne changent jamais le statut :
+ * seul l'administrateur qualifie, après avoir appelé la personne (setRequestStatus, règle du fondateur du 25/12/2026).
  */
-export async function qualifyRequest(input: { token: string; salesTracking: string; timing: string }): Promise<ActionResult<{ qualifiedEventId: string | null }>> {
+export async function qualifyRequest(input: { token: string; salesTracking: string; timing: string }): Promise<ActionResult<null>> {
   const answers = parseQualification(input);
   if (!answers) return { success: false, message: "Repondez aux deux questions." };
   const requestId = requestIdFromToken(input.token);
   if (!requestId) return { success: false, message: "Lien expire. Votre inscription reste enregistree." };
   await connectToDb();
   await EventRequest.updateOne({ _id: requestId, timing: { $in: ["", null] } }, { $set: answers });
-  if (!isQualified(answers.timing)) return { success: true, message: "Reponses enregistrees.", data: { qualifiedEventId: null } };
-  const { modifiedCount } = await EventRequest.updateOne({ _id: requestId, status: "REQUESTED", timing: answers.timing }, { $set: { status: "QUALIFIED" } });
-  if (modifiedCount) scheduleInviteStage({ requestId, stage: "QUALIFIED", byInvitee: true });
-  return { success: true, message: "Reponses enregistrees.", data: { qualifiedEventId: modifiedCount ? inviteStageEventId(requestId, "QUALIFIED") : null } };
+  return { success: true, message: "Reponses enregistrees.", data: null };
 }
 
 export interface InvitationRequestInput {

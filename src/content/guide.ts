@@ -49,12 +49,12 @@ export const GUIDE_TOPICS: GuideTopic[] = [
     summary: "Inscrivez votre entreprise en 3 étapes, sans technicien.",
     benefit: "Un seul compte pour toutes vos boutiques, vos vendeurs et vos chiffres.",
     duration: "5 min",
-    where: "Site ELMES-TEKA › Commencer",
+    where: "Site ELMES-TEKA › Créer mon compte",
     prerequisites: ["Une adresse e-mail et un numéro de téléphone", "Le nom de votre entreprise ou de votre activité"],
     steps: [
       {
         title: "Identité du responsable",
-        text: "Cliquez sur « Commencer ». Choisissez votre pack (Starter, Business ou Premium : il prépare votre abonnement, le paiement se fait à l'ouverture de l'exercice), puis saisissez votre pseudo, votre téléphone et votre e-mail. Ils servent à vous connecter et à vous joindre.",
+        text: "Cliquez sur « Créer mon compte » (« S'inscrire » sur téléphone). Choisissez votre pack (Starter, Business ou Premium : il prépare votre abonnement, le paiement se fait à l'ouverture de l'exercice), puis saisissez votre pseudo, votre téléphone et votre e-mail. Ils servent à vous connecter et à vous joindre.",
         shot: "public-signup",
         tip: "Vous avez reçu un lien de parrainage ou un code promo ? Ouvrez le lien : le code est déjà rempli à la dernière étape.",
       },
@@ -237,7 +237,7 @@ export const GUIDE_TOPICS: GuideTopic[] = [
     title: "Enregistrer une vente et remettre la facture",
     role: "Vendeur",
     category: "Vendre",
-    summary: "La caisse du vendeur : articles, client, réduction, facture.",
+    summary: "La caisse du vendeur : client, articles, réduction, facture.",
     benefit: "Chaque vente met le stock à jour et apparaît en temps réel chez le gestionnaire.",
     duration: "30 secondes par vente",
     where: "Espace vendeur › Ventes › année en cours",
@@ -250,14 +250,14 @@ export const GUIDE_TOPICS: GuideTopic[] = [
         shot: "saler-ventes",
       },
       {
-        title: "Nouvelle vente",
-        text: "Cliquez sur « Nouvelle vente ». Recherchez les articles par nom ou code, ajustez les quantités. Le stock disponible est vérifié automatiquement.",
+        title: "Nouvelle vente : le client",
+        text: "Cliquez sur « Nouvelle vente ». Recherchez le client par nom, téléphone ou e-mail, ou créez-le en quelques secondes.",
         shot: "saler-ventes-create",
+        tip: "Identifier le client permet de le fidéliser : historique d'achats, promotions, SMS.",
       },
       {
-        title: "Identifier le client",
-        text: "Recherchez le client par nom, téléphone ou e-mail, ou créez-le en quelques secondes. Si le client a droit à une promotion, la meilleure réduction s'applique toute seule.",
-        tip: "Identifier le client permet de le fidéliser : historique d'achats, promotions, SMS.",
+        title: "Choisir les articles",
+        text: "Recherchez les articles par nom ou code, ajustez les quantités. Le stock disponible est vérifié automatiquement. Si le client a droit à une promotion, la meilleure réduction s'applique toute seule.",
       },
       {
         title: "Valider et remettre la facture",

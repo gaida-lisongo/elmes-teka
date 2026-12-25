@@ -87,13 +87,13 @@ export const GUIDE_TOPICS: GuideTopic[] = [
     summary: "L'exercice est votre année de gestion. Il s'active dès le paiement Mobile Money.",
     benefit: "Toutes vos ventes, dépenses et opérations sont rangées par année : vos bilans se font tout seuls.",
     duration: "3 min",
-    where: "Menu du profil (en haut à droite) › Exercices",
+    where: "Menu › Compte › Exercices et plan",
     prerequisites: ["Un compte gestionnaire", "Un téléphone Mobile Money (M-Pesa, Orange Money, Airtel Money, Afrimoney)"],
     video: "exercice",
     steps: [
       {
         title: "Ouvrir la page Exercices",
-        text: "Cliquez sur votre nom en haut à droite, puis sur Exercices. Vous y voyez chaque année, son statut (En attente, Actif, Clôturé) et ses résultats.",
+        text: "Dans le menu, ouvrez Compte, puis « Exercices et plan ». Vous y voyez chaque année, son statut (En attente, Ouvert, Clôturé) et ses résultats.",
         shot: "tenant-annees",
       },
       {
@@ -108,7 +108,7 @@ export const GUIDE_TOPICS: GuideTopic[] = [
       },
       {
         title: "L'exercice s'active tout seul",
-        text: "Dès que FlexPay confirme le paiement, l'exercice passe en « Actif » automatiquement. Si rien ne bouge, utilisez « Vérifier le paiement ». En cas d'échec, « Relancer le paiement » renvoie une demande.",
+        text: "Dès que FlexPay confirme le paiement, l'exercice passe en « Ouvert » automatiquement. Si rien ne bouge, utilisez « Vérifier le paiement ». En cas d'échec, « Relancer le paiement » renvoie une demande.",
         tip: "Un code promo à 100 % active l'exercice immédiatement, sans paiement.",
       },
     ],
@@ -132,7 +132,7 @@ export const GUIDE_TOPICS: GuideTopic[] = [
     steps: [
       {
         title: "La liste de vos points de vente",
-        text: "Chaque carte affiche la boutique, son statut et son bouton « Voir le détail » et un menu « Plus » : Modifier, Associer des articles, Gérer les capitaux, Archiver.",
+        text: "Chaque carte affiche la boutique et son statut. Son menu propose : Voir le détail, Modifier, Associer des articles, Gérer les capitaux, Archiver.",
         shot: "tenant-stores",
       },
       {
@@ -152,7 +152,7 @@ export const GUIDE_TOPICS: GuideTopic[] = [
       },
       {
         title: "Suivre la boutique",
-        text: "« Voir » ouvre la fiche : vendeurs affectés, articles et quantités en stock, chiffre d'affaires et résultat.",
+        text: "« Voir le détail » ouvre la fiche : vendeurs affectés, articles et quantités en stock, chiffre d'affaires et résultat.",
         shot: "tenant-stores-detail",
       },
     ],
@@ -176,7 +176,7 @@ export const GUIDE_TOPICS: GuideTopic[] = [
     steps: [
       {
         title: "Votre catalogue",
-        text: "Retrouvez tous vos articles, leur catégorie et leurs prix. Le bouton « Ventes » d'un article exporte son historique de ventes.",
+        text: "Retrouvez tous vos articles, leur catégorie et leurs prix. Dans le menu d'un article, « Exporter les ventes (Excel) » télécharge son historique de ventes.",
         shot: "tenant-products",
       },
       {
@@ -218,13 +218,13 @@ export const GUIDE_TOPICS: GuideTopic[] = [
         shot: "tenant-agents-create",
       },
       {
-        title: "Affecter boutique",
-        text: "Créer le compte n'affecte pas encore le vendeur. Sur la carte de l'agent, cliquez sur « Affecter boutique », choisissez la boutique, puis validez. Un vendeur travaille dans une seule boutique à la fois : il ne voit et ne vend que dans celle-ci. « Retirer boutique » le détache sans supprimer son compte.",
-        tip: "Tant que l'agent affiche « Non affecté », il ne peut pas vendre.",
+        title: "Affecter à un point de vente",
+        text: "Créer le compte n'affecte pas encore le vendeur. Sur la carte de l'agent, cliquez sur « Affecter à un point de vente », choisissez la boutique, puis validez. Un vendeur travaille dans une seule boutique à la fois : il ne voit et ne vend que dans celle-ci. « Retirer du point de vente » le détache sans supprimer son compte.",
+        tip: "Tant que l'agent affiche « Sans point de vente », il ne peut pas vendre.",
       },
       {
         title: "Suspendre un vendeur",
-        text: "« Suspendre » bloque la connexion d'un vendeur qui quitte l'entreprise. Son historique reste intact et « Activer » le rétablit.",
+        text: "« Suspendre » bloque la connexion d'un vendeur qui quitte l'entreprise. Son historique reste intact et « Réactiver » le rétablit.",
       },
     ],
     faq: [
@@ -265,7 +265,7 @@ export const GUIDE_TOPICS: GuideTopic[] = [
       },
     ],
     faq: [
-      { q: "Je me suis trompé, que faire ?", a: "« Annuler » sur la vente : les articles reviennent dans le stock et la vente reste visible comme annulée. Le gestionnaire voit toutes les annulations." },
+      { q: "Je me suis trompé, que faire ?", a: "Sur la vente, choisissez « Demander l'annulation » et donnez le motif. Le gestionnaire reçoit la demande. La vente reste valable jusqu'à son accord, puis les articles reviennent dans le stock." },
       { q: "Le gestionnaire est-il prévenu ?", a: "Oui, chaque vente apparaît en temps réel sur son tableau de bord." },
     ],
     related: ["depenses", "stocks", "clients-et-promotions"],
@@ -315,7 +315,7 @@ export const GUIDE_TOPICS: GuideTopic[] = [
     steps: [
       {
         title: "Vue d'ensemble (gestionnaire)",
-        text: "Toutes les boutiques, tous les articles : quantité, prix unitaire, valeur totale et statut (critique, à surveiller, normal).",
+        text: "Toutes les boutiques, tous les articles : quantité, prix unitaire, valeur totale et statut (rupture, stock critique, stock faible ou suffisant).",
         shot: "tenant-stocks",
       },
       {
@@ -355,12 +355,12 @@ export const GUIDE_TOPICS: GuideTopic[] = [
       },
       {
         title: "Créer une promotion",
-        text: "« Nouvelle promotion » : désignation, code, réduction en % et nombre minimum d'articles achetés pour y avoir droit. Sur la carte de la promotion, « Voir les clients » ouvre la liste des clients concernés.",
+        text: "« Nouvelle promotion » : désignation, code, réduction en % et nombre minimum de ventes pour y avoir droit. Dans le menu de la promotion, « Voir les clients concernés » ouvre la liste des clients concernés.",
         shot: "tenant-clients-promo",
       },
       {
         title: "Diffuser par SMS",
-        text: "Cliquez sur « Voir les clients », sélectionnez les clients éligibles et envoyez un message personnalisé. Variables disponibles : {{name}} (nom du client), {{promotion}} (nom de la promotion), {{code}} (code) et {{reduction}} (pourcentage de réduction). Chaque SMS consomme un crédit.",
+        text: "Cliquez sur « Voir les clients concernés », sélectionnez les clients éligibles et envoyez un message personnalisé. Variables disponibles : {{name}} (nom du client), {{promotion}} (nom de la promotion), {{code}} (code) et {{reduction}} (pourcentage de réduction). Chaque SMS consomme un crédit.",
         shot: "tenant-clients-audience",
         tip: "Les crédits SMS s'achètent par 30 (2 USD) en Mobile Money, depuis la page de la promotion.",
       },
@@ -381,17 +381,17 @@ export const GUIDE_TOPICS: GuideTopic[] = [
     steps: [
       {
         title: "Liquidités",
-        text: "Les entrées et sorties d'argent hors ventes (dépôt bancaire, retrait, transfert). « Ajouter » : libellé, type, devise, montant et date.",
+        text: "Les entrées et sorties d'argent hors ventes (dépôt bancaire, retrait, transfert). « Ajouter une opération » : libellé, type, devise, montant et date.",
         shot: "tenant-liquidites",
       },
       {
         title: "Créances clients",
-        text: "Ce que vos clients vous doivent, avec l'échéance. Cliquez sur « Recouvrée » quand le client a payé.",
+        text: "Ce que vos clients vous doivent, avec l'échéance. Cliquez sur « Marquer comme recouvrée » quand le client a payé.",
         shot: "tenant-creances",
       },
       {
         title: "Dettes fournisseurs",
-        text: "Ce que vous devez à vos fournisseurs, avec l'échéance. Cliquez sur « Remboursée » une fois payé.",
+        text: "Ce que vous devez à vos fournisseurs, avec l'échéance. Cliquez sur « Marquer comme remboursée » une fois payé.",
         shot: "tenant-dettes",
       },
       {
@@ -415,7 +415,7 @@ export const GUIDE_TOPICS: GuideTopic[] = [
     prerequisites: [],
     steps: [
       { title: "Vos immobilisations", text: "La liste de vos biens durables, leur catégorie, leur valeur et leur statut.", shot: "tenant-immobilisations" },
-      { title: "Ajouter un bien : informations générales", text: "« Ajouter », étape 1 sur 2 : saisissez la désignation et la catégorie, puis « Suivant ».", shot: "tenant-immobilisations-create" },
+      { title: "Ajouter un bien : informations générales", text: "« Ajouter un bien », étape 1 sur 2 : saisissez la désignation et la catégorie, puis « Suivant ».", shot: "tenant-immobilisations-create" },
       { title: "Ajouter un bien : détails financiers", text: "Étape 2 sur 2 : valeur d'achat et sa devise (CDF ou USD), durée de vie en années et date d'acquisition, puis « Enregistrer ». « Retour » ramène à l'étape 1 sans perdre votre saisie." },
     ],
     faq: [{ q: "À quoi sert la durée de vie ?", a: "À estimer l'usure du bien au fil des années (amortissement)." }],
@@ -440,7 +440,7 @@ export const GUIDE_TOPICS: GuideTopic[] = [
       },
       {
         title: "Les notifications",
-        text: "La cloche regroupe les demandes d'approvisionnement et les dépenses à valider. Approuvez ou refusez en un clic.",
+        text: "La cloche regroupe les demandes d'approvisionnement, les dépenses et les annulations de vente à valider. Choisissez « Valider » ou « Rejeter ».",
         shot: "tenant-notifications",
       },
       {
@@ -468,12 +468,12 @@ export const GUIDE_TOPICS: GuideTopic[] = [
         shot: "tenant-journal",
       },
       {
-        title: "Le dossier de financement (PDF)",
-        text: "« Dossier PDF » génère un état financier de l'exercice, à vérifier avant de le remettre à une banque ou une institution de microfinance. Les exports avancés sont réservés aux packs Business et Premium ; l’export Excel du journal se trouve sur la page Exercices.",
+        title: "Les états financiers et le dossier (PDF)",
+        text: "« États financiers » télécharge un PDF pour la période de votre choix, avec tous les packs. « Dossier PDF » est réservé aux packs Business et Premium, comme « Exporter le journal », qui se trouve sur la page Exercices. Vérifiez chaque document avant de le remettre à une banque ou une institution de microfinance.",
       },
       {
         title: "La clôture d'exercice",
-        text: "En fin d'année, la page Clôture vous guide : inventaire des stocks à valider, puis clôture. L'exercice passe en « Clôturé » et vous ouvrez le suivant.",
+        text: "En fin d'année, la page Clôture vous guide : comptez votre stock et confirmez-le, réglez ce qui est en attente, puis clôturez. L'exercice passe en « Clôturé » et vous ouvrez le suivant.",
         shot: "tenant-cloture",
       },
     ],
@@ -488,17 +488,17 @@ export const GUIDE_TOPICS: GuideTopic[] = [
     summary: "Invitez d'autres entrepreneurs et payez moins cher votre abonnement.",
     benefit: "Vos filleuls ont -10 % ; vous gagnez +5 % tous les 5 filleuls qui paient (jusqu'à 50 %).",
     duration: "1 min",
-    where: "Menu › Aujourd’hui › Tableau de bord › Parrainez, payez moins",
+    where: "Menu › Aujourd’hui › Tableau de bord › Parrainage",
     prerequisites: ["Un compte gestionnaire"],
     steps: [
       {
         title: "Votre code de parrainage",
-        text: "Sur le tableau de bord, la carte « Parrainez, payez moins » affiche votre code, vos filleuls inscrits et payants, et votre bonus actuel.",
+        text: "Sur le tableau de bord, ouvrez la ligne « Parrainage » : elle affiche votre code, vos filleuls inscrits et payants, et votre réduction actuelle.",
         shot: "tenant-referral",
       },
       {
         title: "Partager",
-        text: "« Partager sur WhatsApp » prépare le message avec votre lien. « Partager » ouvre le partage du téléphone (SMS, Facebook…). « Copier » copie le message.",
+        text: "« Envoyer par WhatsApp » prépare le message avec votre lien. « Partager » ouvre le partage du téléphone (SMS, Facebook…). « Copier le message » le copie.",
       },
       {
         title: "Les codes promo",

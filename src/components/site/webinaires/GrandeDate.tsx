@@ -7,7 +7,7 @@ export default function GrandeDate({ iso, children }: { iso: string; children?: 
   const date = morceauxDate(iso);
   return (
     <div className="wb-date">
-      <span className="wb-jour">{date.jour}</span>
+      <span className="wb-jour" aria-hidden="true">{date.jour}</span>
       <div>
         <p className="wb-quand">
           <time dateTime={iso}>

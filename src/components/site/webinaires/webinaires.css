@@ -6,6 +6,9 @@
 .wb-quand { font-size: 1.125rem; line-height: 1.35; }
 .wb-heure { display: inline-block; font-weight: 700; }
 .wb-heure::first-letter { text-transform: uppercase; }
+/* Masque visuel hors @layer (les vieux navigateurs ignoraient le sr-only de Tailwind) */
+.wb-date .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  border-width: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .wb-statut { display: inline-block; justify-self: start; padding: 0.1875rem 0.75rem; border-radius: 2rem; background: #e3ebf6; color: var(--st-encre); font-size: 1rem; font-weight: 700; line-height: 1.5; }
 .wb-statut[data-statut="OPEN"] { background: #dcf3e4; color: #14612f; }
